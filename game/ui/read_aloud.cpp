@@ -260,7 +260,7 @@ std::string Interface::words_for_pay() const {
         for (const PayLine& line : card.lines) add_words(list, line.words + ", " + (line.xp < 0 ? "minus " : "") + grouped(std::abs(line.xp)), "; ");
         add_words(out, std::string(card.title) + ": " + (list.empty() ? "nothing this time" : list));
     }
-    for (const News& n : news_of_match()) add_words(out, n.hunter && n.who < 0 ? "A new Hunter waits in a barrel" : n.hunter || n.what == "New badge" ? n.what + ": " + n.name : n.name + ", now " + n.what.substr(4));
+    for (const News& n : news_of_match()) add_words(out, n.poster >= 0 ? "Wanted poster, " + n.name + ": " + n.what : n.hunter && n.who < 0 ? "A new Hunter waits in a barrel" : n.hunter || n.what == "New badge" ? n.what + ": " + n.name : n.name + ", now " + n.what.substr(4));
     if (progress.level >= kTopLevel) add_words(out, "The badge of the year is yours to take");
     if (progress.waiting()) add_words(out, count_of(progress.waiting(), "barrel waits", "barrels wait"));
     return out;
@@ -268,6 +268,7 @@ std::string Interface::words_for_pay() const {
 
 std::string Interface::words_for_rewards() const {
     if (rewards_page_ == RewardsPage::kMastery) return "Mastery";
+    if (rewards_page_ == RewardsPage::kWanted) return "Wanted posters. A new one comes every day, and a big one every week";
     if (rewards_page_ == RewardsPage::kWall) return "Badges. You have " + std::to_string(std::count_if(progress.badge_days.begin(), progress.badge_days.end(), [](int day) { return day > 0; })) + " of " + std::to_string(kBadges) + ". Choose up to three for your name card";
     std::string out = "Level " + std::to_string(progress.level);
     if (progress.level < kTopLevel) add_words(out, grouped(xp_to_next(progress.level) - progress.xp) + " XP to level " + std::to_string(progress.level + 1));

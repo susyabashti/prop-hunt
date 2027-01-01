@@ -60,7 +60,8 @@ void Interface::to_rewards(RewardsPage page) {
     rewards_page_ = page;
     track_ = {}, carry_ = {};
     ui_.forget_focus();
-    if (page == RewardsPage::kWall) ui_.set_focus(Ui::id("badge", 0));
+    if (page == RewardsPage::kWanted) open_posters(), ui_.set_focus(Ui::id("poster", 0));
+    else if (page == RewardsPage::kWall) ui_.set_focus(Ui::id("badge", 0));
     else if (page == RewardsPage::kMastery) ui_.set_focus(Ui::id("mastery", 0));
     else ui_.set_focus(Ui::id("track"));
     speak(words_for_rewards(), true);
@@ -228,6 +229,20 @@ std::vector<Interface::News> Interface::news_of_match() const {
             all.push_back({.name = who < 0 ? "Who is it?" : hunter_kinds[size_t(who)].name, .what = "New Hunter", .hunter = true, .who = who});
         }
     for (const PropGift& g : pay.gifts) all.push_back({.name = prop_parts(g.part)[size_t(g.which)].name, .what = "New, " + gift_words(g), .gift = g});
+    // Posters that are done, and last those that came closer.
+    std::vector<News> closer;
+    for (const Poster& before : pay.posters) {
+        const Posters& w = progress.posters;
+        const auto hangs = std::find_if(w.small.begin(), w.small.end(), [&](const Poster& p) { return p.kind == before.kind; });
+        const Poster now = hangs != w.small.end() ? *hangs : w.big;
+        if (now.kind != before.kind) continue;     // It was taken down since.
+        const PosterKind& k = poster_table()[size_t(now.kind)];
+        const std::string what = !now.done() ? std::to_string(now.reached()) + " of " + std::to_string(k.of)
+                                 : !k.big    ? "Caught: " + std::to_string(Posters::kPay) + " XP"
+                                 : w.big_done ? "Caught: " + std::to_string(w.big_done) + " of " + std::to_string(Posters::kForBarrel) + " for a barrel"
+                                              : "Caught: a barrel";
+        (now.done() ? all : closer).push_back({.name = k.task, .what = what, .poster = now.kind});
+    }
     for (const auto& [skill, before] : pay.mastery_before) {
         const int now = progress.mastery_of(skill).level;
         if (now <= before) continue;
@@ -236,6 +251,7 @@ std::vector<Interface::News> Interface::news_of_match() const {
             if (const char* const one = mastery_gift(hides(skill), l); *one) gift = one;
         all.push_back({.name = skill_name(skill), .what = "Now level " + std::to_string(now) + (gift.empty() ? "" : ": " + gift), .badge = mastery_badge(now)});
     }
+    all.insert(all.end(), closer.begin(), closer.end());
     return all;
 }
 
@@ -250,6 +266,7 @@ void Interface::news_cards(float y) {
         x += 424;
         p.box(r, {.fill = kInk.with(ui_.solid ? 1.f : 0.8f), .radius = 24});
         if (n.hunter) hunter_face(n.who, {r.x + 14, r.y + 14, 72, 60}, 14);
+        else if (n.poster >= 0) poster_piece(n.poster, {r.x + 14, r.y + 14, 78, 60});
         else if (n.gift) p.fill(around({r.x + 50, r.y + 44}, 66, 66), kPaper, 16), gift_picture(*n.gift, around({r.x + 50, r.y + 44}, 50, 50));
         else badge_picture(n.badge, around({r.x + 52, r.y + 44}, 80, 80));
         ui_.text_within(n.name, r.x + 104, r.y + 22, r.w - 124, display(23, kPaper));

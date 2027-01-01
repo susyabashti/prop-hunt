@@ -32,7 +32,7 @@ bool hides(std::string_view skill);                // Hiding is one of the skill
 std::string skill_name(std::string_view skill);
 
 enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kRewards, kBarrel, kYear, kCount };
-enum class RewardsPage : uint8_t { kLevel, kWall, kMastery, kCount };
+enum class RewardsPage : uint8_t { kLevel, kWanted, kWall, kMastery, kCount };
 constexpr size_t kCodeLetters = 24;               // In an invite code for the same network, without its dashes.
 constexpr size_t kShortCodeLetters = 6;           // In one for a lobby on our servers.
 enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
@@ -278,6 +278,7 @@ private:
         bool hunter = false;                      // Their face rather than a badge.
         int who = -1;
         std::optional<PropGift> gift = {};        // Or that.
+        int poster = -1;                          // Or the portrait of this kind of poster.
     };
     std::vector<News> news_of_match() const;
     void news_cards(float y);
@@ -289,6 +290,13 @@ private:
     std::string words_for_mastery(std::string_view what) const;
     std::string words_about_badge(Badge b) const;
     std::string words_about_year() const;         // On its own screen, before they take it.
+
+    // --- posters.cpp ---
+    void open_posters();
+    void wanted_page();
+    void poster(const Poster& one, int which, float2 at);
+    void poster_piece(int kind, Rect r);
+    std::string words_about_poster(const Poster& one) const;
 
     // --- hunter_picker.cpp ---
     std::vector<int> hunters_to_choose() const;   // Places in `hunter_kinds`.
@@ -461,6 +469,10 @@ private:
         int look = 1;                             // The level the keys are at.
         float at = 0, to = 0;                     // How far it is scrolled, in points, and will be.
     } track_;
+    struct Wall {                                 // Of wanted posters.
+        float age = 0;                            // Seconds since it opened.
+        std::vector<int> fresh;                   // Kinds of those that get their stamp now.
+    } wall_;
     struct Box {                                  // An opened barrel, and the three smaller ones in it.
         std::array<float, 3> age = {-1, -1, -1};  // Seconds since each was popped.
         float all = -1;                           // Since the last of them, while they pop by themselves.

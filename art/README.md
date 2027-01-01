@@ -14,6 +14,7 @@ to [`content/`](../content/).
 | `screens/` | Menu and HUD designs |
 | `effects/` | The page that shows smoke, flashes, debris and splashes for approval |
 | `badges/` | The badges of the forty levels |
+| `posters/` | The wanted posters: paper, portraits in ink and the stamp |
 | `logo/` | The logo and the app's icon |
 | `audio/` | Sounds and music, as the code that makes them |
 | `opening/` | The pictures and sounds of the studio's film at the start of the game |

@@ -946,7 +946,7 @@ void badges_can_be_worn() {
     Progress& p = g.ui.progress;
     p.badge_days[size_t(Badge::kQuickDraw)] = p.badge_days[size_t(Badge::kPosse)] = 20000;
     CHECK(!shows(g.ui.painter().shapes(), kYearBadges) || p.level < kTopLevel, "a badge of the year out of nowhere");
-    g.press(Key::kE), g.run();
+    g.press(Key::kE), g.run(), g.press(Key::kE), g.run();
     CHECK(shows(g.ui.painter().shapes(), kEarnedBadges) && !shows(g.ui.painter().shapes(), kLevelBadges), "the next page is the wall");
     const std::array<Badge, 3> before = p.worn;
     g.asked.clear();
@@ -962,6 +962,36 @@ void badges_can_be_worn() {
     g.ui.show_rewards(RewardsPage::kWall), g.run();
     g.press(Key::kRight), g.press(Key::kReturn), g.run();
     CHECK(p.worn[2] == Badge::kPosse || p.worn[2] == Badge::kQuickDraw, "not with the keys");
+}
+
+// What is done gets its stamp once. A poster may be swapped once a day, with the pointer and with the keys.
+void posters_hang_on_the_wall() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.open("rewards");
+    Posters& w = g.ui.progress.posters;
+    w.small[1].at = 300;
+    g.asked.clear();
+    g.press(Key::kE), g.run();
+    CHECK(shows(g.ui.painter().shapes(), kWantedPosters) && !shows(g.ui.painter().shapes(), kLevelBadges), "the next page is the wall of posters");
+    CHECK(w.small[1].stamped && !w.small[0].stamped && g.was_asked(Request::What::kProgressChanged), "no stamp");
+    g.run(120);
+    g.asked.clear(), g.said.clear();
+    const int first = w.small[0].kind;
+    g.point({298, 300}), g.press(Key::kMouseLeft), g.run();
+    CHECK(w.small[0].kind == first, "a click on a poster took it away");
+    g.point({412, 582}), g.press(Key::kMouseLeft), g.run();
+    CHECK(w.small[0].kind != first && !w.small[0].at && g.was_asked(Request::What::kProgressChanged), "it was not swapped");
+    const int second = w.small[0].kind;
+    g.press(Key::kMouseLeft), g.run();
+    CHECK(w.small[0].kind == second, "swapped twice on a day");
+    w.swapped = 0;
+    g.ui.show_rewards(RewardsPage::kWanted), g.run();
+    g.press(Key::kDown), g.press(Key::kReturn), g.run();
+    CHECK(w.small[0].kind != second, "not with the keys");
+    std::string all;
+    for (const SpokenLine& l : g.said) all += l.text + "\n";
+    CHECK(all.find("Wanted posters") != std::string::npos && all.find(poster_table()[size_t(w.small[0].kind)].task) != std::string::npos, "nobody says what is wanted: %s", all.c_str());
 }
 
 // A weapon leads to its category in the Loadout, and the way back to the same page.
@@ -1058,7 +1088,9 @@ void a_match_shows_new_badges() {
     Game g;
     g.ui.settings.read_aloud = true;
     g.open("match-xp"), g.run(2.5f);
-    for (const PictureId picture : {kEarnedBadges, kWeaponBadges}) CHECK(shows(g.ui.painter().shapes(), picture), "picture %d is missing", int(picture));
+    for (const PictureId picture : {kEarnedBadges, kWantedPosters}) CHECK(shows(g.ui.painter().shapes(), picture), "picture %d is missing", int(picture));
+    g.ui.progress.match.posters.clear(), g.run();
+    CHECK(shows(g.ui.painter().shapes(), kWeaponBadges), "no weapon level");
     std::string all;
     for (const SpokenLine& l : g.said) all += l.text + "\n";
     for (const char* words : {"New badge: Last second", "AK-47, now level 10"}) CHECK(all.find(words) != std::string::npos, "'%s' is not in '%s'", words, all.c_str());
@@ -2041,6 +2073,7 @@ int main() {
     barrels_are_left_in_peace();
     levels_can_be_looked_through();
     badges_can_be_worn();
+    posters_hang_on_the_wall();
     mastery_leads_to_the_loadout();
     a_prop_has_a_look_of_its_own();
     the_top_brings_the_badge_of_the_year();

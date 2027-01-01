@@ -33,6 +33,8 @@ in it (`game/play/menu_scene.h`).
 `smoke-film.webp` is the cloud of a new disguise on that barrel, white, 30 pictures for each second, and a small one for lists. [`tools/smoke_film.cpp`](../../../tools/smoke_film.cpp) draws it with the game's own smoke.
 `prop-gifts.webp` has the things that can fly out of a decoy, and the barrel that tries them out, `barrel-spin.webp` that barrel once around its axis. `level-seat.webp` is what the badge of a new level is locked into, `light.webp` the light around it. [`art/badges`](../../../art/badges/) makes them all.
 
+`posters.webp` has the paper of the wanted posters, a portrait of each Prop on them and the stamp. [`art/posters`](../../../art/posters/) makes it.
+
 `logo.webp` is the logo on the main menu. `python make.py` in [`art/logo`](../../../art/logo/) makes it.
 
 `hunter-place.jpg` is the square behind the Hunter who is being chosen, and `hunter-place-soft.jpg` the same place out of

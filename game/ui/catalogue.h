@@ -40,7 +40,8 @@ constexpr PictureId kLight = PH_UI_PICTURE_SLOTS - 15, kLevelSeat = PH_UI_PICTUR
 constexpr PictureId kLogoParts = PH_UI_PICTURE_SLOTS - 17;       // The logo in pieces, for ui/arrival.cpp. Made by art/logo/make.py too.
 constexpr PictureId kSmokeFilm = PH_UI_PICTURE_SLOTS - 18;       // A cloud of the game's own smoke, one moment after another. Made by art/effects.
 constexpr PictureId kBarrelSpin = PH_UI_PICTURE_SLOTS - 19;      // That barrel, turning. Made by art/badges.
-constexpr PictureId kLastFreePicture = kBarrelSpin - 1;
+constexpr PictureId kWantedPosters = PH_UI_PICTURE_SLOTS - 20;   // Their papers, portraits and stamp. Made by art/posters.
+constexpr PictureId kLastFreePicture = kWantedPosters - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
@@ -66,6 +67,9 @@ Cutout light_speck();                     // and something small that glows.
 Cutout seat_steel();                      // Of kLevelSeat: the seat,
 Cutout seat_collar();                     // and the brass in it that turns.
 Cutout burst_look(int burst);             // One of what bursts out of a decoy: a place among the PropPart::kBurst, from 1.
+Cutout poster_paper(int which);           // Three small ones, each a little different. -1 is the big one. With 18 points of room for the shadow.
+Cutout poster_portrait(int kind);         // Of the Prop that is wanted, in ink: a place in poster_table().
+Cutout poster_stamp();                    // For one that is done.
 Cutout trial_barrel();                    // Every part of a Prop is tried out on it.
 Cutout barrel_turned(float turns);        // The same, turned around its axis.
 constexpr int kSmokeMoments = 23;         // The cloud of a new disguise, white, 30 for each second. As in tools/smoke_film.cpp,

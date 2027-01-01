@@ -407,6 +407,21 @@ std::vector<Kind> everything() {
                 decorated(g.ui.progress, 3), g.ui.progress.level = 40, g.ui.progress.xp = 90000, g.ui.progress.barrels = barrels;
                 g.ui.show(Screen::kMain), g.ui.show_rewards(page);
             });
+    // Every poster, in every place.
+    for (int i = 0; i < kSmallPosters; ++i)
+        for (const bool done : {false, true})
+            add("rewards-wanted", std::string(poster_table()[size_t(i)].task) + (done ? ", done" : ""), [i, done](Game& g) {
+                Posters& w = g.ui.progress.posters;
+                w.small.clear();
+                for (int k = 0; k < Posters::kMost; ++k) w.small.push_back({.kind = (i + k) % kSmallPosters, .at = done ? 100000 : 0, .stamped = true});
+                w.big = {.kind = kSmallPosters + i % int(poster_table().size() - kSmallPosters), .at = done ? 100000 : 0, .stamped = true};
+            });
+    add("match-xp", "posters, and nothing else that is new", [](Game& g) {
+        Progress& p = g.ui.progress;
+        p.match.badges.clear(), p.match.reached.clear(), p.match.gifts.clear(), p.match.mastery_before.clear(), p.match.posters.clear();
+        p.posters.small = {{.kind = find_poster("tiny"), .at = 1}, {.kind = find_poster("frenzy")}}, p.posters.big = {.kind = find_poster("big-hide"), .at = 1800}, p.posters.big_done = 3;
+        for (const Poster& one : {p.posters.small[0], p.posters.small[1], p.posters.big}) p.match.posters.push_back(one);
+    });
     add("rewards-badges", "nothing yet", [](Game& g) { g.ui.progress = {}; });
     add("rewards-mastery", "nothing yet", [](Game& g) { g.ui.progress = {}; });
     add("rewards-mastery", "every weapon at the top", [](Game& g) {
