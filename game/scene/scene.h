@@ -57,6 +57,7 @@ struct ImageFile {
     // In a scene: how many of the models that may be on show use it. At 0 a small version is enough. With neither a file
     // nor a painting, nothing shows it yet.
     int users = 1;
+    bool exact = false;  // Holds numbers that must not be squeezed or blended, see art/fabrics/sheet.py.
 };
 
 // The swing of cloth after something went past it. What the numbers mean is at cloth_brush() in render/cloth.h.

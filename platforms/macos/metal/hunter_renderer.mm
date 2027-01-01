@@ -34,6 +34,7 @@ bool HunterRenderer::start(id<MTLDevice> device, NSURL* shaders, NSURL* packed, 
     NSError* e = nil;
     id<MTLLibrary> library = [device newLibraryWithURL:shaders error:&e];
     if (!library) return fail(error, @"Could not prepare the Hunters", e);
+    fabrics_ = load_fabrics(device, [shaders.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"content/fabrics/fabrics.jpg"]);
     Together all;
     all.add([=, this](NSError** why) { return painter_.start(device, library, why); });
     all.add([=, this](NSError** why) { return (bend_ = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"bend"] error:why]) != nil; });
@@ -169,6 +170,7 @@ void HunterRenderer::draw_parts(id<MTLRenderCommandEncoder> pass, const Scene& s
         [pass setFragmentBytes:&m length:sizeof m atIndex:0];
         const uint32_t images[] = {m.colour_image, m.surface_image, m.normal_image, m.glow_image};
         for (NSUInteger k = 0; k < (lit ? 4 : 1); ++k) [pass setFragmentTexture:images[k] ? p.images[images[k] - 1] : blank_ atIndex:k];
+        if (lit) [pass setFragmentTexture:m.fabric_image ? p.images[m.fabric_image - 1] : blank_ atIndex:6];
         [pass drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:mesh.gpu.index_count indexType:MTLIndexTypeUInt32 indexBuffer:p.indices
                   indexBufferOffset:mesh.gpu.first_index * 4 instanceCount:1 baseVertex:NSInteger(mesh.gpu.base_vertex) baseInstance:0];
     }
@@ -230,6 +232,7 @@ id<MTLTexture> HunterRenderer::draw(id<MTLCommandBuffer> commands, const OnStage
     [pass setFragmentBytes:&light length:sizeof light atIndex:1];
     [pass setFragmentTexture:shadow_ atIndex:4];
     [pass setFragmentTexture:p.around atIndex:5];
+    [pass setFragmentTexture:fabrics_ atIndex:7];
     draw_parts(pass, scene, p, solid_, holes_, true);
     if (stage.on_ground()) {
         [pass setDepthStencilState:ground_depth_];
