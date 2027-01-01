@@ -36,6 +36,7 @@ func main() {
 	backups := flag.String("backups", "", "the folder for a copy of the accounts each day. Without it, a folder inside -data")
 	inside := flag.String("admin", "127.0.0.1:8081", "answer here with the page for reports and bans. Never open it to the internet")
 	strangers := flag.Bool("strangers", false, "quick match brings people together who do not know each other")
+	known := flag.String("copies", "", "a file with the ids of the copies of the game that may play, one in each line. Without it, every copy may")
 	patience := flag.Duration("patience", 45*time.Minute, "when told to stop, how long to wait for matches to end")
 	flag.Parse()
 
@@ -89,6 +90,12 @@ func main() {
 	w := newWeb(ls, "http://"+*listen, false)
 	if *origin != "" {
 		w.origin, w.behind = strings.TrimRight(*origin, "/"), true
+	}
+	w.copies = &copies{file: *known, logf: log.Printf}
+	if *known != "" {
+		if _, err := readCopies(*known); err != nil {
+			log.Fatal(err)
+		}
 	}
 	serve := server.ListenAndServe
 	if *domain != "" {

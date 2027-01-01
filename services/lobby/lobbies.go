@@ -39,6 +39,7 @@ type lobby struct {
 	// The rest is guarded by lobbies.mu.
 	everyone bool                // Quick match may send anybody here.
 	coming   map[int64]time.Time // Who was given a pass, and when.
+	people   int                 // How many were there when somebody last looked. See room.
 }
 
 // lobbies knows every match and who may join it. The lobby that players see, with its teams and who is ready, is inside
@@ -236,6 +237,7 @@ func (ls *lobbies) pass(l *lobby, version uint32, a account) ([]byte, error) {
 	ls.mu.Lock()
 	before := ls.at[a.ID]
 	ls.at[a.ID] = l
+	ls.room(l) // Whoever has arrived is not this one.
 	l.coming[a.ID] = ls.now()
 	ls.mu.Unlock()
 	if before != nil && before != l {

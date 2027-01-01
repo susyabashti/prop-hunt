@@ -31,6 +31,8 @@ struct AccountState {
     bool unanswered = false;          // Our servers were asked in vain. Right after the start nobody knows yet.
     bool away() const { return link == Link::kAway && unanswered; }
 
+    bool unknown_copy = false;        // Our servers turn this copy of the game away: it is too old, or was changed.
+
     std::string name;
     int number = 0;
     std::string full_name() const;    // "Ada #4821"

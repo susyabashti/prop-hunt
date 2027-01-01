@@ -13,6 +13,7 @@
 #import "app/menu_world.h"
 #import "app/offscreen.h"
 #import "app/opening_view.h"
+#import "app/own_files.h"
 #import "metal/renderer.h"
 #import "online/http_post.h"
 #import "online/kept_account.h"
@@ -413,7 +414,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     if (_testSeconds <= 0 && !_inputTest) {
         NSString* name = [NSFullUserName() componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet].firstObject;
         const std::string content = content_folder(_arguments);
-        LobbyService service{[self lobbyService], system_http(), nullptr};
+        LobbyService service{[self lobbyService], system_http(), nullptr, copy_id()};
         std::unique_ptr<OurAccount> account;
         if (service) {
             account = std::make_unique<OurAccount>(service, *[self keptAccount], [at = service.url, keeps = !_quietTest](const std::string& kept) {
@@ -432,6 +433,14 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         [NSRunLoop.mainRunLoop addTimer:_unseen forMode:NSRunLoopCommonModes];
     }
     if (!first.empty()) _interface->show_sample(first, true);
+    if (is_players_copy()) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            std::string what;
+            if (own_files_are_whole(what)) return;
+            NSLog(@"Files of the game were changed: %s", what.c_str());
+            dispatch_async(dispatch_get_main_queue(), ^{ self->_interface->files_were_changed(); });
+        });
+    }
     _interface->quit = [] { [NSApp terminate:nil]; };
     InterfaceHost* interface = _interface.get();
     if (_opening) {

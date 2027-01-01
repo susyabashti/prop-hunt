@@ -319,3 +319,41 @@ func TestBehindAnotherProgram(t *testing.T) {
 		}
 	}
 }
+
+// Somebody counts once: on their way at first, and then as one who is there.
+func TestRoom(t *testing.T) {
+	ls, s := setUp(t)
+	now := time.Now()
+	ls.now = func() time.Time { return now }
+	l, err := ls.create(t.Context(), ada, 1, 15, village)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect := func(want int, when string) {
+		t.Helper()
+		ls.mu.Lock()
+		defer ls.mu.Unlock()
+		if got := ls.room(l); got != want {
+			t.Errorf("room for %d %s, not %d", got, when, want)
+		}
+	}
+	come := func(id int64) {
+		t.Helper()
+		if _, err := ls.pass(l, 15, account{ID: id}); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(time.Second)
+	}
+	expect(8, "in an empty lobby")
+	for id := range int64(4) {
+		come(id + 1)
+	}
+	expect(4, "with four on their way")
+	s.last().count.Store(3)
+	expect(4, "with three of them there")
+	s.last().count.Store(4)
+	come(5)
+	expect(3, "with four there and one on the way")
+	now = now.Add(comingFor)
+	expect(4, "after one never came")
+}

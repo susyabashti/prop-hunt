@@ -65,6 +65,10 @@ func (w *web) arrive(rw http.ResponseWriter, r *http.Request) {
 		w.refuse(rw, errBadRequest)
 		return
 	}
+	if err := w.copies.allow(q.Copy); err != nil {
+		w.refuse(rw, err)
+		return
+	}
 	who := w.caller(r)
 	var key string
 	var id int64

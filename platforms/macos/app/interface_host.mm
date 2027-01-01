@@ -309,6 +309,7 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
     if (menus) controls = {};
 
     own_menu().computer = computer_;
+    own_menu().changed_files = changed_files_;
     own_menu().displays_hz = displays_hz_;
     own_menu().display_is_bright = display_is_bright_;
     own_menu().can_make_frames = can_make_frames_;

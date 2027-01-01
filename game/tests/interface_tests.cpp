@@ -1040,6 +1040,29 @@ void servers_can_be_away() {
     CHECK(banned.ui.dialog_open() && !banned.was_asked(Request::What::kFindMatch), "somebody who is banned can play");
 }
 
+void changed_copies_do_not_play() {
+    for (const bool files : {true, false}) {
+        Game g;
+        g.open("play-fun");
+        bool& changed = files ? g.match.menu().changed_files : g.match.menu().account.unknown_copy;
+        changed = true;
+        g.run();
+        g.press(Key::kEscape), g.point({20, 20}), g.press(Key::kMouseLeft), g.run();
+        CHECK(g.ui.dialog_open() && !g.was_asked(Request::What::kFindMatch), "there is a way around it");
+        g.press(Key::kReturn);
+        CHECK(g.was_asked(Request::What::kQuit), "Return does not quit");
+        changed = false, g.run();
+        CHECK(!g.ui.dialog_open(), "it stays although all is well");
+    }
+    // Found in the middle of a match. Files end it, and our servers let it end.
+    Game g;
+    g.open("lobby");
+    g.match.menu().account.unknown_copy = true, g.run();
+    CHECK(!g.was_asked(Request::What::kLeaveMatch) && !g.ui.dialog_open(), "our servers throw them out");
+    g.match.menu().changed_files = true, g.run();
+    CHECK(std::count_if(g.asked.begin(), g.asked.end(), [](const Request& r) { return r.what == Request::What::kLeaveMatch; }) == 1 && g.ui.dialog_open(), "the match goes on");
+}
+
 void players_can_be_reported() {
     Game g;
     g.open("lobby-official");
@@ -1896,7 +1919,7 @@ void everything_says_what_it_is() {
             for (int i = 0; i < 60; ++i) {
                 g.press(by);
                 const std::string now = words(g);
-                if (by == Key::kTab && scene != "problem") CHECK(!now.empty(), "%s: something is silent after '%s'", scene.c_str(), all.empty() ? "nothing" : all.rbegin()->c_str());
+                if (by == Key::kTab && scene != "problem" && scene != "account-copy") CHECK(!now.empty(), "%s: something is silent after '%s'", scene.c_str(), all.empty() ? "nothing" : all.rbegin()->c_str());
                 for (const char* bad : {"button", "switch", "slider", "list", ",", "."}) CHECK(!now.starts_with(bad), "%s has something without a name: '%s'", scene.c_str(), now.c_str());
                 CHECK(now.find(", ,") == std::string::npos && now.find("..") == std::string::npos && now.find("  ") == std::string::npos, "%s: '%s'", scene.c_str(), now.c_str());
                 if (by == Key::kTab && !now.empty() && !all.insert(now).second && i > 40) break;
@@ -2295,6 +2318,7 @@ int main() {
     somebody_new_chooses_a_name();
     an_account_is_looked_after();
     servers_can_be_away();
+    changed_copies_do_not_play();
     players_can_be_reported();
     barrels_come_from_our_servers();
     the_server_counts_first();

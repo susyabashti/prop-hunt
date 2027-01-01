@@ -40,6 +40,7 @@ struct OurAccount::Mail {
 
 OurAccount::OurAccount(LobbyService service, const std::string& kept, std::function<void(const std::string&)> keep) : service_(std::move(service)), keep_(std::move(keep)) {
     if (!service_) return;
+    service_.key = [this] { return key_; };
     std::string_view rest = kept;
     key_ = line_of(rest);
     state_.link = key_.empty() ? AccountState::Link::kNew : AccountState::Link::kAway;  // Until they answer.
@@ -143,7 +144,7 @@ void OurAccount::update(float seconds) {
         asked_ = true;
         mail_ = std::make_shared<Mail>();
         const Job& job = jobs_.front();
-        service_.post(service_.url + job.path, "{\"key\":" + json_text(key_) + job.more + "}", [mail = mail_](HttpAnswer answer) {
+        service_.post(service_.url + job.path, who_asks(service_) + job.more + "}", [mail = mail_](HttpAnswer answer) {
             const std::lock_guard lock(mail->mutex);
             mail->answer = std::move(answer);
         });
@@ -177,12 +178,16 @@ void OurAccount::hear(const Job& job, const HttpAnswer& answer) {
         if (job.kind != K::kLook) state_.problem = words_for(answer.status == 200 || answer.status == 201 ? HttpAnswer{500, ""} : answer);
         return;
     }
-    state_.unanswered = false;
+    state_.unanswered = state_.unknown_copy = false;
     if (!key_.empty()) state_.link = AccountState::Link::kHere;
     if (!good) {
         Json::parse(answer.body, said, error);
         const std::string& what = said["error"].text;
-        if (job.kind == K::kArrive) {
+        if (what == "unknown_copy") {
+            if (orders_left() || job.kind == K::kOrder) fresh_ = true;  // None of that counts.
+            jobs_.clear();
+            state_.unknown_copy = true;
+        } else if (job.kind == K::kArrive) {
             state_.problem = what == "no_account" ? "This code does not work. Codes for another Mac last ten minutes, and work once." : what == "bad_name" ? "A name has 2 to 14 letters, digits and spaces." : words_for(answer);
         } else if (what == "no_account") {
             forget("This Mac is no longer connected to your account.");

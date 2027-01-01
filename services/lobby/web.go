@@ -17,7 +17,8 @@ type web struct {
 	online  *presence
 	codes   *macCodes
 	origin  string // Such as https://play.example.com, for the links that players send each other.
-	behind  bool   // Something on this machine takes the requests and passes them on, such as tailscale serve.
+	copies  *copies
+	behind  bool // Something on this machine takes the requests and passes them on, such as tailscale serve.
 
 	arriving *limiter // New accounts.
 	knocking *limiter // Keys and codes that open no account, so that nobody can try them all.
@@ -61,7 +62,8 @@ func (w *web) routes() http.Handler {
 
 // ask is everything that a game may say. Each request uses a few of these.
 type ask struct {
-	Key      string   `json:"key"` // Of the player's Mac.
+	Key      string   `json:"key"`  // Of the player's Mac.
+	Copy     string   `json:"copy"` // Which copy of the game asks.
 	Version  uint32   `json:"version"`
 	Map      string   `json:"map"`
 	Maps     []string `json:"maps"`
@@ -84,6 +86,10 @@ func (w *web) signedIn(then func(rw http.ResponseWriter, r *http.Request, a acco
 		who := w.caller(r)
 		if !w.knocking.has(who) {
 			w.refuse(rw, errSlowDown)
+			return
+		}
+		if err := w.copies.allow(q.Copy); err != nil {
+			w.refuse(rw, err)
 			return
 		}
 		a, err := w.store.byKey(r.Context(), q.Key)
@@ -187,6 +193,8 @@ func (w *web) refuse(rw http.ResponseWriter, err error) {
 		status, err = http.StatusUnprocessableEntity, errBadName
 	case errors.Is(err, errNotNow):
 		status, err = http.StatusUnprocessableEntity, errNotNow
+	case errors.Is(err, errUnknownCopy):
+		status, err = http.StatusForbidden, errUnknownCopy
 	case errors.Is(err, errNotYours):
 		status, err = http.StatusForbidden, errNotYours
 	default:

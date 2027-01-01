@@ -36,7 +36,7 @@ enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSetting
 enum class RewardsPage : uint8_t { kLevel, kWanted, kWall, kMastery, kCount };
 constexpr size_t kCodeLetters = 24;               // In an invite code for the same network, without its dashes.
 constexpr size_t kShortCodeLetters = 6;           // In one for a lobby on our servers.
-enum class Dialog : uint8_t { kNone, kFriends, kProblem, kHello, kRename, kMacCode, kRescue, kDelete, kAvoided, kAway, kBanned, kPlayer };  // Opens over a screen. From kHello on they are in account_page.cpp.
+enum class Dialog : uint8_t { kNone, kFriends, kProblem, kHello, kRename, kMacCode, kRescue, kDelete, kAvoided, kAway, kBanned, kPlayer, kChanged };  // Opens over a screen. From kHello on they are in account_page.cpp.
 enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCredits, kCount };
 
 class Interface {
@@ -356,13 +356,14 @@ private:
     std::string words_about_online() const;
     void online_sign();
     void text_line(Rect r, std::string_view text, std::string_view empty, float size);
-    Rect account_panel(std::string_view title, float width, float height, bool& close);
+    Rect account_panel(std::string_view title, float width, float height, bool& close, bool closes = true);
     bool account_button(Rect panel, std::string_view label, bool enabled);
     bool account_question(std::string_view title, std::string_view words, std::string_view does, std::string_view other, bool& pressed, bool& pressed_other);
     bool hello();                                 // Like friends(), these return true when the player is done with them.
     bool account_code();
     bool servers_away();
     bool turned_away();
+    void changed_copy();
     bool delete_account();
     bool avoided_players();
     bool somebody();
@@ -492,6 +493,7 @@ private:
     int who_ = -1;                                // Somebody in this match.
     std::string who_name_;
     bool reporting_ = false;
+    bool left_changed_ = false;
     int reason_ = 0;
     int account_page_ = 0, avoided_page_ = 0;
 

@@ -34,6 +34,7 @@ AccountState sample_account(std::string_view scene) {
     a.avoided = {"Otto #5512", "Zeke #0071"};
     a.online = 23, a.playing = 9, a.strangers = true;
     if (is("account-away")) a.link = L::kAway, a.unanswered = true;
+    if (is("account-copy")) a.unknown_copy = true;
     if (is("account-banned")) a.banned_until = kNow + 7 * kDay, a.ban_reason = "Insults";
     if (is("account-mac")) a.mac_code = "7QF2MK3XBD", a.mac_code_seconds = 571;
     if (is("account-rescue")) a.rescue_code = "H4TKB9QX2MWD7NRC5JVE";
@@ -469,7 +470,7 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
-        "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "main-account", "hello", "hello-code", "account", "account-matches", "account-rename", "account-mac", "account-rescue", "account-delete", "account-avoided", "account-away", "account-banned", "play-official", "play-official-friends", "play-fun", "lobby-official", "lobby-fun", "player", "player-report", "play", "play-many", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
+        "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "main-account", "hello", "hello-code", "account", "account-matches", "account-rename", "account-mac", "account-rescue", "account-delete", "account-avoided", "account-away", "account-banned", "account-copy", "play-official", "play-official-friends", "play-fun", "lobby-official", "lobby-fun", "player", "player-report", "play", "play-many", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "hunter-weapon-level", "hunter-catch", "scoreboard", "scoreboard-official",
         "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-over-official", "match-over-fun", "match-counting", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
     return all;
@@ -515,6 +516,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         ui.enter_text(is("hello") ? "Ada" : "7QF2MK3");
         return open(Screen::kMain);
     }
+    if (is("account-copy")) return open(Screen::kMain), ui.open_account(Dialog::kChanged), open(Screen::kMain);
     if (is("account-away") || is("account-banned")) return open(Screen::kMain), ui.open_account(is("account-away") ? Dialog::kAway : Dialog::kBanned), open(Screen::kMain);
     if (name.starts_with("account")) {
         ui.open_account(is("account-matches"));

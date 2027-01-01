@@ -26,8 +26,8 @@ struct Person {
     Progress& progress = ui.progress;
     ControlState controls;
 
-    Person(const std::string& url, const std::string& content, const char* name, const std::string& kept_before = {})
-        : kept(kept_before), account({url, plain_http()}, kept, [this](const std::string& now) { kept = now; }), flow(online_services(content, name, {url, plain_http(), [this] { return account.key(); }})) {
+    Person(const std::string& url, const std::string& content, const char* name, const std::string& kept_before = {}, const char* copy = "c0ffee")
+        : kept(kept_before), account({url, plain_http(), nullptr, copy}, kept, [this](const std::string& now) { kept = now; }), flow(online_services(content, name, {url, plain_http(), [this] { return account.key(); }, copy})) {
         profile.team_size = 4;
         profile.maps = 1 << int(MapId::kVillage);
     }
@@ -106,6 +106,16 @@ void friends(const std::string& url, const std::string& content) {
     stranger.ask(What::kJoinMatch, 0, code == "000000" ? "111111" : "000000");
     CHECK(wait(5, {&ada, &stranger}, [&] { return !stranger.menu().problem.empty(); }) && stranger.menu().problem.find("no lobby") != std::string::npos, "a wrong code: '%s'", stranger.menu().problem.c_str());
 
+    // Quick match fills up a lobby of friends, once the one who opened it wants that.
+    CHECK(ada.menu().can_let_everyone_in && !june.menu().can_let_everyone_in && !ada.menu().everyone_may_come, "anybody can open the lobby to everyone, or nobody");
+    ada.ask(What::kLetEveryoneIn, 1);
+    CHECK(ada.menu().everyone_may_come && !wait(0.5, {&ada}, [] { return false; }), "nothing shows that everybody may come");
+    stranger.profile.team_size = ada.profile.team_size;
+    stranger.ask(What::kFindMatch);
+    CHECK(wait(10, {&ada, &grace, &kit, &june, &stranger}, [&] { return stranger.menu().in_lobby && ada.people() == 5; }) && stranger.menu().invite_code == code, "a stranger does not find the lobby: '%s', %d people", stranger.menu().problem.c_str(), ada.people());
+    stranger.ask(What::kLeaveMatch);
+    CHECK(wait(10, all, [&] { return ada.people() == 4; }), "the stranger is still there");
+
     for (Person* p : all) p->ask(What::kReady, 1);
     CHECK(wait(15, all, [&] { return playing(ada) && playing(grace) && playing(kit) && playing(june); }), "the match did not start");
 
@@ -172,6 +182,12 @@ void gets_paid(const std::string& url, const std::string& content) {
     CHECK(away.account.state().link == Link::kAway && away.progress.xp == ada.progress.xp && away.account.state().full_name() == ada.account.state().full_name(), "what was last known is gone");
     away.ask(What::kFindMatch);
     CHECK(wait(10, {&away}, [&] { return away.menu().in_lobby; }) && !away.menu().official && !away.flow.pays() && away.flow.take_note().find("just for fun") != std::string::npos, "no match without the internet");
+
+    // A copy of the game that somebody changed, or that is too old.
+    Person other_copy(url, content, "Ada", ada.kept, "0badc0de");
+    CHECK(wait(5, {&other_copy}, [&] { return other_copy.menu().account.unknown_copy; }) && other_copy.progress.xp == ada.progress.xp && !other_copy.kept.empty(), "another copy may play");
+    other_copy.ask(What::kHostMatch);
+    CHECK(wait(5, {&other_copy}, [&] { return !other_copy.menu().problem.empty(); }) && other_copy.menu().problem.find("this copy") != std::string::npos, "it says '%s'", other_copy.menu().problem.c_str());
 
     again.account.wish(AccountWish::kDelete);
     CHECK(wait(5, {&again}, [&] { return again.account.state().link == Link::kNew; }) && again.kept.empty() && again.progress.level == 1 && again.progress.xp == 0, "it is not deleted");

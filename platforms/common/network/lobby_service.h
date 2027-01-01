@@ -20,6 +20,7 @@ struct LobbyService {
     std::string url;    // Such as https://play.example.com. Empty when there is none.
     HttpPost post;
     std::function<std::string()> key;  // Of the player's account. The service lets nobody in without one. See account.h.
+    std::string copy = {};  // Which copy of the game this is. See platforms/macos/online/own_files.h.
     explicit operator bool() const { return !url.empty() && post; }
 };
 
@@ -35,6 +36,7 @@ void let_everyone_in(const LobbyService& service, const std::string& code, bool 
 
 // What went wrong, for the player. Empty if nothing did.
 std::string words_for(const HttpAnswer& answer);
+std::string who_asks(const LobbyService& service);  // How each request begins, without the last bracket.
 std::string json_text(const std::string& text);  // With its quotes, as JSON wants it.
 
 }  // namespace ph

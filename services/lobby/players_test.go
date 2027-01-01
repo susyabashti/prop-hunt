@@ -44,7 +44,12 @@ func play(t *testing.T, hurry bool, port uint16, scene ...string) *web {
 	l := usualLimits
 	l.Empty, l.PortFrom = 5*time.Second, port
 	ls := newLobbies(l, s, accounts, &results{folder: t.TempDir(), store: accounts, logf: t.Logf}, version, maps, t.Logf)
+	ls.strangers = !hurry
 	w := newWeb(ls, "", false)
+	w.copies = &copies{file: t.TempDir() + "/copies", logf: t.Logf}
+	if err := os.WriteFile(w.copies.file, []byte("# What we gave out\n\nC0FFEE the one for the test\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	server := httptest.NewServer(w.routes())
 	defer server.Close()
 	w.origin = server.URL

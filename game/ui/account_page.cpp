@@ -14,6 +14,10 @@ using namespace theme;
 
 namespace {
 
+constexpr std::string_view kChangedTitle = "This copy can't be played",
+                           kChangedWords = "Some of the game's files were changed or are broken. Delete this copy, download the game again, and everything works. Your account is safe.",
+                           kUnknownWords = "Our servers don't know this copy. It may be an older version, or its files were changed. Download the game again. Your account is safe.";
+
 constexpr size_t kNameLetters = 14, kLongestCode = 20, kMacCodeLetters = 10, kInPiece = 5;  // As in services/lobby/accounts.go.
 constexpr Colour kWrong = rgb(0xa6341a), kGood = kPropDeep;
 constexpr Rect kLeftSide{40, 120, 440, 680}, kRightSide{520, 120, 880, 680};
@@ -101,6 +105,13 @@ void Interface::follow_account() {
     const AccountState& a = menu_.account;
     using L = AccountState::Link;
     asked_age_ += ui_.seconds();
+    // In a match our servers decide when it is over. Files that somebody changed end it at once.
+    const bool changed = menu_.changed_files || a.unknown_copy, playing = in_match_ || in_lobby_;
+    if (menu_.changed_files && playing && !left_changed_) ask(Request::What::kLeaveMatch);
+    left_changed_ = menu_.changed_files && playing;
+    if (changed && !playing && !behind_film && !arriving() && dialog_ != Dialog::kChanged) open(Dialog::kChanged);
+    if (!changed && dialog_ == Dialog::kChanged) open(Dialog::kNone);
+    if (changed) return;
     const bool menus = screen_ == Screen::kMain && !in_match_ && !in_lobby_ && dialog_ == Dialog::kNone && !behind_film && !arriving() && age_ > kPanelIn;
     if (a.link == L::kNew && menus && !greeted_) greeted_ = true, open_hello();
     if (a.link == L::kHere && dialog_ == Dialog::kHello) {
@@ -206,13 +217,13 @@ void Interface::text_line(Rect r, std::string_view text, std::string_view empty,
     if (ui_.calm || std::fmod(ui_.now(), 1.0) < 0.55) p.fill({x, r.y + r.h * 0.5f - size * 0.55f, 3, size * 1.1f}, kInk, 1.5f);
 }
 
-Rect Interface::account_panel(std::string_view title, float width, float height, bool& close) {
+Rect Interface::account_panel(std::string_view title, float width, float height, bool& close, bool closes) {
     const Rect r{720 - width * 0.5f, 436 - height * 0.5f, width, height};
     ui_.press(Ui::id("account-panel"), r, false);  // Clicks between the buttons stay here.
     ui_.paper(r);
-    const TextStyle t = ui_.fitted(title, width - 72 - 64, display(36));
+    const TextStyle t = ui_.fitted(title, width - 72 - (closes ? 64 : 0), display(36));
     ui_.paint.text(title, r.x + 36, r.y + 30, t);
-    close = ui_.icon_button(Ui::id("account-close"), {r.right() - 36 - 48, r.y + 28, 48, 48}, "close", "Close");
+    close = closes && ui_.icon_button(Ui::id("account-close"), {r.right() - 36 - 48, r.y + 28, 48, 48}, "close", "Close");
     return r;
 }
 
@@ -328,6 +339,15 @@ bool Interface::turned_away() {
     const bool close = account_question("You are banned", words, "Play for fun", "", fun, none);
     if (fun) play_for_fun();
     return close || fun;
+}
+
+// Nobody gets past this one. What they see does not say what was found, because that would only help with the next try.
+void Interface::changed_copy() {
+    Painter& p = ui_.paint;
+    bool close = false;
+    const Rect r = account_panel(kChangedTitle, 640, 300, close, false);
+    p.paragraph(menu_.changed_files ? kChangedWords : kUnknownWords, r.x + 36, r.y + 94, r.w - 72, 25, body(17));
+    if (account_button(r, "Quit", true)) ask(Request::What::kQuit);
 }
 
 void Interface::play_for_fun() {
@@ -614,6 +634,7 @@ std::string Interface::words_for_account() const {
         case Dialog::kDelete: return "Delete " + a.full_name() + "? Your level, your items and your matches are gone then, for good.";
         case Dialog::kAvoided: return "Players you avoid. " + count_of(int(a.avoided.size()), "player", "players");
         case Dialog::kAway: return std::string("Our servers don't answer. ") + std::string(kAwayWords);
+        case Dialog::kChanged: return std::string(kChangedTitle) + ". " + std::string(menu_.changed_files ? kChangedWords : kUnknownWords);
         case Dialog::kBanned: return "You are banned from our servers. " + a.ban_reason;
         case Dialog::kPlayer: return reporting_ ? "Report " + who_name_ + ". What was wrong?" : who_name_;
         default: break;

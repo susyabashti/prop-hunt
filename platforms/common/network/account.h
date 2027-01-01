@@ -18,6 +18,7 @@ class OurAccount {
 public:
     // `kept` is what `keep` got the last time on this computer, and empty for somebody new. It has the key to the account, so
     // the platform has to put it where no other user of this computer can read it.
+    OurAccount(OurAccount&&) = delete;
     OurAccount(LobbyService service, const std::string& kept, std::function<void(const std::string& kept)> keep);
 
     static Progress progress_in(const std::string& kept);  // What the player owned then. Nothing for somebody new.

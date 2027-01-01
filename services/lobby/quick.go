@@ -18,7 +18,19 @@ func (ls *lobbies) room(l *lobby) int {
 			delete(l.coming, who)
 		}
 	}
-	return 2*l.wanted.TeamSize - l.match.people() - len(l.coming)
+	// Whoever came since the last look is no longer on their way. The match server only says how many there are.
+	people := l.match.people()
+	for range people - l.people {
+		first := int64(0)
+		for who, since := range l.coming {
+			if first == 0 || since.Before(l.coming[first]) {
+				first = who
+			}
+		}
+		delete(l.coming, first)
+	}
+	l.people = people
+	return 2*l.wanted.TeamSize - people - len(l.coming)
 }
 
 // fullest finds the lobby for strangers with the most people in it that still has room, so that matches fill up.

@@ -54,6 +54,7 @@ struct MenuState {
     bool can_make_frames = true;      // This computer can make frames in between.
     int frames_a_second = 0;          // How fast the game is drawing. 0 while not known.
     int today = 0;                    // In days since 1970, by the player's own calendar.
+    bool changed_files = false;       // Somebody changed the game's own files, so nobody plays with it.
     std::string computer = "Mac";     // "Tuned for your Mac"
 };
 

@@ -120,7 +120,7 @@ private:
 std::string join_path(const std::string& code) { return "/v1/lobbies/" + code + "/passes"; }
 // The key is asked for each time, because the player may have got an account only after this lobby was made.
 std::string ask(const LobbyService& service, const std::string& rest = {}) {
-    return "{\"key\":" + json_text(service.key ? service.key() : "") + ",\"version\":" + std::to_string(kProtocol) + rest + "}";
+    return who_asks(service) + ",\"version\":" + std::to_string(kProtocol) + rest + "}";
 }
 
 // The first connection finds or opens the lobby. After a dropped one there is a lobby to come back to.
@@ -158,12 +158,18 @@ std::string json_text(const std::string& text) {
     return out + "\"";
 }
 
+std::string who_asks(const LobbyService& service) {
+    return "{\"key\":" + json_text(service.key ? service.key() : "") + (service.copy.empty() ? "" : ",\"copy\":" + json_text(service.copy));
+}
+
 std::string words_for(const HttpAnswer& answer) {
     if (answer.status == 200 || answer.status == 201) return {};
     if (answer.status != 403) return words_for_status(answer.status);
     Json said;
     std::string error;
-    if (!Json::parse(answer.body, said, error) || said["error"].text != "banned") return "Our servers do not allow that.";
+    const bool read = Json::parse(answer.body, said, error);
+    if (read && said["error"].text == "unknown_copy") return "Our servers don't know this copy of the game. Download it again.";
+    if (!read || said["error"].text != "banned") return "Our servers do not allow that.";
     constexpr long long kForGood = 200'000'000'000;  // Thousands of years from now.
     const long long until = (long long)(said["until"].number);
     std::string words = until > kForGood ? "You are banned from our servers for good." : "You are banned from our servers until " + date_words(until) + ".";
@@ -176,7 +182,7 @@ WayOnline open_lobby(const LobbyService& service, MapId map, int team_size, bool
 }
 
 void let_everyone_in(const LobbyService& service, const std::string& code, bool everyone) {
-    service.post(service.url + "/v1/lobbies/" + code + "/everyone", "{\"key\":" + json_text(service.key ? service.key() : "") + ",\"everyone\":" + (everyone ? "true" : "false") + "}", [](HttpAnswer) {});
+    service.post(service.url + "/v1/lobbies/" + code + "/everyone", who_asks(service) + ",\"everyone\":" + (everyone ? "true" : "false") + "}", [](HttpAnswer) {});
 }
 
 WayOnline quick_match(const LobbyService& service, const std::vector<MapId>& maps, int team_size) {
