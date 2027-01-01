@@ -28,6 +28,7 @@ public:
     void flush() override;
     void drop(PeerId peer) override;
     int ping_ms(PeerId peer) const override;
+    uint64_t account(PeerId peer) const override;
 
 private:
     struct Peer {

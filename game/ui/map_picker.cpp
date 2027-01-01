@@ -49,6 +49,13 @@ void Interface::pick_map(int map) {
     maps_.kept = 0;
 }
 
+std::string Interface::words_about_kind() const {
+    const AccountState& a = menu_.account;
+    if (!official_) return friends_only_ ? a.away() || a.banned_until ? "With friends on your own network. Nothing is earned." : "Friends join with your link or code. Nothing is earned." : "With computer players, on this Mac. Nothing is earned.";
+    if (friends_only_) return "Friends join with your link or code. You earn XP, levels and items.";
+    return a.strangers ? "With other players. You earn XP, levels and items." : "With computer players for now, so it pays half the XP.";
+}
+
 void Interface::play() {
     Painter& p = ui_.paint;
     if (header("Play")) then_ = [this] { back(); };
@@ -58,6 +65,21 @@ void Interface::play() {
     if (with_friends != friends_only_) {
         friends_only_ = with_friends;
         if (friends_only_) maps_.next = profile.friends_map;
+    }
+    const AccountState& account = menu_.account;
+    const bool ours = account.ours(), fun = ours && !official_;
+    if (ours) {
+        official_ = ui_.choice(Ui::id("counts"), kRight - ui_.choice_width(kinds, 16) - 16, 38, 52, {"Official", "Just for fun"}, official_ ? 0 : 1, 16, Align::kRight) == 0;
+        ui_.name(Ui::id("counts"), "What it is for");
+        const std::string about = words_about_kind(), online = words_about_online();
+        const TextStyle t = body(16, kPaper);
+        const float wide = max(p.measure(about, t), online.empty() ? 0 : p.measure(online, t) + 20) + 36;
+        ui_.smoke({kRight - wide, 104, wide, online.empty() ? 42.f : 68.f}, 16, 0.62f);
+        p.text(about, kRight - 18, 114, t.at(Align::kRight));
+        if (!online.empty()) {
+            p.fill({kRight - 18 - p.measure(online, t) - 20, 146, 10, 10}, kQuiet, 5);
+            p.text(online, kRight - 18, 140, t.at(Align::kRight));
+        }
     }
 
     // --- The maps ---
@@ -139,7 +161,7 @@ void Interface::play() {
     profile.team_size = 4 + ui_.choice(Ui::id("size"), 68, 745.4f, 52, sizes, profile.team_size - 4, 16);
     ui_.name(Ui::id("size"), "Team size");
 
-    const std::string_view label = friends_only_ ? "Open lobby" : "Find match";
+    const std::string_view label = friends_only_ ? "Open lobby" : fun ? "Start match" : "Find match";
     const float width = p.measure(label, display(30)) + 68;
     const Rect button{1372 - width, 724, width, 68};
     constexpr float kApart = 40;                  // They overlap, but every hat stays whole.
@@ -165,9 +187,12 @@ void Interface::play() {
 
     ui_.main_action(Ui::id("find"));
     if (ui_.button(Ui::id("find"), button, label, {.kind = ButtonKind::kMain, .text = 30})) {
-        ask(friends_only_ ? Request::What::kHostMatch : Request::What::kFindMatch);
         ask(Request::What::kSettingsChanged);
-        if (!friends_only_) show(Screen::kMain);
+        const bool alone = fun && (account.away() || account.banned_until);  // Without our servers, for friends in the same home.
+        if (fun || may_enter()) {
+            ask(friends_only_ ? Request::What::kHostMatch : Request::What::kFindMatch, fun ? alone && friends_only_ ? 2 : 1 : 0);
+            if (!friends_only_ && dialog_ == Dialog::kNone) show(Screen::kMain);
+        }
     }
     ui_.hints(40, 842, {{"← → ↑ ↓", "← → ↑ ↓", "Move"}, {"Space", "pad-cross", friends_only_ ? "Pick a map" : "Pick maps"}, {"Return", "pad-triangle", label}, {"Esc", "pad-circle", "Back"}});
 }

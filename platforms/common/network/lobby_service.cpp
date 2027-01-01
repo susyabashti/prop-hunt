@@ -8,15 +8,17 @@
 #include "network/invite.h"
 #include "network/socket_link.h"
 #include "sim/map_file.h"
+#include "ui/account_state.h"
 
 namespace ph {
 namespace {
 
 constexpr size_t kLetters = 6;
 
-const char* words_for(int status) {
+const char* words_for_status(int status) {
     switch (status) {
         case 0: return "Our servers do not answer. Check your internet connection.";
+        case 401: return "Choose a name first, so that our servers know you.";
         case 404: return "There is no lobby with this code. Ask your friend for a new one.";
         case 409: return "Your game and our servers have different versions. Update the game to play online.";
         case 429: return "That were too many tries. Wait a minute, then try again.";
@@ -81,8 +83,8 @@ private:
         if (!answer) return;
         lobby_->unreachable = answer->status == 0;
         if (answer->status != 201) {
-            why_ = words_for(answer->status);
-            gone_ = answer->status == 404 || answer->status == 409;
+            why_ = words_for(*answer);
+            gone_ = answer->status == 401 || answer->status == 403 || answer->status == 404 || answer->status == 409;
             return;
         }
         Json way;
@@ -95,11 +97,12 @@ private:
         if (way["beside"].as_bool(false) && service_at) pass = SocketClient::redirected(pass, *service_at);
         if (whole && !code.empty()) link_ = SocketClient::open(pass);
         if (!link_) {
-            why_ = words_for(500);
+            why_ = words_for_status(500);
             return;
         }
         lobby_->code = code;
         lobby_->link = way["link"].text;
+        lobby_->official = way["official"].as_bool(false);
     }
 
     struct Mail {
@@ -115,7 +118,21 @@ private:
 };
 
 std::string join_path(const std::string& code) { return "/v1/lobbies/" + code + "/passes"; }
-std::string version_only() { return "{\"version\":" + std::to_string(kProtocol) + "}"; }
+// The key is asked for each time, because the player may have got an account only after this lobby was made.
+std::string ask(const LobbyService& service, const std::string& rest = {}) {
+    return who_asks(service) + ",\"version\":" + std::to_string(kProtocol) + rest + "}";
+}
+
+// The first connection finds or opens the lobby. After a dropped one there is a lobby to come back to.
+WayOnline way_to(const LobbyService& service, const std::string& path, const std::string& rest, bool mine = false) {
+    const auto lobby = std::make_shared<OnlineLobby>();
+    lobby->mine = mine;
+    return {[service, path, rest, lobby]() -> std::unique_ptr<ClientLink> {
+                if (lobby->code.empty()) return std::make_unique<LinkWithPass>(service, path, ask(service, rest), lobby);
+                return std::make_unique<LinkWithPass>(service, join_path(lobby->code), ask(service), lobby);
+            },
+            lobby};
+}
 
 }  // namespace
 
@@ -132,22 +149,53 @@ std::string short_code(const std::string& typed) {
     return code.size() == kLetters ? code : std::string();
 }
 
-WayOnline open_lobby(const LobbyService& service, MapId map, int team_size) {
-    const auto lobby = std::make_shared<OnlineLobby>();
-    const std::string ask = "{\"version\":" + std::to_string(kProtocol) + ",\"map\":\"" + map_folder(map) + "\",\"team_size\":" + std::to_string(team_size) + "}";
-    // The first connection opens the lobby. After a dropped one there is a lobby to come back to.
-    return {[service, ask, lobby]() -> std::unique_ptr<ClientLink> {
-                if (lobby->code.empty()) return std::make_unique<LinkWithPass>(service, "/v1/lobbies", ask, lobby);
-                return std::make_unique<LinkWithPass>(service, join_path(lobby->code), version_only(), lobby);
-            },
-            lobby};
+std::string json_text(const std::string& text) {
+    std::string out = "\"";
+    for (const char c : text) {
+        if (c == '"' || c == '\\') out += '\\';
+        if (uint8_t(c) >= 0x20) out += c;  // Nothing here has lines.
+    }
+    return out + "\"";
+}
+
+std::string who_asks(const LobbyService& service) {
+    return "{\"key\":" + json_text(service.key ? service.key() : "") + (service.copy.empty() ? "" : ",\"copy\":" + json_text(service.copy));
+}
+
+std::string words_for(const HttpAnswer& answer) {
+    if (answer.status == 200 || answer.status == 201) return {};
+    if (answer.status != 403) return words_for_status(answer.status);
+    Json said;
+    std::string error;
+    const bool read = Json::parse(answer.body, said, error);
+    if (read && said["error"].text == "unknown_copy") return "Our servers don't know this copy of the game. Download it again.";
+    if (!read || said["error"].text != "banned") return "Our servers do not allow that.";
+    constexpr long long kForGood = 200'000'000'000;  // Thousands of years from now.
+    const long long until = (long long)(said["until"].number);
+    std::string words = until > kForGood ? "You are banned from our servers for good." : "You are banned from our servers until " + date_words(until) + ".";
+    if (const std::string& why = said["reason"].text; !why.empty()) words += " Reason: " + why + (why.ends_with('.') ? "" : ".");
+    return words;
+}
+
+WayOnline open_lobby(const LobbyService& service, MapId map, int team_size, bool official) {
+    return way_to(service, "/v1/lobbies", std::string(",\"map\":\"") + map_folder(map) + "\",\"team_size\":" + std::to_string(team_size) + ",\"official\":" + (official ? "true" : "false"), true);
+}
+
+void let_everyone_in(const LobbyService& service, const std::string& code, bool everyone) {
+    service.post(service.url + "/v1/lobbies/" + code + "/everyone", who_asks(service) + ",\"everyone\":" + (everyone ? "true" : "false") + "}", [](HttpAnswer) {});
+}
+
+WayOnline quick_match(const LobbyService& service, const std::vector<MapId>& maps, int team_size) {
+    std::string names;
+    for (const MapId m : maps) names += (names.empty() ? "\"" : ",\"") + std::string(map_folder(m)) + "\"";
+    return way_to(service, "/v1/quick", ",\"maps\":[" + names + "],\"team_size\":" + std::to_string(team_size));
 }
 
 WayOnline join_lobby(const LobbyService& service, const std::string& typed) {
     const std::string code = short_code(typed);
     if (code.empty()) return {};
     const auto lobby = std::make_shared<OnlineLobby>();
-    return {[service, code, lobby] { return std::make_unique<LinkWithPass>(service, join_path(code), version_only(), lobby); }, lobby};
+    return {[service, code, lobby] { return std::make_unique<LinkWithPass>(service, join_path(code), ask(service), lobby); }, lobby};
 }
 
 }  // namespace ph

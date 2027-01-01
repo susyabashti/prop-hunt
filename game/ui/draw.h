@@ -134,6 +134,7 @@ public:
     float text(std::string_view s, float x, float y, const TextStyle& style);
     float measure(std::string_view s, const TextStyle& style) const;
     float text_size(float size) const;                // With the growth above.
+    bool can_write(uint32_t character) const { return atlas_.has(Font::kDisplay, character) && atlas_.has(Font::kBodyBold, character); }
     float line_height(const TextStyle& style) const;  // Top of the tallest letter to the bottom of the lowest.
     // Digits in equal cells, so a clock does not wobble. `x` is the middle.
     float digits(std::string_view s, float x, float y, const TextStyle& style);

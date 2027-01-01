@@ -8,14 +8,14 @@
 
 namespace ph {
 
-constexpr uint32_t kProtocol = 19;      // Raise whenever a message changes.
+constexpr uint32_t kProtocol = 20;      // Raise whenever a message changes.
 constexpr int kInputsPerMessage = 6;    // Each is sent this often, so a few lost messages do no harm.
 constexpr int kViewsKept = 64;
 constexpr size_t kLargestTalk = 200;    // Bytes of sound in one message. Usually about 60.
 constexpr int kNewObjects = 44;         // The most objects in one update. Keeps it in one network packet.
 
 enum class FromServer : uint8_t { kWelcome, kRefused, kRoster, kEvents, kUpdate, kKit, kTalk, kReplay, kDeeds };
-enum class FromPlayer : uint8_t { kHello, kWish, kInputs, kGoodbye, kTalk };
+enum class FromPlayer : uint8_t { kHello, kWish, kInputs, kGoodbye, kTalk, kSay };
 
 struct Hello {
     uint32_t protocol = kProtocol;
@@ -50,12 +50,22 @@ struct Welcome {
     Rules rules;
 };
 
-enum class Refusal : uint8_t { kFull, kOtherVersion, kClosing };
+enum class Refusal : uint8_t { kFull, kOtherVersion, kClosing, kElsewhere, kBanned };  // Elsewhere: their account is in another match now.
+
+// What a player says about another one. Only a server of ours listens, and it passes it on to the people who decide.
+// kAvoid is no reproach: quick match keeps the two apart from then on.
+enum class Remark : uint8_t { kCheating, kInsults, kName, kSpoiling, kAvoid, kCount };
+const char* remark_id(Remark r);        // "cheating"
+struct Say {
+    uint8_t about = 0;
+    Remark what = Remark::kCount;
+};
 
 // One line of the score table.
 struct RosterRow {
     bool present = false, bot = false, connected = true, alive = false;
     bool ready = false, rematch = false, talking = false;
+    bool known = false;                 // They have an account, so remarks about them reach somebody.
     std::string name;
     uint8_t side = 0, colour = 0;
     Honours honours;
@@ -77,6 +87,7 @@ Bytes write_hello(const Hello& hello);
 Bytes write_wish(const Wish& wish);
 Bytes write_goodbye();                  // Leaving for good, so nobody has to keep the place.
 Bytes write_inputs(const InputPacket& packet);
+Bytes write_say(const Say& say);
 Bytes write_talk(const Talk& talk);                      // From a player.
 Bytes write_talk_from(const Talk& talk);                 // From the server.
 Bytes write_welcome(const Welcome& welcome);
@@ -93,6 +104,7 @@ FromServer kind_from_server(BitReader& in);
 bool read_hello(BitReader& in, Hello& hello);
 bool read_wish(BitReader& in, Wish& wish);
 bool read_inputs(BitReader& in, InputPacket& packet);
+bool read_say(BitReader& in, Say& say);
 bool read_talk(BitReader& in, Talk& talk);
 bool read_talk_from(BitReader& in, Talk& talk);
 bool read_welcome(BitReader& in, Welcome& welcome);

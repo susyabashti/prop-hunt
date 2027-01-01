@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace ph {
 namespace {
@@ -177,6 +178,21 @@ bool read_wish(BitReader& in, Wish& w) {
     return in.ok() && w.side <= 1;
 }
 
+const char* remark_id(Remark r) {
+    static const char* const ids[] = {"cheating", "insults", "name", "spoiling", "avoid"};
+    static_assert(std::size(ids) == size_t(Remark::kCount));
+    return ids[size_t(r)];
+}
+Bytes write_say(const Say& s) {
+    BitWriter out = begin(FromPlayer::kSay);
+    out.bits(s.about, 4), out.bits(uint32_t(s.what), 3);
+    return out.bytes();
+}
+bool read_say(BitReader& in, Say& s) {
+    s.about = uint8_t(in.bits(4)), s.what = Remark(in.bits(3));
+    return in.ok() && s.about < kMaxPlayers && s.what < Remark::kCount;
+}
+
 Bytes write_inputs(const InputPacket& p) {
     BitWriter out = begin(FromPlayer::kInputs);
     out.u32(p.newest);
@@ -274,7 +290,7 @@ Bytes write_roster(const Roster& roster) {
     for (const RosterRow& r : roster) {
         out.flag(r.present);
         if (!r.present) continue;
-        out.flag(r.bot), out.flag(r.connected), out.flag(r.alive), out.flag(r.ready), out.flag(r.rematch), out.flag(r.talking);
+        out.flag(r.bot), out.flag(r.connected), out.flag(r.alive), out.flag(r.ready), out.flag(r.rematch), out.flag(r.talking), out.flag(r.known);
         out.text(r.name);
         out.bits(r.side, 1);
         out.bits(r.colour, 4);
@@ -288,7 +304,7 @@ bool read_roster(BitReader& in, Roster& roster) {
         r = {};
         r.present = in.flag();
         if (!r.present) continue;
-        r.bot = in.flag(), r.connected = in.flag(), r.alive = in.flag(), r.ready = in.flag(), r.rematch = in.flag(), r.talking = in.flag();
+        r.bot = in.flag(), r.connected = in.flag(), r.alive = in.flag(), r.ready = in.flag(), r.rematch = in.flag(), r.talking = in.flag(), r.known = in.flag();
         r.name = clean_name(in.text());
         r.side = uint8_t(in.bits(1));
         r.colour = uint8_t(in.bits(4));
