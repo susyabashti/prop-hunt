@@ -274,7 +274,7 @@ void Interface::hunter_details(const HunterKind& h) {
     }
     const int held = profile.loadout.weapon[0];
     const Cutout look = weapon_look(held, profile.finish[held]);
-    thing("In hand", skinned_name(held, profile.finish[held]), "Your primary, from Loadout", colour_of_skin(profile.finish[held]));
+    thing("In hand", skinned_name(held, profile.finish[held]), "Your primary, from Loadout", colour_of_finish(profile.finish[held]));
     p.picture(look.picture, fit(look, {shown.x, y - 88, shown.w, shown.h}), 1, 0, look.part);
     ui_.rule(x, y, w), y += 18;
     p.paragraph(kSame, x, y, w, 20.25f, note), y += same_h + 16;

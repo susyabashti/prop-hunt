@@ -2011,11 +2011,12 @@ void menus_are_read_aloud() {
     g.run(1);
     CHECK(g.said.size() == 3 && g.said[0].at_once && g.said[0].text == "Loadout. MP5" && !g.said[1].at_once && !g.said[2].at_once, "a screen, where it starts, and its keys");
     CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 5") && g.said[2].text.starts_with("1, 2, 3, 4 and 5: What you carry"), "'%s'", words(g).c_str());
-    const auto made = std::find_if(finish_table().begin(), finish_table().end(), [](const Finish& f) { return f.weapon == std::string_view("mp5"); });
-    CHECK(made != finish_table().end() && after(Key::kRight).starts_with(std::string(made->name) + ", 2 of 5. "), "a skin made for it");
+    const std::vector<OwnedSkin> skins = skins_for(g.ui.progress, find_weapon("mp5"));
+    const char* made = finish_table()[size_t(skins[1].look)].name;
+    CHECK(after(Key::kRight).starts_with(std::string(made) + ", 2 of 5. "), "a skin made for it");
     says(after(Key::kReturn), "chosen, 2 of 5");
     CHECK(after(Key::k2).starts_with("Desert Eagle | Plain, chosen, 1 of 4"), "another slot, and what it has on");
-    CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made->name + ", chosen, 2 of 5. "), "back at the first");
+    CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made + ", chosen, 2 of 5. "), "back at the first");
     CHECK(after(Key::kE).starts_with("Rifles | AK-47, 1 of 3. Rifle. "), "the next category");
     says(after(Key::kUp), "Shotguns, 3 of 7");
     CHECK(after(Key::kQ).starts_with("SMGs | MP5, chosen, 1 of 1. SMG. "), "and the one before");
@@ -2335,7 +2336,7 @@ std::vector<Belonging> found(const std::vector<Belonging>& all, const Wanted& wa
 void everything_earned_is_listed() {
     Progress p;
     CHECK(belongings_of(p, hunter_kinds).empty(), "a new player has earned nothing");
-    p.items = {{"ak-47", "krakens-toll", 0.0312f, 0, 100}, {"mp5", "ruby", 0.2f, 0, 102}, {"", "scarab-gloves", 0.3f, 0, 101}, {"ak-47", "plaza-tile", 0.5f, 0, 102}, {"ak-47", "gone", 0.1f}, {"gone", "ruby", 0.1f}};
+    p.items = {{"ak-47", "krakens-toll", 0.0312f, 0, 100}, {"mp5", "ruby", 0.2f, 0, 102}, {"", "scarab-gloves", 0.3f, 0, 101}, {"ak-47", "emerald", 0.5f, 0, 102}, {"ak-47", "gone", 0.1f}, {"gone", "ruby", 0.1f}};
     p.hunters = {"strongman", "detective"}, p.hunter_days = {{"detective", 102}};
     const std::vector<Belonging> all = belongings_of(p, hunter_kinds);
     CHECK(all.size() == 6, "%zu things, without what this version does not know", all.size());
@@ -2345,16 +2346,21 @@ void everything_earned_is_listed() {
         return out;
     };
     const auto is = [&](Wanted w, const char* wanted, const char* what) { const std::string now = names(w); CHECK(now == wanted, "%s: '%s' instead of '%s'", what, now.c_str(), wanted); };
-    is({}, "The Detective, Plaza Tile, Ruby, Scarab, Kraken’s Toll, The Strongman", "the newest first, and what nobody wrote a day for last");
-    is({.sort = Sort::kName}, "Kraken’s Toll, Plaza Tile, Scarab, The Detective, The Strongman, Ruby", "by name, which begins with the weapon");
-    is({.sort = Sort::kType}, "Ruby, Kraken’s Toll, Plaza Tile, Scarab, The Detective, The Strongman", "by type");
+    is({}, "The Detective, Emerald, Ruby, Scarab, Kraken’s Toll, The Strongman", "the newest first, and what nobody wrote a day for last");
+    is({.sort = Sort::kName}, "Emerald, Kraken’s Toll, Scarab, The Detective, The Strongman, Ruby", "by name, which begins with the weapon");
+    is({.sort = Sort::kType}, "Ruby, Kraken’s Toll, Emerald, Scarab, The Detective, The Strongman", "by type");
     const std::vector<Belonging> rare = found(all, {.sort = Sort::kRarity});
     for (size_t i = 1; i < rare.size(); ++i) CHECK(rare[i - 1].paint >= rare[i].paint, "%s is rarer than %s", rare[i].name.c_str(), rare[i - 1].name.c_str());
-    is({.type = int(WeaponCategory::kRifle)}, "Plaza Tile, Kraken’s Toll", "one type");
+    is({.type = int(WeaponCategory::kRifle)}, "Emerald, Kraken’s Toll", "one type");
     is({.type = kHunterType}, "The Detective, The Strongman", "Hunters");
-    is({.paints = 1 << int(NameColour::kLegendary)}, "Scarab, Kraken’s Toll", "one rarity");
-    is({.paints = 1 << int(NameColour::kCommon) | 1 << int(NameColour::kRare)}, "Plaza Tile, Ruby", "two of them");
-    for (const char* words : {"ak", "AK-47", "ak47", "rifle", "  Ak  "}) is({.words = words}, "Plaza Tile, Kraken’s Toll", words);
+    // Which rarity something has is the owner's to change, so it is not written down here.
+    for (int paints = 1; paints < 1 << int(NameColour::kCount); ++paints) {
+        std::string wanted;
+        for (const Belonging& b : found(all, {}))
+            if (paints >> int(b.paint) & 1) wanted += (wanted.empty() ? "" : ", ") + b.name;
+        is({.paints = paints}, wanted.c_str(), "those rarities");
+    }
+    for (const char* words : {"ak", "AK-47", "ak47", "rifle", "  Ak  "}) is({.words = words}, "Emerald, Kraken’s Toll", words);
     for (const char* words : {"kraken", "kraken's", "KRAKEN’S", "krakens to", "ak kraken", "toll ak", "ak factory"}) is({.words = words}, "Kraken’s Toll", words);
     is({.words = "gloves"}, "Scarab", "gloves");
     is({.words = "aken"}, "Kraken’s Toll", "letters inside a word, when no word begins with them");
@@ -2460,7 +2466,7 @@ void things_can_be_put_on() {
     g.run(), changed(), words(g);
     g.press(Key::kReturn);
     const std::string large = words(g);
-    CHECK(large.find("MP5, Nautilus") != std::string::npos && large.find("Epic") != std::string::npos, "it opens large: '%s'", large.c_str());
+    CHECK(large.find("MP5, Nautilus") != std::string::npos && large.find(rarity_name(rarity_of("mp5", "nautilus"))) != std::string::npos, "it opens large: '%s'", large.c_str());
     CHECK(g.ui.profile.finish[mp5] == -1 && !changed(), "looking changes nothing");
     g.press(Key::kReturn);
     CHECK(g.ui.profile.finish[mp5] == find_finish("mp5", "nautilus") && g.ui.profile.loadout.weapon[0] == mp5 && near(g.ui.profile.wear[mp5], 0.2874f, 1e-4f) && changed(), "it is in their hands, with its wear");

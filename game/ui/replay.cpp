@@ -87,7 +87,7 @@ void Interface::replay(const HudState& hud) {
         p.silhouette(weapon_picture(held.weapon), {x, gun.y, gun.w, gun.h}, kPaper);
         x += gun.w + 20;
         const int finish = find_finish(weapon_table()[size_t(held.weapon)].id, held.finish);
-        const Colour name = on_scene(colour_of_skin(finish));
+        const Colour name = on_scene(colour_of_finish(finish));
         p.text(skinned_name(held.weapon, finish), x, 842, display(22, name));
     }
     p.pop();
