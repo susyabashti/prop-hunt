@@ -173,7 +173,7 @@ def flesh(P):
                 mott=noise(P, 38, 31, 4, 0.6), mot2=noise(P, 140, 32, 3, 0.6), spots=(a1, r1), dots=(a2, r2))
 
 
-def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0):
+def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0, soot=0.0):
     S = Sheet(P, N, mask)
     u, w = S.u, S.w
     R = S.res
@@ -240,9 +240,12 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     tint("#e2b79e", 0.55 * scar, True)
     if grime:  # a life outdoors: hollow, dark eyes and cheeks, burnt patches, and dirt that no longer comes off
         patch = step(-0.5, 1.1, noise(P, 45, 88, 4, 0.6))
-        tint("#8a2f20", grime * 0.55 * patch * np.clip(0.8 * nose + 0.9 * cheek + 0.5 * forehead, 0, 1))
+        tint("#8a2f20", grime * 0.42 * patch * np.clip(0.8 * nose + 0.9 * cheek + 0.5 * forehead, 0, 1))
         tint("#3a1c15", grime * np.clip(0.62 * socket + 0.45 * S.spot(0.445, 0.150, 0.060, 0.060) + 0.35 * step(0.10, 0.17, w) * step(0.30, 0.20, u), 0, 1) * (0.75 + 0.25 * mott) * (1 - 0.3 * lid))
         tint("#3b241a", grime * 0.24 * step(-0.2, 1.5, noise(P, 130, 89, 5, 0.7)))
+    if soot:  # smoke that settled round the eyes, thickest along the lids
+        near = S.spot(EYE_U, EYE_V, 0.030, 0.050)
+        tint("#170d0b", soot * np.clip(0.72 * near ** 1.5 + 0.30 * socket, 0, 0.85) * (0.85 + 0.15 * mott))
     if brow:  # short hairs too fine for cards, under the brows: colour, how much, line of the brow as in hair.brows(), and its half width along it
         col, much, arch, thick = brow
         b = np.array(arch)
