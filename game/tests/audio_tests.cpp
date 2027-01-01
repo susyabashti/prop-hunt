@@ -535,6 +535,39 @@ void test_missing() {
     CHECK(bank.loaded() == 1 && bank.problem().find("missing") != std::string::npos, "'%s'", bank.problem().c_str());
 }
 
+// Each slider turns down the music of its own moment and no other, also while it plays.
+void test_music_of_each_moment() {
+    using S = Music::Scene;
+    const struct { S scene; float MusicShares::*share; } moments[] = {
+        {S::kMenu, &MusicShares::menu}, {S::kHiding, &MusicShares::hiding}, {S::kHunt, &MusicShares::hunt}, {S::kFrenzy, &MusicShares::last_seconds},
+        {S::kRoundWon, &MusicShares::round_over}, {S::kRoundLost, &MusicShares::round_over}, {S::kMatchWon, &MusicShares::match_over}, {S::kMatchLost, &MusicShares::match_over}};
+    for (const auto& now : moments)
+        for (const auto& off : moments) {
+            GameAudio audio;
+            fill(audio);
+            Settings s;
+            s.music_in.*off.share = 0;
+            audio.music_waits = true;
+            audio.in_menus(s, 1.f / 60);          // Takes over the sliders.
+            audio.music().update(now.scene, 5);
+            const float heard = level(render(audio.mixer(), 0.5f), 0);
+            CHECK((heard < -90) == (now.share == off.share), "scene %d with the slider of %d at zero: %.1f dB", int(now.scene), int(off.scene), double(heard));
+        }
+    // Turned up again in the middle, and the chase with the hunt.
+    GameAudio audio;
+    fill(audio);
+    std::array<float, Music::kScenes> levels;
+    levels.fill(0);
+    audio.music().set_levels(levels);
+    audio.music().update(S::kHunt, 5);
+    audio.music().chase();
+    CHECK(audio.music().chasing() && level(render(audio.mixer(), 1), 0) < -90, "the hunt is heard at zero");
+    levels[size_t(S::kHunt)] = 1;
+    audio.music().set_levels(levels);
+    render(audio.mixer(), 0.2f);
+    CHECK(level(render(audio.mixer(), 1), 0) > -80, "the hunt stays silent");
+}
+
 void test_music() {
     GameAudio audio;
     CHECK(fill(audio), "no list");
@@ -567,6 +600,7 @@ void test_music() {
     CHECK(late.music().chasing() && (late.music().chase_began() - late.music().hunt_began()) % (4 * beat) == 0, "a late player loses the beat");
     late.music().update(S::kRoundWon, 0);
     CHECK(!late.music().chasing(), "the round is over, the chase goes on");
+    test_music_of_each_moment();
 }
 
 // ------------------------------------------------------------ A match

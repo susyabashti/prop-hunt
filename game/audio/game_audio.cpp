@@ -43,6 +43,13 @@ void GameAudio::set_levels(const Settings& s, float beds, float music) {
     set(Bus::kImpacts, weapons);
     set(Bus::kPlaces, all * beds);
     set(Bus::kMusic, all * slider(s.music, kUsual.music) * music);
+    const MusicShares& in = s.music_in;
+    std::array<float, Music::kScenes> scenes{};
+    const auto share = [&](Music::Scene scene, float value) { scenes[size_t(scene)] = slider(value, 1); };
+    using S = Music::Scene;
+    share(S::kMenu, in.menu), share(S::kHiding, in.hiding), share(S::kHunt, in.hunt), share(S::kFrenzy, in.last_seconds);
+    share(S::kRoundWon, in.round_over), share(S::kRoundLost, in.round_over), share(S::kMatchWon, in.match_over), share(S::kMatchLost, in.match_over);
+    music_.set_levels(scenes);
     set(Bus::kInterface, all);
     set(Bus::kTalk, all * slider(s.voices, kUsual.voices));
 }

@@ -129,6 +129,10 @@ In a match all music runs at 120 beats a minute, so a second is two beats. It is
 not by frames drawn. The chase begins on a beat of the hunt when a living Prop is hit within 25 metres, and
 ends 7 seconds after the last hit.
 
+Settings has one volume for all music and a share of it for each moment: main menu, hiding, hunt and chase, last 30
+seconds, round over, match over (`MusicShares`). A piece at zero still plays, silently, so turning it up in the
+middle brings it in at the right place.
+
 ## The list of sounds
 
 `content/audio/sounds.json` has every sound with its files, its volume group (`bus`), how far it carries

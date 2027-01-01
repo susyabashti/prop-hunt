@@ -18,6 +18,11 @@ struct Crosshair {
 };
 constexpr Colour kCrosshairColours[5] = {rgb(0xfff4de), rgb(0xffc23c), rgb(0x3fe0cf), rgb(0xff7ac0), rgb(0xb8f04a)};
 
+// The music of each moment, as a share of Settings::music.
+struct MusicShares {
+    float menu = 1, hiding = 1, hunt = 1, last_seconds = 1, round_over = 1, match_over = 1;
+};
+
 struct Settings {
     // Graphics
     enum Quality : int { kAutomatic, kBalanced, kHigh, kUltra };
@@ -38,6 +43,7 @@ struct Settings {
     Crosshair crosshair;
     // Sound
     float volume = 0.8f, cues = 1, weapons = 0.75f, music = 0.45f, voices = 0.85f;
+    MusicShares music_in;
     int team_voice = 0;              // Off, hold to talk, always on. Off until the player asks for it.
     int speakers = 0;                // Headphones, speakers.
     bool spatial = true;
