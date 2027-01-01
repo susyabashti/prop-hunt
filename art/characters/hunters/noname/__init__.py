@@ -1,0 +1,18 @@
+"""No Name: a drifter of about fifty. A wool poncho thrown over one shoulder, a fleece-lined vest and a hat with a flat top."""
+NAME = "No Name"
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+HAT_ROW = 26  # the row of the hat that lies on the head
+STAND = {
+    "pelvis": [(Y, 1.5), (Z, 4)], "spine_01": [(Y, -1.5), (X, 1)], "spine_03": [(Z, -5), (X, 1)], "neck_01": [(X, 2)], "head": [(Z, -5), (Y, 1), (X, 3)],
+    "thigh_l": [(Y, 6), (Z, 6)], "thigh_r": [(Y, -5), (Z, -6)], "calf_l": [(X, 2)], "calf_r": [(X, 1)], "foot_l": [(Y, -5)], "foot_r": [(Y, 4)],
+    "clavicle_l": [(Y, 3)], "clavicle_r": [(Y, -3)], "upperarm_l": [(Y, 11), (X, -3)], "upperarm_r": [(Y, -4), (X, 4)],
+    "lowerarm_l": [(X, 12)], "lowerarm_r": [(X, 8)]}
+CURL = dict(l=24, r=26)  # degrees per finger joint
+GROUND = -0.022  # the boots lift the feet by this much
+# how he stands around (moves/stand.py)
+WAYS = dict(first="r", shifts=(5.8, 11.0), looks=((1.6, -28, 2), (4.4, -6, -2), (7.0, 36, 1), (9.4, 30, -3), (11.6, 0, 0)), wide=12, hands=(("l", 4.0), ("r", 9.2)), shrug=7.6, sway=0.8)
+# what the left hand does when he is picked (moves/show.py)
+PICKED = dict(length=1.7, at=(0.45, 0.60, 0.95, 1.10), wrist=((0.205, -0.045, 0.125), (0.185, -0.055, 0.122), (0.185, -0.055, 0.122), (0.225, -0.040, 0.160)),
+              points=((-0.52, 0.84, 0.06),) * 4, across=((-0.50, -0.36, 0.78),) * 4, fingers=(9, 13, 58, 64), thumb=26, nod=((0.2, 2), (0.62, -9), (0.95, -8), (1.25, 2)), face="suspicious")
+# what is taken off the finished body (balance.py)
+BALANCE = dict(hips=0.012, seat=0.030, thigh=0.014, knee=0.05, crotch=(0.09, 0.035), wrapped=True, fringe=9)

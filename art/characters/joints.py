@@ -256,6 +256,24 @@ def relaxed(v, n, faces, places):
     return v + (q - p)[spot], m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
 
 
+def fringed(v, W, faces, size):
+    """Tassels are pieces of their own, so what is decided piece by piece would part them from their cloth. Each goes with the point it hangs on.
+    size: how many points a tassel has."""
+    spot, many, e, _ = neighbours(v, faces)
+    piece = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (many, many)))[1]
+    count = np.bincount(piece)
+    small = (count[piece] == size)[spot]
+    big = np.nonzero((count[piece] > 100)[spot])[0]
+    if not small.any() or not len(big):
+        return W
+    far, near = cKDTree(v[big]).query(v[small])
+    W, own = W.copy(), piece[spot[small]]
+    order = np.lexsort((far, own))
+    first = order[np.unique(own[order], return_index=True)[1]]  # the closest point of each
+    W[small] = W[big[near[first]]][np.unique(own, return_inverse=True)[1]]
+    return W
+
+
 def evener(v, n, uv, F):
     """No long, thin triangles: the smallest move of the cloth turns them over, and they show as dark slits. The pair at the longest edge of
     such a one gets the other diagonal, where that keeps the shape, the light and the picture on it."""
@@ -628,6 +646,8 @@ def rework(path, out=None):
             np.add.at(W, (np.arange(len(v)), j[:, k].astype(int)), w[:, k])
         parts.append((v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), "targets" not in p, g["materials"][p["material"]]["name"].endswith(("-head", "-skin"))))
     tidy = tucked(parts, names, P0, how.get("tuck", 0.004))
+    if "fringe" in how:
+        tidy = [(v, n, W if q[5] else fringed(v, W, F, how["fringe"]), F) for (v, n, W, F), q in zip(tidy, parts)]
     hidden = unseen([(*q, *r[4:]) for q, r in zip(tidy, parts)], P0)
     low = np.array([n.endswith(("_l", "_r")) and n.startswith(("lowerarm", "forearm", "wrist", "hand")) for n in names + NAMES])
     for p, F, q, (gone, _) in zip(some, [q[3] for q in parts], parts, hidden):
