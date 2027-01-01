@@ -6,7 +6,6 @@ import assemble as a
 import carrier
 import cloth as c
 import field
-import gear
 import mounts as mt
 import sew
 import skel
@@ -24,7 +23,8 @@ from skinpaint import step
 
 # coyote brown gear over sand-coloured cloth, a grey-green pullover, black only where there is rubber, plastic or glass
 PAL = dict(nylon="#9a8a6b", web="#a29274", velcro="#8f7e5a", thread="#beae8c", pale="#d3c5a4", dirt="#b09f7e", hard="#8c7d5f", dark="#2f3032", star=("#6f6044", "#c6b68f"), mag="#333437", buckle="#7a6c50",
-           cloth="#bcad9a", jersey="#7b7a61", suede="#b5a184", suede_dark="#9c886b", gum="#a8937a", eyelet="#8d7e66", lace="#a8957a", glove="#7f684e", palm="#6b5640", cap="#8a7a56")
+           cloth="#bcad9a", jersey="#7b7a61", suede="#b5a184", suede_dark="#9c886b", gum="#a8937a", eyelet="#8d7e66", lace="#a8957a", glove="#7f684e", palm="#6b5640", cap="#8a7a56",
+           woven=dict(velcro="felt"))
 CAMO = ("#bdae9b", "#a5917b", "#85684a", "#cdc1b1")  # the ground, a mid tone, the brown spots, the palest spots
 COVER = headgear.cover
 LACES = (8, sc.TALL - 0.004)  # how often the laces cross, and how high they go
@@ -102,7 +102,7 @@ def pieces():
     h = a.hi(x, F, al=al.astype(np.float32), q=q.astype(np.float32))
     y, T = a.lighter(x, F, 780)
     body.append(a.Piece("collar", y, T, h, np.zeros(len(T), int), p_collar, 1.1, W=soft(whole, shirt["W"], y)))
-    zip_pull(g, line[0], neck)
+    g.front_zip(shirt["x"], shirt["F"], shirt["W"], line[0][2] + 0.002, line[0][2] - 0.075, PAL["jersey"], "jersey")
 
     # ---- the trousers
     x = tailor.legs_apart(trousers, B, names)
@@ -115,12 +115,7 @@ def pieces():
     g.knees()
     fastenings(g, shirt, lift, down, round_, B)
     legs = [uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 3350, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080)]
-    holes = []
-    for s in (1, -1):
-        one = (boots["kind"] == 0) & (boots["side"] == s)
-        holes.append(gear.lace_holes(c.bvh(*c.compact(boots["x"], boots["F"][one[boots["F"]].all(1)])[:2]), s, B["foot_l"][1], 0.030, LACES[1], LACES[0]))
-    holes = cKDTree(np.concatenate(holes))
-    legs += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: p_boot(t, B, sc.TALL, holes), uniform.lace_paint(PAL), *LACES, 0.9, 800, lugs=17, lip=0.0100, lace_r=0.0021)
+    legs += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: p_boot(t, B, sc.TALL), uniform.lace_paint(PAL), *LACES, 0.9, 800, lugs=17, lip=0.0100, lace_r=0.0021, hooks=False)
     return H, B, dict(body=body, legs=legs, gear=g.out, gloves=[sew.glove(gloves, B, p_glove, 2400)], hat=headgear.pieces(H))
 
 
@@ -136,12 +131,6 @@ def tucked(x, rest, boots):
         me = rest[:, 0] * s > 0
         gone |= me & (rest[:, 2] < np.quantile(rest[me & inside][:, 2], 0.985))  # along one thread of the cloth, so what is left ends in a straight hem
     return gone
-
-
-def zip_pull(g, at, neck):
-    """The slider of the zip where the collar opens, and its puller."""
-    m = mt.Flat(at + (0, -0.0030, -0.004), (0, -1, 0.35))
-    g.add(*th.slider("collar zip", m, lambda x: np.repeat(g.by_height(at[None]), len(x), 0), PAL, 1.15, col="#56564c", long=0.0200))
 
 
 # ---------------------------------------------------------------- how it is painted
@@ -178,7 +167,6 @@ def p_shirt(t, B):
     # the short zip: open above, closed below the slider
     fr = (y < neck[1]) & (arm < 0.3) & (ax < 0.07)
     low = z < neck[2] - sc.OPEN[0] + 0.006
-    k.zip(np.where(fr & low & (drop < 0.22), x, 9), z, 0.0068, PAL["jersey"], teeth="#4a4a40")
     e = np.where(fr & ~low & (t.hem < 0.0095), t.hem, 9)  # beside the opening: half of the teeth at the edge, then the tape
     k.zip(np.where(e < 9, e + 0.0002, 9), z, 0.0068, PAL["jersey"], teeth="#4a4a40")
     k.lap(np.where(sleeve, np.abs(round_) - 0.150, -9), down, 0.0006)
@@ -243,7 +231,7 @@ def p_trousers(t, B):
     a_, b_ = hand_pocket(ax, z - hip)
     on = front & (ax > 0.06) & (b_ > -0.080) & (b_ < 0.044)
     k.lap(np.where(front & (ax > 0.05) & (z > hip - 0.05) & (np.abs(b_ + 0.018) < 0.074), np.abs(a_) * -1 + 0.0066, -9), b_, 0.0009, ())
-    k.zip(np.where(on, a_, 9), b_, 0.0064, "#a08f6e", teeth="#8a744a", shine=0.55)
+    k.over(on & (np.abs(a_) < 0.0064), "web", "#a08f6e").up(-0.0010 * step(0.0066, 0.0056, np.where(on, np.abs(a_), 9)))  # the zip itself lies on this
     for e in (-0.0825, 0.0460):
         k.tack(np.where(front & (ax > 0.05), a_, 9), b_, (0.0, e), 0.0150)
     # behind: a yoke, and one pocket under a flap on his right
@@ -293,9 +281,18 @@ def fastenings(g, shirt, lift, down, round_, B):
             g.add(th.button(f"flap button {s} {i}", *th.spot(x, F, W, at, b, (0, 0, 1)), PAL, lift=0.0004))
         a_, b_ = hand_pocket(np.abs(x[:, 0]), x[:, 2] - hip)
         at = np.where((me & front)[:, None], np.stack([a_, b_], 1), 9)
-        m, w = th.spot(x, F, W, at, (0.0, -0.0040), (-s * WAY[1], 0, WAY[0]))
-        m.at = m.at + m.z * 0.0048  # the light game mesh runs a little outside the cloth here
-        g.add(*th.slider(f"pocket zip {s}", m, w, PAL, 0.95, col="#8a744a", metal=0.55, cord="#8f7e5a", long=0.0280))
+        # the zip is a strip of its own, so that its teeth are sharp
+        spots = [th.spot(x, F, W, at, (0.0, b), (-s * WAY[1], 0, WAY[0])) for b in np.linspace(0.030, -0.0800, 9)]
+        P, N = np.array([m.at + m.z * 0.0022 for m, _ in spots]), np.array([m.z for m, _ in spots])
+        V = np.concatenate([w(np.zeros((1, 3))) for _, w in spots])
+        tree = cKDTree(P)
+
+        def teeth(t):
+            return Ink(t, PAL, "twill").zip(t.a * 0.0078, t.s, 0.0056, "#a08f6e", teeth="#8a744a", shine=0.6, wide=0.0024, pitch=0.0023).done()
+        g.add(mt.strip(f"pocket zip {s}", P, N, 0.0156, 0.0014, teeth, W=lambda y, tree=tree, V=V: V[tree.query(y)[1]], scale=2.2, parts=1))
+        m, w = spots[3]
+        m.at = m.at + m.z * 0.0040
+        g.puller(f"pocket pull {s}", m, w, lean=0.12 * s, cord=True, col="#7d6a46")
         on = (shirt["arm"] > 0.9) & (shirt["x"][:, 0] * s > 0)
         at = np.where(on[:, None], np.stack([round_, down - wrist + 0.036], 1), 9)
         g.add(th.button(f"cuff button {s}", *th.spot(lift, shirt["F"], shirt["W"], at, CUFF, (0, 0, 1)), PAL, lift=0.0004))
@@ -303,7 +300,7 @@ def fastenings(g, shirt, lift, down, round_, B):
     g.add(th.button("hip button", *th.spot(x, F, W, at, HIP, (0, 0, 1)), PAL, lift=0.0004))
 
 
-def p_boot(t, B, high, holes):
+def p_boot(t, B, high):
     """Suede on the foot, round the laces and at the top, coarse nylon on the shaft in three padded bands, a cap over the toes, a counter round the heel, double stitches, eyelets."""
     k = Ink(t, {**PAL, "thread": "#9c8a69"}, "suede")
     x, y, z = t.P.T
@@ -333,12 +330,12 @@ def p_boot(t, B, high, holes):
     k.lap(np.where(z > 0.022, (v + 0.120 - 6.3 * ax ** 2), 9), x, 0.0010, two)  # the cap over the toes
     k.up(-0.0016 * (tongue < 0)).dim(0.14 * (tongue < 0)).cut(tongue, 0.0018, 0.0012, 0.50)
     # eyelets, where the laces turn
-    e = holes.query(t.P, workers=4)[0].astype(np.float32)
+    e = cKDTree(t.spots[0]).query(t.P, workers=4)[0].astype(np.float32)
     ring = step(0.0046, 0.0040, e)
     k.tint(PAL["eyelet"], 0.9 * ring).up(0.0009 * np.sqrt(np.clip(1 - ((e - 0.0031) / 0.0016) ** 2, 0, 1))).hole(e - 0.0017, 0.0012, 0.8).dim(0.22 * step(0.0060, 0.0046, e) * (1 - ring))
     k.m = np.maximum(k.m, 0.7 * ring * (e > 0.0017)).astype(np.float32)
     k.r = (k.r * (1 - ring) + 0.40 * ring).astype(np.float32)
-    k.names.append((None, ring))
+    k.weave(None, ring)
     bend = np.exp(-((v + 0.072) / 0.022) ** 2) * step(0.03, 0.055, z)  # creases across the foot, where it bends with every step
     w = np.sin((v + 0.5 * ax ** 2 * 20 + 0.004 * st.n_(t.P, 40, 681, 2)) * 2 * np.pi / 0.0115)
     k.up(0.0010 * w * bend).dim(0.10 * np.clip(-w, 0, 1) * bend).fade(np.where(w * bend > 0.5, 0.0, 9), 0.12)

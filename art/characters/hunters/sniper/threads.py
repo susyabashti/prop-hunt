@@ -17,9 +17,6 @@ import stuff as st
 from ink import Ink as Plain
 from skinpaint import step
 
-CLOTH = dict(nylon="cordura", web="webbing", velcro="felt", twill="cotton twill", jersey="jersey", suede="suede", sailcloth="cordura", hide="leather", netting="rib knit")
-
-
 def broad(t, seed, f=60, g=9):
     """Uneven fading, from a thumb's to a hand's breadth."""
     P = t.Q if hasattr(t, "Q") else t.P
@@ -28,12 +25,6 @@ def broad(t, seed, f=60, g=9):
 
 class Ink(Plain):
     """Ink without drawn threads, and with finer sewing."""
-
-    def __init__(self, t, pal, kind="nylon", col=None, **how):
-        self.names = []
-        super().__init__(t, pal, kind, col, **how)
-        if kind in CLOTH:
-            self.names.append((CLOTH[kind], np.ones(len(t.P), np.float32)))
 
     # -------- materials without their threads
 
@@ -89,11 +80,6 @@ class Ink(Plain):
             C = st.mix(C, C * 0.72, np.clip(-r * dark, 0, least))
         return C
 
-    def over(self, k, kind, col=None, **how):
-        k = np.clip(np.asarray(k, np.float32), 0, 1)
-        self.names.append((CLOTH.get(kind), k))
-        return super().over(k, kind, col, **how)
-
     # -------- sewing
 
     def fade(self, d, much=0.20, w=0.0030):
@@ -135,11 +121,11 @@ class Ink(Plain):
         self.C = st.mix(self.C, np.clip(self.C * 1.16 + 0.03, 0, 0.9), 0.14 * np.clip(top - 0.3, 0, 1) * where)
         return self.up(much * where * (0.0015 * top + 0.0005 * a_ + 0.00022 * b_))
 
-    def tack(self, u, v, at, long=0.0090, turn=0.0):
+    def tack(self, u, v, at, long=0.0090, turn=0.0, wide=0.0026):
         """A bar tack: zigzag thread over a bar of thread. u, v = where each spot lies."""
         q = np.radians(turn)
         x, y = (u - at[0]) * np.cos(q) + (v - at[1]) * np.sin(q), -(u - at[0]) * np.sin(q) + (v - at[1]) * np.cos(q)
-        k = step(long / 2 + 0.0003, long / 2 - 0.0005, np.abs(x)) * step(0.0015, 0.0008, np.abs(y))
+        k = step(long / 2 + 0.0003, long / 2 - 0.0005, np.abs(x)) * step(wide * 0.58, wide * 0.31, np.abs(y))
         self.dim(0.16 * step(0.0026, 0.0012, np.abs(y)) * (np.abs(x) < long / 2 + 0.001) * (1 - k))
         self.tint(self.pal["thread"], 0.80 * k * (0.8 + 0.2 * np.sin(x * 2 * np.pi / 0.0016)))
         return self.up(0.0006 * k)
@@ -187,35 +173,11 @@ class Ink(Plain):
         self.dim(0.45 * row * np.exp(-(e / 0.00035) ** 2))
         self.r = (self.r * (1 - row) + 0.38 * row).astype(np.float32)
         self.m = np.maximum(self.m, shine * tooth).astype(np.float32)
-        self.names.append((None, row))
+        self.weave(None, row)
         return self.fade(np.where(e > cloth, e - cloth - 0.0008, 9), 0.35, 0.0020).sew(np.where(e > cloth, e - cloth, 9), along, 0.0022)
-
-    def done(self):
-        return {**super().done(), "cloth": self.names}
 
 
 # ---------------------------------------------------------------- small things with a shape of their own
-
-def steel(pal, col="#7f7256", rough=0.38, metal=0.0):
-    def paint(t):
-        k = Ink(t, pal, "polymer", col, rough=rough).worn(t.e, 0.40, 0.0010)
-        k.m = np.full(len(t.P), metal, np.float32)
-        return k.done()
-    return paint
-
-
-def slider(name, m, W, pal, size=1.0, long=0.0230, col="#7f7256", metal=0.0, cord=None):
-    """The slider of a zip, its bridge, and the puller that hangs from it along -v of the mount."""
-    s, p = size, steel(pal, col, metal=metal)
-
-    def pull(t):
-        k = Ink(t, pal, "polymer", cord or col, rough=0.5 if cord else 0.36).worn(t.e, 0.40, 0.0010)
-        k.hole(np.hypot(t.u, t.v + long * s * 0.84) - 0.0016 * s, 0.0012, 0.6)
-        k.m = np.full(len(t.P), 0.0 if cord else metal, np.float32)
-        return k.done()
-    return [mt.pad(name + " slider", m, np.array([(-0.0036, -0.0052), (0.0036, -0.0052), (0.0052, 0.0052), (-0.0052, 0.0052)]) * s, [(0, -0.0020), (0, 0.0016 * s), (0.0010 * s, 0.0026 * s)], p, W=W, scale=1.6),
-            mt.pad(name + " puller", m, mt.box(0.0054 * s, long * s, 0.0018 * s, 1, (0.0006, -long * s * 0.44)), [(0, 0.0010 * s), (0, 0.0034 * s), (0.0008 * s, 0.0042 * s)], pull, W=W, scale=1.6)]
-
 
 def button(name, m, W, pal, r=0.0075, at=(0.0, 0.0), lift=0.0):
     """A dull plastic button with a raised rim and four holes, sewn on with pale thread."""

@@ -15,12 +15,18 @@ def slab(u, v, w, h, r=0.004, at=(0.0, 0.0), turn=0.0):
     return np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)) + np.minimum(np.maximum(dx, dy), 0) - r
 
 
+# What art/fabrics calls each of the materials below. What has no weave is not in the list.
+WOVEN = dict(nylon="cordura", web="webbing", twill="cotton twill", jersey="jersey", suede="suede", sailcloth="sailcloth", hide="leather")
+
+
 class Ink:
     """`pal` = the colours of one soldier's gear: nylon, web, velcro, thread, hard, dark, pale, dirt."""
 
     def __init__(self, t, pal, kind="nylon", col=None, **how):
         self.t, self.pal, n = t, pal, len(t.P)
         self.C, self.h, self.r = getattr(self, kind)(col, **how)
+        self.cloth = []
+        self.weave(kind, 1.0)
         self.m = np.zeros(n, np.float32)
 
     # -------- what things are made of: colour, height and roughness
@@ -29,9 +35,9 @@ class Ink:
         """Cordura: coarse, a little furry, rubbed pale where it bends."""
         P = self.t.P
         slub, mid, big = st.n_(P, 820, seed, 2), st.n_(P, 70, seed + 1, 3), st.n_(P, 13, seed + 2, 3)
-        C = st.shade(st.base(self.t, col or self.pal["nylon"]), 1 + 0.11 * slub + 0.05 * mid + 0.07 * big)
+        C = st.shade(st.base(self.t, col or self.pal["nylon"]), 1 + 0.05 * slub + 0.045 * mid + 0.06 * big)
         C = st.mix(C, self.pal["dirt"], np.clip(0.06 + 0.10 * big + 0.05 * mid, 0, 0.3))
-        return C, 0.00012 * slub, np.clip(0.84 + 0.05 * mid, 0.6, 0.95).astype(np.float32)
+        return C, 0.00006 * slub, np.clip(0.80 + 0.05 * mid, 0.6, 0.95).astype(np.float32)
 
     def web(self, col=None, across=None, seed=411):
         """Woven webbing: fine ribs across it."""
@@ -39,22 +45,22 @@ class Ink:
         q = across if across is not None else P[:, 2]
         rib = np.sin(q * 2 * np.pi / 0.0026)
         slub, big = st.n_(P, 700, seed, 2), st.n_(P, 24, seed + 1, 3)
-        C = st.shade(st.base(self.t, col or self.pal["web"]), 1 + 0.07 * rib + 0.07 * slub + 0.06 * big)
-        return C, 0.00013 * rib + 0.00006 * slub, np.clip(0.76 + 0.05 * big, 0.5, 0.95).astype(np.float32)
+        C = st.shade(st.base(self.t, col or self.pal["web"]), 1 + 0.03 * rib + 0.03 * slub + 0.06 * big)
+        return C, 0.00007 * rib, np.clip(0.76 + 0.05 * big, 0.5, 0.95).astype(np.float32)
 
     def velcro(self, col=None, seed=421):
         P = self.t.P
         f, g, big = st.n_(P, 620, seed, 2), st.n_(P, 300, seed + 1, 2), st.n_(P, 30, seed + 2, 3)
-        C = st.shade(st.base(self.t, col or self.pal["velcro"]), 1 + 0.20 * f + 0.14 * g + 0.06 * big)
-        return C, 0.00030 * f + 0.00022 * g, np.full(len(P), 0.97, np.float32)
+        C = st.shade(st.base(self.t, col or self.pal["velcro"]), 1 + 0.13 * f + 0.06 * g + 0.05 * big)
+        return C, 0.00034 * f + 0.00012 * g, np.full(len(P), 0.97, np.float32)
 
     def polymer(self, col=None, seed=431, rough=0.52):
         """Moulded plastic: fine grain, a few rubbed patches."""
         P = self.t.P
         f, mid, big = st.n_(P, 900, seed, 2), st.n_(P, 120, seed + 1, 3), st.n_(P, 18, seed + 2, 3)
-        C = st.shade(st.base(self.t, col or self.pal["dark"]), 1 + 0.04 * f + 0.05 * mid + 0.05 * big)
-        C = st.mix(C, "#8c8a86", 0.10 * step(0.5, 1.5, mid + 0.6 * big))
-        return C, 0.00004 * f, np.clip(rough + 0.07 * mid + 0.06 * big, 0.25, 0.9).astype(np.float32)
+        C = st.shade(st.base(self.t, col or self.pal["dark"]), 1 + 0.04 * f + 0.02 * mid + 0.03 * big)
+        C = st.mix(C, "#8c8a86", 0.03 * step(0.5, 1.5, mid + 0.6 * big))
+        return C, 0.00004 * f, np.clip(rough + 0.03 * mid + 0.04 * big, 0.25, 0.9).astype(np.float32)
 
     def coat(self, col=None, seed=441):
         """Painted hard shell: matt, sanded, chipped at the edges."""
@@ -64,8 +70,8 @@ class Ink:
     def twill(self, col=None, seed=601):
         """Tough cotton and nylon cloth, a little faded along its folds."""
         t, P = self.t, self.t.Q
-        slub, mid, big = st.n_(P * np.float32([1, 1, 0.10]), 800, seed, 2), st.n_(P, 60, seed + 1, 3), st.n_(P, 9, seed + 2, 3)
-        C = st.shade(st.base(t, col or self.pal["cloth"]), 1 + 0.065 * slub + 0.04 * mid + 0.055 * big)
+        slub, mid, big = st.n_(P, 800, seed, 2), st.n_(P, 60, seed + 1, 3), st.n_(P, 9, seed + 2, 3)
+        C = st.shade(st.base(t, col or self.pal["cloth"]), 1 + 0.025 * slub + 0.03 * mid + 0.05 * big)
         if "ridge" in t.piece.hi:
             r = t.get("ridge")
             C = st.mix(C, np.clip(C * 1.35 + 0.03, 0, 0.9), np.clip(0.03 + r * 70, 0, 0.20))
@@ -76,12 +82,11 @@ class Ink:
         """Thin stretch cloth: smooth, a fine rib."""
         t, P = self.t, self.t.Q
         f, big = st.n_(P, 900, seed, 2), st.n_(P, 10, seed + 1, 3)
-        rib = np.sin(P[:, 0] * 2 * np.pi / 0.0024)
-        C = st.shade(st.base(t, col or self.pal["jersey"]), 1 + 0.035 * f + 0.02 * rib + 0.035 * big)
+        C = st.shade(st.base(t, col or self.pal["jersey"]), 1 + 0.02 * f + 0.035 * big)
         if "ridge" in t.piece.hi:
             r = t.get("ridge")
             C = st.mix(C, C * 0.74, np.clip(-r * 70, 0, 0.25))
-        return C, 0.00003 * f + 0.00003 * rib, np.full(len(P), 0.82, np.float32)
+        return C, 0.00003 * f, np.full(len(P), 0.82, np.float32)
 
     def netting(self, col=None, u=None, v=None):
         """A knitted mesh with small holes, for air."""
@@ -98,16 +103,14 @@ class Ink:
         """The rough side of leather: short fur, darker where it was brushed the other way."""
         P = self.t.P
         f, mid, big = st.n_(P, 700, seed, 3, 0.7), st.n_(P, 85, seed + 1, 3), st.n_(P, 20, seed + 2, 3)
-        C = st.shade(st.base(self.t, col or self.pal["suede"]), 1 + 0.10 * f + 0.07 * mid + 0.07 * big)
-        return C, 0.00016 * f, np.full(len(P), 0.96, np.float32)
+        C = st.shade(st.base(self.t, col or self.pal["suede"]), 1 + 0.075 * f + 0.035 * mid + 0.05 * big)
+        return C, 0.00014 * f, np.full(len(P), 0.96, np.float32)
 
     def sailcloth(self, col=None, seed=641):
         """Coarse woven cloth on the shaft of a boot."""
         P = self.t.P
-        u, v = (P[:, 0] + P[:, 1]) * 2 * np.pi / 0.0030, P[:, 2] * 2 * np.pi / 0.0026
-        w = np.sin(u) * np.sin(v)
-        C = st.shade(st.base(self.t, col or self.pal["suede"]), 1 + 0.10 * w + 0.07 * st.n_(P, 500, seed, 2) + 0.05 * st.n_(P, 24, seed + 1, 3))
-        return C, 0.00020 * w, np.full(len(P), 0.92, np.float32)
+        C = st.shade(st.base(self.t, col or self.pal["suede"]), 1 + 0.03 * st.n_(P, 500, seed, 2) + 0.05 * st.n_(P, 24, seed + 1, 3))
+        return C, np.zeros(len(P), np.float32), np.full(len(P), 0.92, np.float32)
 
     def gum(self, col=None, seed=651):
         """Soft rubber of a sole."""
@@ -120,10 +123,16 @@ class Ink:
 
     # -------- what is done to it
 
+    def weave(self, kind, k):
+        """Which fabric shows its threads where k is 1. `pal["woven"]` gives a soldier's own names."""
+        self.cloth.append(({**WOVEN, **self.pal.get("woven", {})}.get(kind), k))
+        return self
+
     def over(self, k, kind, col=None, **how):
         """Another material where k is 1."""
         C, h, r = getattr(self, kind)(col, **how)
         k = np.clip(k, 0, 1).astype(np.float32)
+        self.weave(kind, k)
         self.C, self.h, self.r = self.C + (C - self.C) * k[:, None], self.h + (h - self.h * 0.5) * k, self.r + (r - self.r) * k
         return self
 
@@ -150,6 +159,42 @@ class Ink:
         self.dim(0.20 * g).up(-0.0002 * g + 0.0002 * k)
         return self.tint(self.pal["thread"], much * k)
 
+    def seam(self, d, along, rows=(0.0030, 0.0070), deep=0.0009, roll=0.0006, pucker=0.00032, much=0.45, gap=0.0040):
+        """Two pieces of cloth sewn together, as on real trousers: the one where d is above 0 lies on top with a folded edge,
+        two rows of thread hold it down, and the thread draws the cloth into small waves that run away from the seam."""
+        on = (d > -0.030) & (d < 0.030)
+        d = np.where(on, d, 9)
+        self.cut(d, 0.0013, deep, much)
+        up = np.where(d > -0.0002, d, 9)
+        fold = np.exp(-((up - 0.0017) / 0.0012) ** 2)
+        wave = np.sin(along * 2 * np.pi / 0.0088 + 2.4 * st.n_(self.t.P, 60, 491, 2)) * np.exp(-((np.abs(d) - 0.0042) / 0.0062) ** 2) * (0.65 + 0.5 * st.n_(self.t.P, 30, 492, 2))
+        self.up(roll * fold + pucker * wave).tint(self.C * 1.28 + 0.02, 0.34 * fold).dim(0.10 * np.clip(-wave, 0, 1))
+        for q in rows:
+            self.sew(up, along, q, gap)
+        return self
+
+    def tack(self, u, v, at, long=0.013, turn=0.0, wide=0.0026):
+        """A bar tack: a short, dense bar of zigzag thread where a pocket or a loop pulls hardest. u, v, at = in metres, turn = degrees."""
+        d = slab(u, v, long, wide, 0.0008, at, turn)
+        q = np.radians(turn)
+        x = (u - at[0]) * np.cos(q) + (v - at[1]) * np.sin(q)
+        k = step(0.0003, -0.0004, d)
+        self.dim(0.30 * step(0.0020, 0.0, np.where(d > 0, d, 9))).weave(None, k)
+        return self.up((0.00042 + 0.00016 * np.sin(x * 2 * np.pi / 0.0021)) * k).tint(self.pal["thread"], (0.78 + 0.12 * np.sin(x * 2 * np.pi / 0.0021)) * k)
+
+    def button(self, u, v, at, r=0.0056, col="#8c7a62", turn=0.4):
+        """A sewn-on button: a dished disc with a rim, four holes and a cross of thread."""
+        x, y = u - at[0], v - at[1]
+        q = np.hypot(x, y)
+        x, y = x * np.cos(turn) + y * np.sin(turn), -x * np.sin(turn) + y * np.cos(turn)
+        k = step(r, r - 0.0006, q)
+        self.dim(0.5 * step(r + 0.0016, r, q) * (1 - k)).tint(col, 0.96 * k).weave(None, k)
+        self.r = (self.r * (1 - k) + 0.42 * k).astype(np.float32)
+        self.up(0.0015 * k - 0.0006 * step(r * 0.70, r * 0.60, q)).dim(0.22 * step(0.0005, 0.0, np.abs(q - r * 0.66)))
+        holes = np.hypot(np.abs(x) - r * 0.21, np.abs(y) - r * 0.21)
+        self.dim(0.7 * step(0.0008, 0.0004, holes))
+        return self.tint(self.pal["thread"], 0.85 * step(0.0005, 0.0002, np.abs(np.abs(x) - r * 0.21)) * (np.abs(y) < r * 0.24)).up(0.0004 * (holes < 0.0005))
+
     def patch(self, d, high=0.0012, kind=None, col=None, sewn=0.0032, along=None, soft=0.0012, **how):
         """Something sewn on top: inside where d is below 0."""
         k = step(soft * 0.3, -soft, d)
@@ -173,21 +218,28 @@ class Ink:
         self.up(lift * step(0.0003, -0.0010, d) * (0.45 + 0.55 * bow))
         self.dim(0.45 * step(0.0026, 0.0002, np.where(d > 0, d, 9)))
         k = step(0.0013, 0.0007, near) * step(-0.0012, -0.0020, d)
-        self.tint(self.pal["thread"], 0.40 * k * (0.6 + 0.4 * np.sin(v * 2 * np.pi / 0.0016)))
+        self.tint(self.pal["thread"], 0.62 * k * (0.75 + 0.25 * np.sin(v * 2 * np.pi / 0.0022))).up(0.0005 * k)
         self.dim(0.30 * step(0.0030, 0.0012, near) * (1 - k) * (d < 0))
         return self.tint(self.pal["pale"], 0.20 * step(0.0014, 0.0, np.abs(d + 0.0007)))
 
-    def zip(self, d, along, cloth=0.0085, col=None):
-        """A zip: two rows of teeth on a dark tape between two welts. d = distance to its line, along = metres along it."""
-        d = np.abs(d)
+    def zip(self, d, along, cloth=0.0085, col=None, pitch=0.0030, half=0.0027, teeth=None):
+        """A zip: two rows of coiled teeth that grip each other on a woven tape, between two folded edges of cloth.
+        d = distance to its line, below 0 on one side, along = metres along it, pitch = from tooth to tooth, half = half the width of both rows."""
+        s, d = np.where(d < 0, 0.5, 0.0), np.abs(d)
         tape = step(cloth, cloth - 0.0008, d)
-        self.over(tape, "web", col or self.pal["dark"])
-        self.up(-0.0012 * tape)
-        teeth = step(0.0026, 0.0022, d)
-        k = 0.5 + 0.5 * np.sin(along * 2 * np.pi / 0.0026)
-        self.up(0.0012 * teeth * (0.4 + 0.6 * k)).dim(0.5 * teeth * (1 - k))
-        self.r = np.where(teeth > 0.5, 0.45, self.r).astype(np.float32)
-        return self.tint(self.pal["pale"], 0.25 * step(0.0014, 0.0, np.abs(d - cloth - 0.0008)))
+        tape_col = col or self.pal.get("zip", self.pal["dark"])
+        self.over(tape, "web", tape_col, across=along)
+        self.up(-0.0014 * tape).dim(0.42 * tape * step(cloth - 0.0026, cloth, d))
+        on = step(half + 0.0003, half - 0.0003, d)
+        q = np.abs(np.mod(along / pitch + s + 0.30 * d / half, 1) - 0.5) * 2  # 0 in the middle of a tooth
+        tooth = np.sqrt(np.clip(1 - (q / 0.78) ** 2, 0, 1)) * np.clip(1.15 - 0.45 * np.abs(d / half - 0.55), 0, 1)
+        self.tint(teeth or self.pal.get("teeth", "#4a4a48"), 0.9 * on).dim(on * 0.72 * (1 - tooth)).up(0.0012 * on * tooth)
+        self.weave(None, on)
+        self.tint("#a5a29a", 0.20 * on * np.clip(tooth - 0.7, 0, 1) * 3)
+        self.r = (self.r * (1 - on) + on * (0.36 + 0.3 * (1 - tooth))).astype(np.float32)
+        lip = np.exp(-((d - cloth - 0.0014) / 0.0011) ** 2)  # the cloth folded back beside it
+        self.up(0.0007 * lip).tint(self.C * 1.25 + 0.02, 0.35 * lip)
+        return self.sew(np.where(d > cloth, d - cloth, 9), along, 0.0042, 0.0036)
 
     def hole(self, d, deep=0.0016, much=0.80):
         k = step(0.0006, -0.0006, d)
@@ -213,4 +265,4 @@ class Ink:
         return self.tint(self.pal["dirt"], np.clip(k * (0.6 + 0.6 * st.n_(self.t.P, 26, seed, 3)), 0, 0.6))
 
     def done(self):
-        return dict(color=self.C.astype(np.float32), rough=np.asarray(self.r, np.float32), metal=np.asarray(self.m, np.float32), height=np.asarray(self.h, np.float32))
+        return dict(color=self.C.astype(np.float32), rough=np.asarray(self.r, np.float32), metal=np.asarray(self.m, np.float32), height=np.asarray(self.h, np.float32), cloth=self.cloth)

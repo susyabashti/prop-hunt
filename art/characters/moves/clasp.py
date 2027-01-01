@@ -343,11 +343,11 @@ class Fit:
 
 
 def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build", "holds"), tell=False, trigger=True, clear=None):
-    """Both hands of a Hunter on a weapon. start: the holds as grasp() gives them. arms: see Fit, for each side. trigger: whether the first finger is on it. clear: see Fit, for the left hand.
+    """Both hands of a Hunter on a weapon, or the one that is in `start`. start: the holds as grasp() gives them. arms: see Fit, for each side. trigger: whether the first finger is on it. clear: see Fit, for the left hand.
     Kept in `cache`, as it takes a while."""
     v, f = mesh(path)
     gun = os.path.basename(path)[:-4]
-    sides = "rl" if kind in ("long", "pistol") else "r"
+    sides = [s for s in ("rl" if kind in ("long", "pistol") else "r") if s in start]
     hands = {s: Hand(body, s) for s in sides}
     key = hashlib.sha1(open(__file__, "rb").read())
     for a in (v, *(q for s in sides for q in (hands[s].v, hands[s].w, start[s][0], *start[s][1].values(), arms[s]))):

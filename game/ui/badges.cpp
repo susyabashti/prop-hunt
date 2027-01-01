@@ -269,7 +269,7 @@ void Interface::news_cards(float y) {
         else if (n.poster >= 0) poster_piece(n.poster, {r.x + 14, r.y + 14, 78, 60});
         else if (n.gift) p.fill(around({r.x + 50, r.y + 44}, 66, 66), kPaper, 16), gift_picture(*n.gift, around({r.x + 50, r.y + 44}, 50, 50));
         else badge_picture(n.badge, around({r.x + 52, r.y + 44}, 80, 80));
-        ui_.text_within(n.name, r.x + 104, r.y + 22, r.w - 124, display(23, kPaper));
+        ui_.text_within(n.name, r.x + 104, r.y + 22, r.w - 124, display(23, n.who < 0 ? kPaper : on_scene(colour_of_hunter(hunter_kinds[size_t(n.who)]))));
         ui_.text_within(n.what, r.x + 104, r.y + 50, r.w - 120, body(15, kSun));
     }
 }

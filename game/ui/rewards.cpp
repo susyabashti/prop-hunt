@@ -19,10 +19,6 @@ constexpr Rect kTrackAt{0, 384, kWidth, 372};       // The levels, side by side.
 constexpr float kStepWide = 166, kStepApart = 176, kTrackEnd = 80;
 constexpr float kPrizeApart = 400;
 
-constexpr Colour kRarityColours[] = {rgb(0x8b7a68), rgb(0x3f78cf), rgb(0x8a4fd3), rgb(0xd6368b)};
-Colour colour_of(Rarity r) { return kRarityColours[r < Rarity::kCount ? size_t(r) : 0]; }
-Colour colour_of(const Item& item) { return colour_of(rarity_of(item.look)); }
-
 TextStyle outlined(float size, Colour c) {
     TextStyle t = display(size, c);
     t.outline = size * 0.08f, t.drop = size * 0.08f;
@@ -32,7 +28,7 @@ TextStyle outlined(float size, Colour c) {
 Cutout look_of(const Item& item, std::string_view hunter) {
     if (item.weapon.empty()) return glove_picture(find_glove(item.look), hunter);
     const int weapon = find_weapon(item.weapon.c_str());
-    return weapon < 0 ? Cutout() : weapon_look(weapon, find_finish(item.look));
+    return weapon < 0 ? Cutout() : weapon_look(weapon, find_finish(item.weapon, item.look));
 }
 
 }  // namespace
@@ -61,7 +57,7 @@ void Interface::xp_bar(Rect r, float part, float line, Colour behind) {
     if (part > 0) p.fill({in.x, in.y, max(in.w * saturate(part), in.h), in.h}, kSun, in.h * 0.5f);
 }
 
-void Interface::rarity_glow(Rarity r, float2 at, float strength) { glow(mix(colour_of(r), kPaper, 0.25f).with(0.014f * strength), at, {760, 851.2f}); }
+void Interface::rarity_glow(Rarity r, float2 at, float strength) { glow(mix(on_scene(colour_of(r)), kPaper, 0.1f).with(0.014f * strength), at, {760, 851.2f}); }
 
 void Interface::glow(Colour light, float2 at, float2 size) {
     constexpr int kSteps = 64;                    // One on top of the other, so that it is brightest in the middle.
@@ -78,14 +74,14 @@ void Interface::tick(float2 at) {
 }
 
 // One turned square for a common skin, and one more for each step up.
-void Interface::rarity_marks(Rarity r, float x, float y, Align align) {
-    const int count = r < Rarity::kCount ? int(r) + 1 : 0;
+void Interface::rarity_marks(Rarity r, float x, float y, Align align, bool scene) {
+    const int count = r < Rarity::kCount && settings.team_colours ? int(r) + 1 : 0;
     constexpr float kSize = 15, kApart = 22;
     if (align == Align::kCentre) x -= (kApart * float(count) - (kApart - kSize)) * 0.5f;
     for (int i = 0; i < count; ++i) {
         const Rect one{x + kApart * float(i), y, kSize, kSize};
         ui_.paint.push_turn(one.centre(), 45);
-        ui_.paint.box(one, {.fill = colour_of(r), .radius = 4, .line = 2});
+        ui_.paint.box(one, {.fill = scene ? on_scene(colour_of(r)) : on_paper(colour_of(r)), .radius = 4, .line = 2});
         ui_.paint.pop();
     }
 }
@@ -442,21 +438,21 @@ void Interface::keep_prize(int which) {
 
 std::string Interface::words_about(const Item& item) const {
     std::string out = item_name(item) + ", " + look_name(item) + ", " + condition_name(item.wear);
-    if (const Rarity r = rarity_of(item.look); r < Rarity::kCount) out += std::string(", ") + rarity_name(r);
+    if (const Rarity r = rarity_of(item.weapon, item.look); r < Rarity::kCount) out += std::string(", ") + rarity_name(r);
     return out;
+}
+
+void Interface::put_on(int weapon, int look, float wear) {
+    if (weapon < 0) profile.gloves = look, profile.glove_wear = wear;
+    else carry(weapon), profile.finish[weapon] = look, profile.wear[weapon] = wear;
+    ask(Request::What::kLoadoutChanged, weapon < 0 ? 3 : 2);
 }
 
 // Puts it on, and shows it where everything else is that the player has on.
 void Interface::wear(const Item& item) {
-    int slot = kGloveSlot;
-    if (item.weapon.empty()) {
-        profile.gloves = find_glove(item.look), profile.glove_wear = item.wear;
-    } else if (const int weapon = find_weapon(item.weapon.c_str()); weapon >= 0) {
-        carry(weapon);
-        slot = slot_;
-        profile.finish[weapon] = find_finish(item.look), profile.wear[weapon] = item.wear;
-    }
-    ask(Request::What::kLoadoutChanged, item.weapon.empty() ? 3 : 2);
+    const int weapon = item.weapon.empty() ? -1 : find_weapon(item.weapon.c_str());
+    put_on(weapon, item.weapon.empty() ? find_glove(item.look) : find_finish(item.weapon, item.look), item.wear);
+    const int slot = weapon < 0 ? kGloveSlot : slot_;
     const std::vector<Screen> trail = trail_;
     show_loadout({.slot = slot});
     trail_ = trail;
@@ -504,7 +500,7 @@ bool Interface::closed_barrel(WidgetId id, Rect r, float later) {
 }
 
 void Interface::meet_stranger() {
-    if (progress.meet_stranger().empty()) return;
+    if (progress.meet_stranger(menu_.today).empty()) return;
     box_.age[0] = 0;
     ui_.forget_focus();
     ask(Request::What::kProgressChanged);
@@ -533,9 +529,8 @@ void Interface::stranger() {
 
     constexpr float kLeft = 930, kWide = 450;
     p.push_opacity(ui_.calm ? 1 : saturate(age * 3 - 0.6f));
-    p.text(h.name, kLeft, 330, ui_.fitted(h.name, kWide, Ui::title(58)));
-    rarity_marks(h.rarity, kLeft, 415, Align::kLeft);
-    p.text(rarity_name(h.rarity), kLeft + 22 * float(int(h.rarity) + 1) + 4, 411, Ui::on_scene(20));
+    p.text(h.name, kLeft, 330, ui_.fitted(h.name, kWide, Ui::title(58, on_scene(colour_of_hunter(h)))));
+    rarity_marks(h.rarity, kLeft, 415, Align::kLeft, true);
     const WidgetId id = Ui::id("play-as");
     ui_.focus_first(id);
     ui_.main_action(id);
@@ -582,6 +577,8 @@ void Interface::barrel() {
             }
     }
 
+    TextStyle names = display(28);                // As large as the longest of them allows, so that they all match.
+    for (const Item& item : progress.offer) names.size = min(names.size, ui_.fitted(item_name(item) + " | " + look_name(item), 300, display(28)).size);
     int popped = -1, taken = -1;
     const float first = 720 - kPrizeApart * float(count - 1) * 0.5f;
     for (int i = 0; i < count; ++i) {
@@ -600,15 +597,14 @@ void Interface::barrel() {
         const Rect r{middle - 170, 210 + up, 340, 420};
         p.push_turn(r.centre(), 0, land);
         ui_.focus_ring(r, 32, press.focus);
-        p.box(r, {.fill = colour_of(item), .radius = 32, .shadow = {14, 30, kInk.with(0.4f)}});
+        p.box(r, {.fill = on_paper(colour_of_look(item.weapon, item.look)), .radius = 32, .shadow = {14, 30, kInk.with(0.4f)}});
         p.fill({r.x, r.y, r.w, r.h - 16}, kPaper, 32);
         const Cutout look = look_of(item, profile.hunter);
-        p.picture(look.picture, fit(look, around({middle, r.y + 122}, 290, 170)), 1, 0, look.part);
-        const std::string name = look_name(item), what = item_name(item);
-        p.text(name, middle, r.y + 230, ui_.fitted(name, 300, display(30)).at(Align::kCentre));
-        p.text(what, middle, r.y + 271, ui_.fitted(what, 300, body(18)).at(Align::kCentre));
-        p.text(condition_name(item.wear), middle, r.y + 300, body(18).at(Align::kCentre));
-        rarity_marks(rarity_of(item.look), middle, r.y + 342, Align::kCentre);
+        p.picture(look.picture, fit(look, around({middle, r.y + 142}, 296, 200)), 1, 0, look.part);
+        const std::string name = item_name(item) + " | " + look_name(item);
+        p.text(name, middle, r.y + 286, names.in(on_paper(colour_of_look(item.weapon, item.look))).at(Align::kCentre));
+        p.text(condition_name(item.wear), middle, r.y + 322, body(18).at(Align::kCentre));
+        rarity_marks(rarity_of(item.weapon, item.look), middle, r.y + 360, Align::kCentre);
         p.pop();
         if (ui_.wants_words(id)) ui_.name(id, open ? "Keep " + words_about(item) : words_about(item)), ui_.kind(id, "button");
         if (press.clicked && open) taken = i;
@@ -629,14 +625,14 @@ void Interface::kept_prize(const Item& item) {
     const int weapon = item.weapon.empty() ? -1 : find_weapon(item.weapon.c_str());
     if (weapon >= 0) {
         turn_weapon(kRoom);
-        live_weapon(weapon, find_finish(item.look), item.wear, kRoom, 560, 640, 560);
+        live_weapon(weapon, find_finish(item.weapon, item.look), item.wear, kRoom, 560, 640, 560);
     } else {
         showcase(look_of(item, profile.hunter), {390, 100, 660, 440}, 560, 520);
     }
-    const std::string name = item_name(item) + ", " + look_name(item);
-    p.text(name, 720, 602, ui_.fitted(name, 1100, Ui::title(50)).at(Align::kCentre));
+    const std::string name = item_name(item) + " | " + look_name(item);
+    p.text(name, 720, 602, ui_.fitted(name, 1100, Ui::title(50, on_scene(colour_of_look(item.weapon, item.look)))).at(Align::kCentre));
     p.text(wear_text(item.wear), 720, 660, Ui::title(23).at(Align::kCentre));
-    rarity_marks(rarity_of(item.look), 720, 702, Align::kCentre);
+    rarity_marks(rarity_of(item.weapon, item.look), 720, 702, Align::kCentre, true);
 
     const WidgetId id = Ui::id("wear-it");
     ui_.focus_first(id);

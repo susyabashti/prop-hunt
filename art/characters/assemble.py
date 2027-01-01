@@ -73,21 +73,24 @@ def hi(x, F, **more):
     return dict(x=np.asarray(x, float), F=np.asarray(F), N=c.normals(np.asarray(x, float), np.asarray(F)), **more)
 
 
-def again(o, L):
-    """Now and then METHOD fails on a panel and leaves it without any room on the sheet. Those are flattened once more, in the simpler way."""
-    bpy.ops.object.mode_set(mode="OBJECT")
-    me = o.data
+def lay_flat(me, X, F, L):
+    """Now and then Blender cannot unfold a panel and leaves it without a place on the picture, so it would stay black. Such a panel is seen from the front instead."""
     uv = np.empty(len(me.loops) * 2, np.float32)
     me.uv_layers[0].uv.foreach_get("vector", uv)
-    uv = uv.reshape(-1, 3, 2)
-    (ax, ay), (bx, by) = (uv[:, 1] - uv[:, 0]).T, (uv[:, 2] - uv[:, 0]).T
-    bad = np.bincount(L, np.abs(ax * by - ay * bx)) < 1e-9
-    me.polygons.foreach_set("select", bad[L])
-    me.update()
-    bpy.ops.object.mode_set(mode="EDIT")
-    if bad[np.unique(L)].any():
-        bpy.ops.uv.unwrap(method="CONFORMAL", margin=0.0)
-    bpy.ops.mesh.select_all(action="SELECT")
+    uv = uv.reshape(-1, 3, 2).astype(float)
+    e, g = uv[:, 1:] - uv[:, :1], X[F[:, 1:]] - X[F[:, :1]]
+    flat, n = np.abs(e[:, 0, 0] * e[:, 1, 1] - e[:, 0, 1] * e[:, 1, 0]), np.cross(g[:, 0], g[:, 1])
+    size = np.linalg.norm(n, axis=1)
+    lost = [i for i in np.unique(L) if flat[L == i].sum() < 1e-3 * size[L == i].sum() * flat.sum() / size.sum()]
+    for i in lost:
+        m = L == i
+        z = n[m].sum(0) / np.linalg.norm(n[m].sum(0))
+        x = np.cross((0, 0, 1.0) if abs(z[2]) < 0.9 else (0, 1.0, 0), z)
+        x /= np.linalg.norm(x)
+        uv[m] = X[F[m]] @ np.stack([x, np.cross(z, x)], 1) * np.sqrt(flat.sum() / size.sum())
+    if lost:
+        print(f"{me.name}: {len(lost)} panels laid flat by hand", [tuple(np.round(X[F[L == i]].mean((0, 1)), 3)) for i in lost])
+        me.uv_layers[0].uv.foreach_set("vector", uv.astype(np.float32).ravel())
 
 
 def unwrap(pieces, name, margin=0.004, res=2048):
@@ -128,7 +131,9 @@ def unwrap(pieces, name, margin=0.004, res=2048):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.unwrap(method=METHOD, margin=0.0)
-    again(o, L)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    lay_flat(me, X, F, L)
+    bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT")

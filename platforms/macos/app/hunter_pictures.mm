@@ -263,12 +263,11 @@ int check_skins(const std::vector<std::string>& args) {
     const auto finishes = finish_table();
     bool all = true;
     for (int w = 0; w < int(weapons.size()); ++w) {
-        // Three that were not made with this weapon in mind.
-        for (int i = 0, f = w; i < 3; f = (f + 1) % int(finishes.size())) {
-            if (find_weapon(finishes[size_t(f)].weapon) == w) continue;
+        for (int f = 0, i = 0; f < int(finishes.size()); ++f) {
+            if (find_weapon(finishes[size_t(f)].weapon) != w) continue;
             const std::string name = std::string(weapons[size_t(w)].id) + "-" + finishes[size_t(f)].id;
-            all = check.look(name, "loadout-close", [&](Interface& ui) { ui.profile.finish[w] = f, ui.profile.wear[w] = i == 2 ? 1.f : 0.f, ui.carry(w); }, 1, 40) && all;
-            f += 6, ++i;
+            all = check.look(name, "loadout-close", [&](Interface& ui) { ui.profile.finish[w] = f, ui.profile.wear[w] = i % 3 == 2 ? 1.f : 0.f, ui.carry(w); }, 1, 40) && all;
+            ++i;
         }
         using What = InputEvent::What;
         const float2 from{500, 300};

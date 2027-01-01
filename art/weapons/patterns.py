@@ -478,8 +478,281 @@ def scroll():
     return s + wrap(g)
 
 
+def scattered(rng, sizes, tries=3000, gap=1.0):
+    """Places for round things that do not touch, biggest first: (x, y, r). Wraps left to right."""
+    placed = []
+    for r, count in sizes:
+        for _ in range(count):
+            for _ in range(tries):
+                x, y = rng.uniform(0, W), rng.uniform(-r * .3, H + r * .3)
+                if all(min(abs(x - a), W - abs(x - a)) ** 2 + (y - b) ** 2 > ((r + c) * gap) ** 2 for a, b, c in placed):
+                    placed.append((x, y, r))
+                    break
+    return placed
+
+
+def turned(x, y, angle, k, body):
+    return f'<g transform="translate({x:.0f} {y:.0f}) rotate({angle:.0f}) scale({k:.3f})">{body}</g>'
+
+
+# -------------------------------------------------------------------------------- Lemon Grove
+def lemon():
+    """Lemons, cut and whole, with blossom and leaves on deep green. As on old fruit crates."""
+    rng = random.Random(12)
+    s = f'<rect width="{W}" height="{H}" fill="#0f4a45"/>'
+    leaf = el("M0,0C26,-46 92,-58 150,-8C96,34 34,36 0,0Z", "#2c8a5b", INK, 7) + el("M0,0C26,-46 92,-58 150,-8C100,-22 50,-18 0,0Z", "#47ab6c") + el("M6,-2Q70,-22 138,-9", stroke="#c9e6a0", sw=5)
+    whole = el("M-104,4C-98,-12 -88,-16 -78,-24C-54,-68 42,-74 74,-26C84,-16 98,-10 106,2C98,12 84,18 74,28C40,72 -54,70 -78,28C-88,18 -98,16 -104,4Z", "#ffcf2e", INK, 9)
+    whole += el("M-78,28C-54,70 40,72 74,28C84,18 98,12 106,2C80,10 70,8 60,20C30,48 -40,48 -78,28Z", "#f0a51c") + el("M-52,-30C-34,-50 0,-54 24,-48", stroke="#fff3b8", sw=12)
+    for x, y in ((-20, -12), (12, 10), (40, -14), (-44, 8), (-6, 34), (34, 26)):
+        whole += circ(x, y, 4, "#e59a14")
+    cut = circ(0, 0, 76, "#ffcf2e", INK, 9) + circ(0, 0, 62, "#fff6d6")
+    for i in range(9):
+        a, b = (i + .07) * 2 * math.pi / 9, (i + .93) * 2 * math.pi / 9
+        m, R = (a + b) / 2, 56
+        cut += el(f"M{9 * math.cos(m):.1f},{9 * math.sin(m):.1f}L{R * math.cos(a):.1f},{R * math.sin(a):.1f}Q{R * 1.12 * math.cos(m):.1f},{R * 1.12 * math.sin(m):.1f} {R * math.cos(b):.1f},{R * math.sin(b):.1f}Z", "#ffd84a", "#f0b21e", 3)
+        cut += el(f"M{22 * math.cos(m):.1f},{22 * math.sin(m):.1f}L{40 * math.cos(m):.1f},{40 * math.sin(m):.1f}", stroke="#fff3b8", sw=5)
+    bloom = "".join(turned(0, 0, i * 72, 1, el("M0,0C-24,-16 -20,-48 0,-54C20,-48 24,-16 0,0Z", "#fffaf0", INK, 6)) for i in range(5)) + circ(0, 0, 11, "#ffcf2e", INK, 5)
+    low, top = "", ""
+    for i, (x, y, r) in enumerate(scattered(rng, ((96, 30), (60, 26), (34, 50)), gap=.93)):
+        a = rng.uniform(0, 360)
+        if r == 96:
+            for k in range(3):
+                low += turned(x, y, a + 120 * k + rng.uniform(-25, 25), 1.15, f'<g transform="translate(40 0)">{leaf}</g>')
+            top += turned(x, y, rng.uniform(-40, 40), .95, whole) if i % 5 else turned(x, y, a, 1.1, cut)
+        elif r == 60:
+            low += turned(x, y, a, .9, leaf) + turned(x, y, a + 160, .9, leaf)
+            top += turned(x, y, a, .78, cut) if i % 2 else turned(x, y, a, .95, bloom)
+        else:
+            top += turned(x, y, a, .55, bloom) if i % 3 == 0 else turned(x, y, a, .5, leaf)
+    return s + wrap(low + top)
+
+
+# ------------------------------------------------------------------------------- High Striker
+def striker():
+    """The tower of a fairground strength game: red and cream stripes, painted numbers, gold stars."""
+    red, cream, gold, blue = "#c9302a", "#f7e6c4", "#ffbf33", "#1f4f86"
+    s = f'<rect width="{W}" height="{H}" fill="{cream}"/>'
+    step = W / 16
+    for i in range(16):
+        s += f'<rect x="{i * step:.1f}" y="0" width="{step / 2:.1f}" height="{H}" fill="{red}"/>'
+        for x, c in ((i * step, "#8f1f24"), (i * step + step / 2, "#dcc08c")):
+            s += f'<rect x="{x:.1f}" y="0" width="9" height="{H}" fill="{c}"/>'
+    star = lambda r: path([(r * (1 if i % 2 == 0 else .42) * math.sin(i * math.pi / 5), -r * (1 if i % 2 == 0 else .42) * math.cos(i * math.pi / 5)) for i in range(10)])
+    g, band = "", 236
+    for row, y in enumerate((118, 512, 906)):
+        g += f'<rect x="-4" y="{y - band / 2}" width="{W + 8}" height="{band}" fill="{blue}"/>'
+        for sy in (-1, 1):
+            g += f'<rect x="-4" y="{y + sy * band / 2 - 13}" width="{W + 8}" height="26" fill="{gold}" stroke="{INK}" stroke-width="7"/>'
+            for i in range(32):
+                g += circ(i * 64 + 32, y + sy * (band / 2), 7, "#fff3cf", INK, 3)
+        for i in range(8):
+            x = i * 256 + (128 if row % 2 else 0)
+            g += circ(x, y, 84, red, INK, 9) + circ(x, y, 70, "none", gold, 7)
+            number = (5, 10, 15, 20, 25, 30, 50, 100)[(i * 3 + row) % 8]
+            size = 66 if number == 100 else 88
+            for dx, dy, c in ((5, 6, INK), (0, 0, cream)):
+                g += f'<text x="{x + dx}" y="{y + size * .35 + dy:.0f}" font-family="Lilita One" font-size="{size}" text-anchor="middle" fill="{c}">{number}</text>'
+            g += f'<g transform="translate({x + 128} {y})">{el(star(44), gold, INK, 8)}{el(path([(0, -40), (9, -12), (0, 0), (-9, -12)]), "#fff3cf")}</g>'
+    return s + wrap(g)
+
+
+# --------------------------------------------------------------------------------- Marquetry
+def marquetry():
+    """Cubes laid from three woods. The grain runs along each piece, which is what makes them stand out."""
+    rng = random.Random(8)
+    a = W / 16 / 2
+    h = a / math.sqrt(3)
+    woods = (("#e3b878", "#c8954f"), ("#b5713a", "#8f5226"), ("#5b3120", "#3c1d14"))
+    s, lines = f'<rect width="{W}" height="{H}" fill="#3a2115"/>', ""
+    for j in range(-1, int(H / (3 * h)) + 2):
+        for i in range(-1, 17):
+            x, y = (i + (j % 2) / 2) * 2 * a, j * 3 * h
+            faces = (((x, y - 2 * h), (x + a, y - h), (x, y), (x - a, y - h)), ((x - a, y - h), (x, y), (x, y + 2 * h), (x - a, y + h)), ((x + a, y - h), (x, y), (x, y + 2 * h), (x + a, y + h)))
+            seed = (i % 16) * 97 + j * 13
+            for k, face in enumerate(faces):
+                base, dark = woods[k]
+                own = random.Random(seed * 3 + k)
+                s += el(path(face), base, "#2a160e", 3.2) + el(path(face), ("#fff0d0", "#1c0d08")[own.random() < .5], extra=f'opacity="{own.uniform(0, .13):.2f}"')
+                p0, p1, p3 = (np.array(face[q]) for q in (0, 1, 3))
+                for n in range(7):
+                    t = (n + own.uniform(.2, .8)) / 7
+                    u, v = own.uniform(.02, .2), own.uniform(.75, .98)
+                    bend = own.uniform(-.05, .05)
+                    at = lambda q, w: p0 + (p1 - p0) * q + (p3 - p0) * w
+                    mid = at((u + v) / 2, t + bend)
+                    q0, q1 = at(u, t), at(v, t)
+                    lines += f'<path d="M{q0[0]:.1f},{q0[1]:.1f}Q{mid[0]:.1f},{mid[1]:.1f} {q1[0]:.1f},{q1[1]:.1f}" stroke="{dark}" stroke-width="{own.uniform(1.2, 3):.1f}" fill="none" opacity=".6"/>'
+    return s + lines
+
+
+# ------------------------------------------------------------------------------ High Country
+def contour():
+    """A walking map of hills: a tint for every height, a line for each step, and every fifth one heavier."""
+    from skimage.measure import find_contours
+    rng = np.random.default_rng(31)
+    n, m = 513, 1024
+    y, x = np.mgrid[0:n, 0:m] * 1.0
+    z = np.zeros((n, m))
+    for _ in range(46):
+        kx, ky = int(rng.integers(-7, 8)), rng.uniform(-7, 7)
+        z += rng.normal() / (1 + .09 * (kx * kx + ky * ky)) ** 1.35 * np.cos(2 * np.pi * (kx * x / m + ky * y / m) + rng.uniform(0, 7))
+    z = np.sign(z) * np.abs(z / np.abs(z).max()) ** .9
+    z = (z - z.min()) / (z.max() - z.min())
+    wide = np.pad(np.concatenate([z, z[:, :1]], 1), 1, constant_values=-1)
+    tints = ["#5f7a58", "#7f9463", "#a3a86e", "#c4b87c", "#d9c490", "#d8ab72", "#c48a58", "#a96d48"]
+    s = f'<rect width="{W}" height="{H}" fill="{tints[0]}"/>'
+    steps = 24
+    for i in range(1, steps):
+        d = "".join(path([((q[1] - 1) * 2, (q[0] - 1) * 2) for q in c[::2]]) for c in find_contours(wide, i / steps))
+        tint = tints[min(len(tints) - 1, i * len(tints) // steps)]
+        s += f'<path d="{d}" fill="{tint}" fill-rule="evenodd" stroke="#4a3524" stroke-width="{6 if i % 5 == 0 else 2.4}" stroke-linejoin="round"/>'
+    for gx in range(0, W, 256):
+        s += f'<rect x="{gx - 1.5}" y="0" width="3" height="{H}" fill="#2b4a66" opacity=".5"/>'
+    for gy in range(128, H, 256):
+        s += f'<rect x="0" y="{gy - 1.5}" width="{W}" height="3" fill="#2b4a66" opacity=".5"/>'
+    return s
+
+
+# ------------------------------------------------------------------------------- Thunderhead
+def storm():
+    """A storm over the desert: heaped clouds, lit from below, and forked lightning."""
+    rng = random.Random(17)
+    s = f'<defs><linearGradient id="st" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141b3c"/><stop offset=".55" stop-color="#3d3a78"/><stop offset="1" stop-color="#d9684a"/></linearGradient></defs><rect width="{W}" height="{H}" fill="url(#st)"/>'
+    for i in range(0, W, 32):
+        s += f'<path d="M{i},0L{i - 170},{H}" stroke="#8fa3e0" stroke-width="3" opacity=".22"/>' + f'<path d="M{i + W},0L{i + W - 170},{H}" stroke="#8fa3e0" stroke-width="3" opacity="{.22 if i < 180 else 0}"/>'
+
+    def heap(x, y, k, tone):
+        dark, mid, light = tone
+        puffs = [(-210, 30, 74), (-120, -26, 96), (0, -74, 124), (126, -30, 100), (214, 26, 78), (-60, 26, 92), (74, 30, 92)]
+        o = "".join(circ(x + a * k, y + b * k, (r + 7) * k + 3, INK) for a, b, r in puffs)
+        o += "".join(circ(x + a * k, y + b * k, r * k, dark) for a, b, r in puffs)
+        o += "".join(circ(x + (a - 8) * k, y + (b - 12) * k, r * .84 * k, mid) for a, b, r in puffs)
+        o += "".join(circ(x + (a - 20) * k, y + (b - 30) * k, r * .56 * k, light) for a, b, r in puffs[:5])
+        for a, b, r in puffs[:5]:
+            pts = [(x + a * k + r * .74 * k * (1 - t * .75) * math.cos(-2.6 + t * 6.5), y + b * k + r * .74 * k * (1 - t * .75) * math.sin(-2.6 + t * 6.5)) for t in np.linspace(0, 1, 18)]
+            o += el(smooth(pts), stroke=INK, sw=5 * k + 1, extra='opacity=".55"')
+        return o
+
+    def bolt(x, y, k, lean):
+        p, q = [(x, y)], random.Random(int(x) * 7 + int(y))
+        for i in range(7):
+            p.append((p[-1][0] + (lean + (46 if i % 2 else -40) + q.uniform(-14, 14)) * k, p[-1][1] + q.uniform(44, 74) * k))
+        fork = [p[3]]
+        for i in range(3):
+            fork.append((fork[-1][0] + (62 if i % 2 == 0 else 14) * k * (1 if lean >= 0 else -1), fork[-1][1] + 48 * k))
+        o = ""
+        for line, w in ((fork, .55), (p, 1)):
+            d = path(line, False)
+            o += el(d, stroke="#ffb52e", sw=42 * k * w, extra='opacity=".28"') + el(d, stroke=INK, sw=27 * k * w) + el(d, stroke="#ffd23f", sw=17 * k * w) + el(d, stroke="#fffbe0", sw=7 * k * w)
+        return o
+    far, near = ("#2b2f63", "#454b8c", "#6a70b4"), ("#3a3f78", "#7b7fb8", "#f1dfd0")
+    g = ""
+    for x, y, k in ((150, 250, .8), (620, 120, .9), (1110, 250, .8), (1600, 130, .95), (380, 620, .8), (930, 640, .85), (1420, 600, .8), (1900, 660, .8)):
+        g += heap(x, y, k, far)
+    for x, y, k, lean in ((300, 330, 1.05, 8), (860, 260, 1.15, -6), (1330, 330, 1.05, 10), (1800, 300, 1.15, -10), (560, 690, .9, 6), (1120, 720, .9, -8), (1650, 690, .9, 6)):
+        g += bolt(x, y, k, lean)
+    for x, y, k in ((330, 330, .78), (860, 250, .85), (1350, 340, .78), (1830, 280, .85), (90, 880, .95), (640, 900, 1.0), (1180, 890, .95), (1690, 910, 1.0)):
+        g += heap(x, y, k, near)
+    return s + wrap(g)
+
+
+# --------------------------------------------------------------------------------- Lumberjack
+def plaid():
+    """Buffalo check: two colours of yarn, woven 2 over 2, so the squares where they meet are striped."""
+    q, red, black = 128, "#b3261e", "#1d1719"
+    s = f'<defs><pattern id="tw" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="{red}"/><path d="M-4,12L12,-4M4,20L20,4" stroke="{black}" stroke-width="5.6"/></pattern>'
+    s += f'<pattern id="ya" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M-4,12L12,-4M4,20L20,4" stroke="#fff" stroke-width="2.4" opacity=".16"/><path d="M0,16L16,0" stroke="#000" stroke-width="2" opacity=".18"/></pattern></defs>'
+    for j in range(H // q):
+        for i in range(W // q):
+            fill = red if i % 2 == 0 and j % 2 == 0 else black if i % 2 and j % 2 else "url(#tw)"
+            s += f'<rect x="{i * q}" y="{j * q}" width="{q}" height="{q}" fill="{fill}"/>'
+    s += f'<rect width="{W}" height="{H}" fill="url(#ya)"/>'
+    for i in range(W // (2 * q)):  # one fine line of cream through every red square
+        s += f'<rect x="{i * 2 * q + q / 2 - 3}" y="0" width="6" height="{H}" fill="#e9d3a8" opacity=".75"/>'
+    for j in range(H // (2 * q)):
+        s += f'<rect x="0" y="{j * 2 * q + q / 2 - 3}" width="{W}" height="6" fill="#e9d3a8" opacity=".75"/>'
+    return s
+
+
+# ----------------------------------------------------------------------------------- Forager
+def forager():
+    """A page from a field guide: mushrooms, ferns and acorns on old paper."""
+    rng = random.Random(40)
+    s = f'<rect width="{W}" height="{H}" fill="#efe0bf"/>'
+    for _ in range(46):
+        x, y, r = rng.uniform(0, W), rng.uniform(0, H), rng.uniform(40, 150)
+        s += wrap(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="#d9bd85" opacity=".16"/>')
+
+    def stem(w, h, col="#fff3da", shade="#dcc49a"):
+        return el(f"M{-w},0C{-w * .8},{h * .5} {-w * 1.3},{h * .8} {-w * 1.5},{h}Q0,{h * 1.16} {w * 1.5},{h}C{w * 1.3},{h * .8} {w * .8},{h * .5} {w},0Z", col, INK, 8) + el(f"M{w * .2},4C{w * .2},{h * .5} {w * .5},{h * .8} {w * .5},{h * 1.02}Q{w},{h} {w * 1.4},{h * .97}C{w * 1.2},{h * .8} {w * .7},{h * .5} {w * .9},4Z", shade)
+    agaric = stem(20, 118) + el("M-26,34Q0,54 26,34L32,58Q0,76 -32,58Z", "#fff8e6", INK, 7)
+    agaric += el("M-104,6C-100,-72 -44,-106 0,-106C44,-106 100,-72 104,6Q0,38 -104,6Z", "#d8392b", INK, 9) + el("M34,-98C76,-84 100,-52 104,6Q70,20 40,20C70,-20 66,-60 34,-98Z", "#a62420")
+    for x, y, r in ((-58, -34, 15), (-22, -76, 13), (18, -42, 17), (62, -46, 12), (-20, -8, 11), (52, 0, 11), (-82, -4, 9), (24, -88, 8)):
+        agaric += circ(x, y, r, "#fff6e0", INK, 4)
+    bolete = stem(30, 104, "#f3dcae", "#d3b27a") + el("M-96,10C-104,-50 -50,-82 0,-82C50,-82 104,-50 96,10Q84,26 60,24H-60Q-84,26 -96,10Z", "#8a5228", INK, 9) + el("M-90,12Q0,36 90,12L82,26Q0,48 -82,26Z", "#e8c469", INK, 6) + el("M-62,-38C-40,-62 -10,-66 16,-64", stroke="#c98f52", sw=12)
+    chant = el("M-18,110C-16,60 -40,20 -92,-34C-70,-58 -44,-44 -20,-52C6,-62 30,-40 52,-50C72,-56 92,-44 96,-30C48,16 20,60 22,110Q2,122 -18,110Z", "#f2a324", INK, 9)
+    for k in (-3, -2, -1, 0, 1, 2, 3):
+        chant += el(f"M{k * 3},98Q{k * 6},34 {k * 24 + 2},-30", stroke="#c3720f", sw=5)
+    acorn = el("M-34,-8C-38,48 -14,72 0,84C14,72 38,48 34,-8Z", "#c98a3c", INK, 8) + el("M8,0C14,40 6,64 0,80C14,72 38,48 34,-4Z", "#a2672a") + el("M-44,-6C-46,-44 46,-44 44,-6Q0,10 -44,-6Z", "#7a4a26", INK, 8) + el("M0,-36Q2,-56 14,-62", stroke=INK, sw=9)
+    for a in (-24, -8, 8, 24):
+        acorn += el(f"M{a - 7},-22L{a + 7},-8M{a + 7},-22L{a - 7},-8", stroke="#4d2c17", sw=4)
+
+    def fern(length=300, col="#3f7d4a", dark="#275637"):
+        o, n = "", 15
+        at = lambda t: (length * t, -46 * math.sin(t * 1.9) + 20 * t)
+        for i in range(1, n):
+            t = i / n
+            x, y = at(t)
+            size = 74 * math.sin(math.pi * (.16 + .8 * t)) + 8
+            for sg in (-1, 1):
+                a = sg * 62 + 8 - 26 * t
+                o += turned(x, y, a, size / 74, el("M0,0C18,-17 54,-15 76,0C54,13 18,12 0,0Z", col if sg < 0 else dark, INK, 4.5))
+        return o + el(smooth([at(t) for t in np.linspace(0, 1, 9)]), stroke="#1f4429", sw=8)
+    low, top = "", ""
+    for x, y, r in scattered(rng, ((150, 15),), gap=.8):
+        low += turned(x, y, rng.uniform(0, 360), .95, f'<g transform="translate(-150 20)">{fern(300, *rng.choice((("#3f7d4a", "#275637"), ("#6f9a4c", "#4c7434"))))}</g>')
+    for i, (x, y, r) in enumerate(scattered(rng, ((116, 24), (62, 30), (20, 60)), gap=.92)):
+        if r == 116:
+            top += turned(x, y, rng.uniform(-28, 28), .98, (agaric, bolete, chant)[i % 3])
+        elif r == 62:
+            top += turned(x, y, rng.uniform(-50, 50), .74, acorn) if i % 2 else turned(x, y - 14, rng.uniform(-30, 30), .5, (agaric, chant, bolete)[i // 2 % 3])
+        else:
+            top += circ(x, y, 11, "#b3302a", INK, 5) + circ(x - 3, y - 3, 3, "#ffd9c0")
+    return s + wrap(low + top)
+
+
+# ------------------------------------------------------------------------------------- Gelato
+def gelato():
+    """An ice cream cone: strawberry on top runs down over cream, which sits in a waffle."""
+    rng = random.Random(3)
+    s = f'<defs><pattern id="wf" width="64" height="64" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="64" height="64" fill="#e2a45a"/><rect x="7" y="7" width="50" height="50" rx="7" fill="#c9843c"/><path d="M10,54V13Q10,10 13,10H54" stroke="#a8652a" stroke-width="5" fill="none"/><path d="M54,14V54H14" stroke="#f2c27c" stroke-width="4" fill="none"/></pattern></defs>'
+    s += f'<rect width="{W}" height="{H}" fill="url(#wf)"/>'
+
+    def run(y, low, high, step, fill, shade, light):
+        """One flavour from the top down to y, with drips that hang between low and high further down."""
+        n = W // step
+        hang = [rng.uniform(low, high) if i % 2 else rng.uniform(-14, 10) for i in range(n)]
+
+        def edge(x):
+            i, t = divmod(x / step, 1)
+            t = t * t * (3 - 2 * t)
+            return y + hang[int(i) % n] * (1 - t) + hang[(int(i) + 1) % n] * t
+        drip = lambda dy: path([(-20, -20), *((x, edge(x % W) + dy) for x in range(-20, W + 21, 4)), (W + 20, -20)])
+        o = el(drip(30), "#7a4a2a", extra='opacity=".35"') + el(drip(0), shade, INK, 9) + el(drip(-20), fill)
+        for i in range(1, n, 2):
+            o += el(f"M{i * step - 8},{y + hang[i] * .2:.0f}V{y + hang[i] - 50:.0f}", stroke=light, sw=11)
+        return o
+    s += run(640, 60, 150, 64, "#fff2d2", "#ecd3a0", "#ffffff") + run(372, 60, 170, 64, "#ff8fb0", "#e2618c", "#ffd0dd")
+    g = ""
+    for x, y, r in scattered(rng, ((24, 250),), gap=1.02):
+        if y < 380:
+            g += turned(x, y, rng.uniform(0, 180), 1, f'<rect x="-19" y="-6.5" width="38" height="13" rx="6.5" fill="{rng.choice(("#fff2d2", "#7fd6b0", "#ffd24a", "#5f2f1c", "#6fb7ee"))}" stroke="{INK}" stroke-width="4"/>')
+    return s + wrap(g)
+
+
 PATTERNS = dict(kraken=kraken, tile=tile, clockmaker=clockmaker, dragon=dragon, bonehead=bonehead, shard=shard,
-                halftone=halftone, alleytag=alleytag, scroll=scroll)
+                halftone=halftone, alleytag=alleytag, scroll=scroll, lemon=lemon, striker=striker,
+                marquetry=marquetry, contour=contour, storm=storm, plaid=plaid, forager=forager, gelato=gelato)
 
 if __name__ == "__main__":
     import resvg_py
