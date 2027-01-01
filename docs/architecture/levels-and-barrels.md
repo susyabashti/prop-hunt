@@ -106,11 +106,11 @@ How it goes, in `game/progress/opening.cpp`:
 3. Within the rarity, what the player does not have comes first. After that a skin they have, in a better condition.
 4. After 19 barrels without a Legendary the next one has one. If there is none in it, the one after that.
 
-The screen shows the chances that come out of these rules for that barrel, which are never quite the same: `Progress::chances`
-works them out. So what it says is true even when a barrel has only one thing of a kind.
+Players are not told the chances. What comes out of these rules for a barrel is never quite the same: `Progress::chances` works
+it out, and the tests hold the rules against it. A screen that shows chances one day should take them from there.
 
 The condition is rolled as well: Factory New 10%, Minimal Wear 25%, Field-Tested 45%, Battle-Scarred 20%, and an exact wear
-within it. The three stay on offer until one is kept, even if the player leaves the game.
+within it. It decides how worn the thing is painted, and no screen of the barrels says it. The three stay on offer until one is kept, even if the player leaves the game.
 
 **Whoever has had everything in a series gets its badge.** It stays when more comes into that barrel later.
 

@@ -16,7 +16,7 @@ using namespace theme;
 namespace {
 
 constexpr float kPopping = 0.32f;                 // And a prize to land.
-constexpr float kPrizeApart = 400;
+constexpr float kPrizeApart = 400, kPrizeHigh = 380;
 constexpr Rect kInside{120, 456, 1200, 300};      // What is in the barrel that the player looks at.
 
 TextStyle outlined(float size, Colour c) {
@@ -179,7 +179,7 @@ void Interface::choose_barrel() {
     if (opened >= 0) then_ = [this, opened] { menu_.account.away() ? open(Dialog::kAway) : take_barrel(opened); };
 }
 
-// What can be in it, what the player has of that, and how likely each rarity is.
+// What can be in it, what the player has of that, and which rarity each colour stands for. How likely each is stays unsaid.
 void Interface::show_inside(int barrel) {
     Painter& p = ui_.paint;
     const BarrelKind& kind = kind_at(barrel);
@@ -214,7 +214,7 @@ void Interface::show_inside(int barrel) {
         if (ui_.wants_words(id)) ui_.name(id, title_of(item), rarity_name(rarity_of(item.weapon, item.look))), ui_.value(id, has ? "yours" : ""), ui_.kind(id, "");
     }
 
-    // The chances, or what the pointer is on.
+    // The rarities in it, or what the pointer is on.
     const float y = kInside.bottom() - 47;
     if (pointed) {
         const std::string name = title_of(*pointed);
@@ -222,21 +222,16 @@ void Interface::show_inside(int barrel) {
         return;
     }
     TextStyle t = body(17, kPaper);
-    const auto chances = progress.chances(kind.id, carried());
-    const auto chance_words = [&](Rarity r) {
-        char number[16];
-        const double c = 100 * double(chances[size_t(r)]);
-        std::snprintf(number, sizeof number, c < 0.95 ? "%.1f%%" : "%.0f%%", c);
-        return std::string(rarity_name(r)) + " " + number;
-    };
-    const auto width = [&] { float all_of_them = 0; for (int r = 0; r < int(Rarity::kCount); ++r) if (chances[size_t(r)] > 0) all_of_them += p.measure(chance_words(Rarity(r)), t) + 20 + 22; return all_of_them - 22; };
+    std::vector<Rarity> there;                    // In order, as the things are.
+    for (const Item& item : all)
+        if (const Rarity r = rarity_of(item.weapon, item.look); r < Rarity::kCount && (there.empty() || there.back() != r)) there.push_back(r);
+    const auto width = [&] { float sum = -22; for (const Rarity r : there) sum += p.measure(rarity_name(r), t) + 20 + 22; return sum; };
     while (width() > room.w && t.size > 11) t.size -= 0.5f;
     float at = room.x;
-    for (int r = 0; r < int(Rarity::kCount); ++r) {
-        if (chances[size_t(r)] <= 0) continue;
+    for (const Rarity r : there) {
         const float middle = y + p.line_height(t) * 0.5f;
-        p.fill(around({at + 6, middle}, 12, 12), on_scene(ph::colour_of(Rarity(r))), 6);
-        at = p.text(chance_words(Rarity(r)), at + 20, y, t.in(on_scene(ph::colour_of(Rarity(r))))) + at + 42;
+        p.fill(around({at + 6, middle}, 12, 12), on_scene(ph::colour_of(r)), 6);
+        at = p.text(rarity_name(r), at + 20, y, t.in(on_scene(ph::colour_of(r)))) + at + 42;
     }
 }
 
@@ -303,7 +298,6 @@ void Interface::keep_prize(int which) {
 std::string Interface::words_about(const Item& item) const {
     std::string out = title_of(item);
     if (const size_t bar = out.find(" | "); bar != std::string::npos) out.replace(bar, 3, ", ");
-    if (item.weapon != kHunterFound) out += std::string(", ") + condition_name(item.wear);
     if (const Rarity r = rarity_of(item.weapon, item.look); r < Rarity::kCount) out += std::string(", ") + rarity_name(r);
     return out;
 }
@@ -420,10 +414,10 @@ void Interface::offered() {
             ui_.name(id, count > 1 ? "Barrel " + std::to_string(i + 1) : "The barrel");
             continue;
         }
-        const Press press = ui_.press(id, {middle - 170, 210, 340, 420}, true, open);
+        const Press press = ui_.press(id, {middle - 170, 210, 340, kPrizeHigh}, true, open);
         const float up = open && !ui_.calm ? -10 * press.hover + 5 * max(press.down, 0.f) : 0;
         const float t = age / kPopping, land = ui_.calm || t >= 1 ? 1 : t < 0.6f ? mix(0.86f, 1.07f, ease_out(t / 0.6f)) : mix(1.07f, 1.f, (t - 0.6f) / 0.4f);
-        const Rect r{middle - 170, 210 + up, 340, 420};
+        const Rect r{middle - 170, 210 + up, 340, kPrizeHigh};
         const Rarity rarity = rarity_of(item.weapon, item.look);
         p.push_turn(r.centre(), 0, land);
         ui_.focus_ring(r, 32, press.focus);
@@ -434,9 +428,8 @@ void Interface::offered() {
         p.pop();
         item_picture(item, item.weapon == kHunterFound ? Rect{r.x + 22, r.y + 14, 296, 250} : around({middle, r.y + 140}, 296, 200), shelf);
         p.fill({r.x, shelf, r.w, 10}, on_scene(ph::colour_of(rarity)));
-        p.text(title_of(item), middle, r.y + 306, names.in(on_paper(ph::colour_of(rarity))).at(Align::kCentre));
-        if (item.weapon != kHunterFound) p.text(condition_name(item.wear), middle, r.y + 344, body(18).at(Align::kCentre));
-        rarity_marks(rarity, middle, r.y + 378, Align::kCentre);
+        p.text(title_of(item), middle, shelf + (settings.team_colours ? 40 : 59) - p.line_height(names) * 0.5f, names.in(on_paper(ph::colour_of(rarity))).at(Align::kCentre));
+        rarity_marks(rarity, middle, shelf + 72, Align::kCentre);
         p.pop();
         if (ui_.wants_words(id)) ui_.name(id, open ? "Keep " + words_about(item) : words_about(item)), ui_.kind(id, "button");
         if (press.clicked && open) taken = i;
@@ -470,7 +463,7 @@ void Interface::barrel_done(float2 middle) {
     p.pop();
 }
 
-// A weapon is drawn live, so it is seen as it really is, wear and all.
+// A weapon is drawn live, so it is seen as it really is, wear and all. Nothing says how worn it is.
 void Interface::kept_prize(const Item& item) {
     Painter& p = ui_.paint;
     box_.kept_age += ui_.seconds();
@@ -484,9 +477,8 @@ void Interface::kept_prize(const Item& item) {
     }
     const std::string name = title_of(item);
     p.text(name, 720, 602, ui_.fitted(name, box_.complete ? 800 : 1100, Ui::title(50, on_scene(colour_of(item)))).at(Align::kCentre));
-    p.text(wear_text(item.wear), 720, 660, Ui::title(23).at(Align::kCentre));
-    rarity_marks(rarity_of(item.weapon, item.look), 720, 702, Align::kCentre, true);
-    about_barrel({720, 732}, Align::kCentre);
+    rarity_marks(rarity_of(item.weapon, item.look), 720, 704, Align::kCentre, true);
+    about_barrel({720, 668}, Align::kCentre);
     barrel_done({1262, 640});
 
     const bool more = progress.waiting() > 0;

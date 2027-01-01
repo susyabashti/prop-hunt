@@ -940,6 +940,24 @@ void a_barrel_can_be_opened() {
     CHECK(g.ui.screen() == Screen::kMatch && g.ui.wants_pointer(), "and back to the match");
 }
 
+// Neither how likely something is nor how worn a skin is stands on these screens, and it is not read aloud either.
+void barrels_keep_their_odds() {
+    for (const char* scene : {"barrel-pick", "barrel-pick-bounty", "barrel-open", "barrel-kept", "barrel-complete", "barrel-surprise"}) {
+        Game g;
+        g.ui.settings.read_aloud = true;
+        g.open(scene);
+        LayoutNotes notes;
+        g.ui.take_notes(&notes), g.run(kFrame), g.ui.take_notes(nullptr);
+        std::string all;
+        for (const LayoutNotes::Words& w : notes.words) if (!w.icon) all += std::string(w.text) + " | ";
+        if (!g.ui.progress.offer.empty()) g.press(Key::kSpace);  // Pops what is still closed.
+        g.press(Key::kTab), g.run(2);
+        for (const SpokenLine& l : g.said) all += l.text + " | ";
+        CHECK(!g.said.empty() && all.size() > 30 && all.find('%') == std::string::npos && all.find("wear 0") == std::string::npos, "%s: '%s'", scene, all.c_str());
+        for (const Condition& c : kConditions) CHECK(all.find(c.name) == std::string::npos, "%s says %s", scene, c.name);
+    }
+}
+
 // What is in each can be seen before one is picked, and one from hiding can be only the mixed kind.
 void barrels_can_be_looked_into() {
     Game g;
@@ -2569,6 +2587,7 @@ int main() {
     a_hunter_can_be_chosen();
     only_met_hunters_can_be_chosen();
     barrels_can_be_looked_into();
+    barrels_keep_their_odds();
     a_hunter_can_be_in_a_barrel();
     a_finished_barrel_brings_its_badge();
     only_earned_skins_can_be_worn();
