@@ -82,7 +82,7 @@ std::string for_the_ear(std::string_view text) {
             at += 3;
             continue;
         }
-        if (is(" – ", " to ") || is("“", "") || is("”", "") || is("…", "") || (number && (is("%", " percent") || is("°", " degrees")))) continue;
+        if (is(" – ", " to ") || is(" | ", ", ") || is("“", "") || is("”", "") || is("…", "") || (number && (is("%", " percent") || is("°", " degrees")))) continue;
         out += text[at++];
     }
     return out;

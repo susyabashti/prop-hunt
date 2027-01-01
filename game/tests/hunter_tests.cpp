@@ -24,6 +24,13 @@ Atlas atlas;
 std::vector<HunterKind> kinds;
 constexpr float kFrame = 1 / 60.f;
 
+// The first skin that is made for it.
+std::string skin_of(int weapon) {
+    for (const Finish& f : finish_table())
+        if (find_weapon(f.weapon) == weapon) return f.id;
+    return "";
+}
+
 bool near(float a, float b, float room) { return std::fabs(a - b) <= room; }
 
 // Where a point ends up in a picture of this size, from the top left.
@@ -150,7 +157,7 @@ void weapons_fit_their_room() {
     std::string error;
     const auto weapons = weapon_table();
     for (int w = 0; w < int(weapons.size()); ++w) {
-        const auto stage = WeaponStage::load(PH_CONTENT, w, {.id = finish_table()[size_t(w)].id, .wear = 0.2f}, error);
+        const auto stage = WeaponStage::load(PH_CONTENT, w, {.id = skin_of(w), .wear = 0.2f}, error);
         CHECK(stage != nullptr, "%s: %s", weapons[size_t(w)].id, error.c_str());
         if (!stage) continue;
         CHECK(!stage->on_ground(), "%s throws a shadow on the ground", weapons[size_t(w)].id);
@@ -200,7 +207,7 @@ void weapons_are_held_as_in_a_match() {
     const Interface::OnShow on_show{.weapon = 0, .in_hands = true, .screen = {0, 0, 1440, 900}, .room = {60, 116, 900, 408}};
     for (int w = 0; w < int(weapons.size()); ++w) {
         const std::string& hunter = kinds[size_t(w) % kinds.size()].id;
-        const SkinChoice finish{.id = finish_table()[size_t(w)].id}, gloves = w % 2 ? glove_choice(0, 0.3f) : SkinChoice();
+        const SkinChoice finish{.id = skin_of(w)}, gloves = w % 2 ? glove_choice(0, 0.3f) : SkinChoice();
         const auto stage = HandsStage::load(PH_CONTENT, w, finish, gloves, hunter, error);
         const auto model = first_person_weapon(PH_CONTENT, w, finish, gloves, hunter, error);
         CHECK(stage && model, "%s: %s", weapons[size_t(w)].id, error.c_str());
@@ -390,7 +397,7 @@ void hands_move_as_in_a_match() {
         const char* const id = weapons[size_t(w)].id;
         std::vector<std::shared_ptr<const Model>> models(weapons.size());
         models[size_t(w)] = first_person_weapon(PH_CONTENT, w, {}, {}, "marshal", error);
-        auto stage = HandsStage::load(PH_CONTENT, w, {}, {}, "marshal", error), next = HandsStage::load(PH_CONTENT, w, {.id = finish_table()[0].id}, {}, "marshal", error);
+        auto stage = HandsStage::load(PH_CONTENT, w, {}, {}, "marshal", error), next = HandsStage::load(PH_CONTENT, w, {.id = skin_of(w)}, {}, "marshal", error);
         CHECK(models[size_t(w)] && stage && next, "%s: %s", id, error.c_str());
         if (!models[size_t(w)] || !stage || !next) continue;
         Scene match;
