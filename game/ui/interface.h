@@ -139,6 +139,7 @@ public:
     };
     OnShow on_show() const;
     int weapon_copies = 1;                        // The Loadout lists each weapon this often. More than once only to see how it holds many.
+    int map_copies = 1;                           // The same for the maps in Play.
     float hunter_shown = 0;                       // How far that picture has faded in, from 0 to 1, or -1 when it cannot be drawn.
     bool still_pictures = true;                   // Of a weapon, until the live one is there. Off only to see what is drawn live.
     bool hunter_waits = false;                    // What on_show() asks for is not there yet.
@@ -167,7 +168,11 @@ private:
     void party();
     bool menu_row(std::string_view icon, std::string_view label, float y);
     void finding();
+    // --- map_picker.cpp ---
     void play();
+    void open_maps();
+    void map_place();                             // The map that is pointed at, over the whole screen.
+    void pick_map(int map);
     void lobby();
     void lobby_team(Rect r, bool hunters);
     void pause();
@@ -181,12 +186,18 @@ private:
     void loadout_categories();
     int top_tabs(std::string_view ids, const std::vector<std::string_view>& names, int now);
     void loadout_hints(float shown);
+    struct Scrolled {
+        WidgetId focus = 0;                       // The last thing it scrolled to with the keys.
+        float now = 0, to = 0;                    // How far, in points, and how far it will be.
+        bool open = false;                        // It has scrolled to what the player has.
+    };
     struct Tile {
         WidgetId id;
         Cutout look;
         std::string name;
         bool on;                                  // The player has it.
     };
+    std::vector<Rect> scrolled_rows(Scrolled& at, WidgetId bar, const std::vector<WidgetId>& ids, int on, Rect window, int across, float2 size, float gap);
     int loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text, const std::function<void(int, Rect, bool)>& fill = {});
     void loadout_weapons();
     // --- prop_bench.cpp ---
@@ -429,13 +440,17 @@ private:
 
     // What each menu remembers.
     bool friends_only_ = false;
+    struct MapsOnShow {
+        int now = 0, was = 0, next = 0;           // The map that fills the screen, the one it covers, and the one that comes after it.
+        float age = 100;                          // Seconds since it began to show.
+        uint32_t kept = 0;                        // What was picked before "Any map".
+        Scrolled scrolled;
+    } maps_;
     int slot_ = 0;
     struct Carry {                                // The rest of the Loadout.
         WeaponCategory category = WeaponCategory::kNone;  // Its weapons are on show, as tiles.
         bool close = false;                       // Nothing but the thing itself is.
-        WidgetId focus = 0;                       // The last tile it scrolled to with the keys.
-        float at = 0, to = 0;                     // How far the tiles are scrolled, in points, and will be.
-        bool open = false;                        // They have scrolled to what the player has.
+        Scrolled scrolled;                        // Its tiles.
     } carry_;
     PropPart prop_part_ = PropPart::kSmoke;       // The one on show.
     struct Trial {
