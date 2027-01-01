@@ -197,7 +197,7 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
             if (session_) note_ = "You play with computer players for now. Invite friends for a match with people.";
             break;
         }
-        case W::kHostMatch: begin(profile, wanted_maps(profile)[0], For::kFriends); break;
+        case W::kHostMatch: begin(profile, MapId(profile.friends_map), For::kFriends); break;
         case W::kJoinMatch: join(profile, r.text); break;
         case W::kStopFinding:
         case W::kLeaveMatch: leave(); break;
@@ -219,7 +219,7 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
             if (menu_.invite_code.empty() && !opening_) {
                 if (session_ && !session_->hosted()) note_ = "Ask the host for the invite code";
                 else if (session_ && session_->has_picture()) begin(profile, session_->map().id, For::kFriends);
-                else begin(profile, wanted_maps(profile)[0], For::kFriends);
+                else begin(profile, MapId(profile.friends_map), For::kFriends);
             }
             break;
         default: break;

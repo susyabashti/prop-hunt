@@ -1,4 +1,4 @@
-// Main menu, Play, Lobby and Pause.
+// Main menu, Lobby and Pause.
 #include <algorithm>
 #include <bit>
 #include <cstdio>
@@ -136,94 +136,6 @@ void Interface::main_menu() {
     party();
     level_card();
     ui_.hints(40, 842, {{"↑ ↓", "↑ ↓", "Move"}, {"Return", "pad-cross", "Select"}, {"P", "", "Invite friends"}});
-}
-
-// --- Play ---
-
-void Interface::play() {
-    Painter& p = ui_.paint;
-    if (header("Play")) then_ = [this] { back(); };
-    const std::vector<std::string_view> kinds = {"Quick match", "Private match"};
-    friends_only_ = ui_.choice(Ui::id("kind"), 1400, 38, 52, kinds, friends_only_ ? 1 : 0, 16, Align::kRight) == 1;
-
-    ui_.name(Ui::id("kind"), "Kind of match");
-    const float w = p.text(friends_only_ ? "Pick the map" : "Pick the maps you want", 40, 120, scene_label(26));
-    p.text(friends_only_ ? "You choose the map, your friends join your lobby." : "Choose one or more. You join the first match that opens.", 40 + w + 14, 123.8f, body(16, kPaper, Font::kBody));
-
-    ui_.focus_first(Ui::id("map"));
-    constexpr float kGap = 18, kInset = 15, kStep = (1348.f + kGap) / kMapCount, kCard = kStep - kGap, kInCard = kCard - 2 * kInset + 2;
-    // All names are equally large, and so are the words below them. Those take a third line where there is no other way.
-    TextStyle name = display(28, kPaper), about = body(15, kPaper, Font::kBody);
-    for (int m = 0; m < kMapCount; ++m) name = ui_.fitted(map_name(MapId(m)), kInCard, name);
-    size_t rows = 0, fewest = 1000;               // Of the longest one, and of all of them together.
-    for (TextStyle t = about; p.text_size(t.size) >= 13 && (t.size >= 13.5f || rows > 3); t.size -= 0.25f) {
-        size_t most = 0, all = 0;
-        for (int m = 0; m < kMapCount; ++m) {
-            const size_t n = p.lines(map_about(MapId(m)), kInCard, t).size();
-            most = std::max(most, n), all += n;
-        }
-        if (all < fewest) fewest = all, rows = most, about = t;
-    }
-    const float higher = rows > 2 ? 16 : 0;
-    for (int m = 0; m < kMapCount; ++m) {
-        const bool chosen = profile.maps >> m & 1;
-        const WidgetId id = Ui::id("map", m);
-        const Rect home{46 + kStep * float(m), 173.3f, kCard, 456};
-        const Press press = ui_.press(id, home);
-        const float up = ui_.glide(id ^ 3u, chosen ? 1 : 0, 0.22f, 0.16f, true), on = saturate(up);
-        const float lift = ui_.calm ? 0 : -8 * up - 3 * press.hover + 5 * max(press.down, 0.f);
-        const Rect r = home.moved(0, lift);
-        if (press.focus > 0) ui_.focus_ring(r.grown(5), 33, press.focus);
-        p.shadow(r, 28, {20 + 10 * on, 40 + 10 * on, kInk.with(0.3f + 0.15f * on)});
-        // A chosen card is raised and has a check, so the choice does not depend on colour.
-        p.fill(r.moved(0, 6 + 2 * on).grown(6 * on), kInk, 28 + 6 * on);
-        if (on > 0) p.fill(r.grown(6 * on), kSun, 28 + 6 * on);
-        p.fill(r, kInk, 28);
-        const Rect inner = r.grown(-4);
-        const float part = inner.w / inner.h * 1000 / 1600;
-        p.picture(map_picture(MapId(m)), inner, 1, 24, {0.5f - part * 0.5f, 0, 0.5f + part * 0.5f, 1});
-        const float shade = 190;
-        p.box({inner.x, inner.bottom() - shade, inner.w, shade - 34}, {.fill = kInk.with(0), .fill_low = kInk.with(0.88f), .smooth = true});
-        p.box({inner.x, inner.bottom() - 34, inner.w, 34}, {.fill = kInk.with(0.88f), .corners = {0, 0, 24, 24}, .smooth = true});
-        p.text(map_name(MapId(m)), r.x + kInset, r.y + 386 - p.line_height(name) - higher, name);
-        p.paragraph(map_about(MapId(m)), r.x + kInset, r.y + 390 - higher, kInCard, 20, about);
-        if (on > 0.02f) {
-            const float size = 44 * (ui_.calm ? 1 : up);
-            const Rect badge = around({r.right() - 42, r.y + 42}, size, size);
-            p.push_opacity(on);
-            p.box(badge, {.fill = kSun, .radius = 15 * size / 44, .line = 3});
-            p.icon("check", around(badge.centre(), size * 24 / 44, size * 24 / 44), kInk);
-            p.pop();
-        }
-        ui_.name(id, map_name(MapId(m)), map_about(MapId(m))), ui_.value(id, chosen ? "chosen" : "not chosen");
-        if (press.clicked) {
-            if (friends_only_) profile.maps = uint8_t(1 << m);
-            else if (profile.maps != (1 << m)) profile.maps ^= uint8_t(1 << m);  // One always stays chosen.
-        }
-    }
-
-    ui_.paper({40, 700, 1360, 116});
-    p.text("Team size", 68, 717.6f, body(14, kMute));
-    profile.team_size = 4 + ui_.choice(Ui::id("size"), 68, 745.4f, 52, {"4 v 4", "5 v 5", "6 v 6"}, profile.team_size - 4, 16);
-    ui_.name(Ui::id("size"), "Team size");
-    const float x = 68 + ui_.choice_width({"4 v 4", "5 v 5", "6 v 6"}, 16) + 28;
-    p.text("Match length", x, 717.6f, body(14, kMute));
-    const float first = p.text("First to 4 rounds", x, 758.9f, display(22));
-    p.text("Teams swap sides after every round", x + first + 10, 761.3f, body(15, kMute, Font::kBody));
-
-    const std::string_view label = friends_only_ ? "Open lobby" : "Find match";
-    const float width = p.measure(label, display(30)) + 68;
-    const Rect button{1372 - width, 724, width, 68};
-    constexpr float kApart = 40;                  // They overlap, but every hat stays whole.
-    const float badges = button.x - 18 - 48 - kApart * float(max(int(menu_.party.size()) - 1, 0));
-    for (size_t i = 0; i < menu_.party.size(); ++i) ui_.player_badge({badges + kApart * float(i), 734, 48, 48}, player_colour(menu_.party[i].colour), false, 3, 14);
-    ui_.main_action(Ui::id("find"));
-    if (ui_.button(Ui::id("find"), button, label, {.kind = ButtonKind::kMain, .text = 30})) {
-        ask(friends_only_ ? Request::What::kHostMatch : Request::What::kFindMatch);
-        ask(Request::What::kSettingsChanged);
-        if (!friends_only_) show(Screen::kMain);
-    }
-    ui_.hints(40, 842, {{"← →", "← →", "Move"}, {"Space", "pad-cross", "Pick a map"}, {"Return", "pad-triangle", label}, {"Esc", "pad-circle", "Back"}});
 }
 
 // --- Lobby ---
