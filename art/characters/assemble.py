@@ -1,10 +1,17 @@
 """Turn the draped, high-detail clothes into light game meshes with panels, texture space and bone weights."""
+import os
+import sys
+
 import bpy
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
 
 import cloth as c
 import tex
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fabrics"))
+import sheet as fabric
 
 
 METHOD = "MINIMUM_STRETCH"
@@ -53,9 +60,10 @@ def lighter(x, F, count, name="low"):
 class Piece:
     """One garment. x, F: game mesh. hi: dict with the detailed surface (x, F, N and any values per point)."""
 
-    def __init__(self, name, x, F, hi, panels, paint, scale=1.0, glue=(), W=None, bone=None, N=None):
+    def __init__(self, name, x, F, hi, panels, paint, scale=1.0, glue=(), W=None, bone=None, N=None, grain=None):
         self.name, self.x, self.F, self.hi, self.paint, self.scale, self.W, self.bone = name, np.asarray(x, float), tris(F), hi, paint, scale, W, bone
         self.panel = np.asarray(panels)  # number per triangle
+        self.grain = grain  # the way its threads run, if that is not up
         self.N = N  # normals of the points, where it has to meet another mesh without a visible seam
         self.glue = {frozenset(q) for q in glue}  # neighbouring panels that stay joined on the sheet
         assert len(self.panel) == len(self.F), name
@@ -259,6 +267,7 @@ def paint(o, S, L, pieces, res):
     P, sid, lid = img[..., :3], np.rint(img[..., 3]).astype(int), np.rint(img[..., 4]).astype(int)
     N = np.zeros_like(P)
     color, rough, metal, height = np.zeros_like(P), np.full((res, res), 0.8, np.float32), np.zeros((res, res), np.float32), np.zeros((res, res), np.float32)
+    number, strong = np.zeros((res, res), np.float32), np.zeros((res, res), np.float32)  # which fabric, and how strong
     p0 = 0
     for k, p in enumerate(pieces):
         m = mask & (sid == k)
@@ -271,6 +280,7 @@ def paint(o, S, L, pieces, res):
             t.hem, t.seam, t.edge = d[0], d[1], np.minimum(*d)
             r = p.paint(t)
             N[m], color[m], rough[m], metal[m], height[m] = t.N, r["color"], r["rough"], r.get("metal", 0), r.get("height", 0)
+            number[m], strong[m] = fabric.layers(r.get("cloth"), int(m.sum()))
         p0 += int(p.panel.max()) + 1
     import head as game
     import skinpaint
@@ -287,7 +297,18 @@ def paint(o, S, L, pieces, res):
     t[~m2] = (0, 0, 1)
     k = m2 & mask
     f = lambda a: tex.pad(a, k, 6)
-    return dict(color=f(np.clip(color, 0.012, 0.92)), normal=f(t * 0.5 + 0.5), rough=f(np.clip(rough, 0.12, 0.98)), metal=f(metal), mask=k, P=P)
+    return dict(color=f(np.clip(color, 0.012, 0.92)), normal=f(t * 0.5 + 0.5), rough=f(np.clip(rough, 0.12, 0.98)), metal=f(metal), mask=k, P=P, **woven(X.reshape(-1, 3), F.reshape(-1, 3), uv, S, pieces, number, strong, res))
+
+
+def woven(X, F, uv, S, pieces, number, strong, res):
+    """The picture that says which fabric is where, see art/fabrics/sheet.py. Half as large as the others is enough."""
+    if not number.any():
+        return {}
+    turn, wide = fabric.grains(X, F, uv.reshape(-1, 3, 2), np.asarray(S), [p.grain for p in pieces])
+    img, hit = tex.raster(uv, np.arange(len(uv)).reshape(-1, 3), np.repeat(np.stack([turn, wide], 1), 3, 0).astype(np.float32), res)
+    a = fabric.picture(number, strong, img[..., 0], img[..., 1]).astype(np.float32)
+    far = distance_transform_edt(~hit, return_distances=False, return_indices=True)  # spots between the islands take after the nearest
+    return dict(fabric=a[far[0], far[1]][::2, ::2].astype(np.uint8))
 
 
 def sheets(**groups):

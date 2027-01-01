@@ -24,7 +24,10 @@ for i, v in enumerate(g["bufferViews"]):
         kind = im["name"].split("-")[-1]
         out = im["name"] + ".webp"
         p = Image.open(io.BytesIO(raw))
-        p.convert("RGBA" if p.mode == "RGBA" and "hair" in out else "RGB").save(f"{folder}/{out}", quality=88 if kind == "color" else 93 if kind == "normal" else 84, method=4)
+        if kind == "fabric":  # numbers, which must stay as they are
+            p.save(f"{folder}/{out}", lossless=True, quality=100, method=6)
+        else:
+            p.convert("RGBA" if p.mode == "RGBA" and "hair" in out else "RGB").save(f"{folder}/{out}", quality=88 if kind == "color" else 93 if kind == "normal" else 84, method=4)
         im.pop("bufferView")
         im["uri"], im["mimeType"] = out, "image/webp"
         continue

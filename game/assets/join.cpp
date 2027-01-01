@@ -38,7 +38,7 @@ void join(Model& into, const Model& from) {
     add(into.collision, from.collision);
 
     for (ModelMaterial m : from.materials) {
-        for (uint32_t* used : {&m.values.colour_image, &m.values.surface_image, &m.values.normal_image, &m.values.glow_image})
+        for (uint32_t* used : {&m.values.colour_image, &m.values.surface_image, &m.values.normal_image, &m.values.glow_image, &m.values.fabric_image})
             if (*used) *used += image;
         into.materials.push_back(std::move(m));
     }
@@ -93,7 +93,7 @@ Model piece_of(const Model& whole, const std::function<bool(const ModelPart& par
         p.material = known->second;
         if (!fresh) continue;
         ModelMaterial m = whole.materials[size_t(part.material)];
-        for (uint32_t* used : {&m.values.colour_image, &m.values.surface_image, &m.values.normal_image, &m.values.glow_image}) {
+        for (uint32_t* used : {&m.values.colour_image, &m.values.surface_image, &m.values.normal_image, &m.values.glow_image, &m.values.fabric_image}) {
             if (!*used) continue;
             const auto [image, first] = images.try_emplace(*used, uint32_t(piece.images.size()) + 1);
             if (first) piece.images.push_back(whole.images[*used - 1]);
