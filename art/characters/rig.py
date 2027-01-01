@@ -284,8 +284,9 @@ def export(path, objects):
                               export_force_sampling=True, export_optimize_animation_size=True, export_tangents=False)
 
 
-def pack(path, cut=0.35):
-    """Last touches the exporter cannot do: hair cut out by its alpha, colour pictures as JPEG."""
+def pack(path, cut=0.35, fabrics=None):
+    """Last touches the exporter cannot do: hair cut out by its alpha, colour pictures as JPEG, and which fabric is where.
+    fabrics: material name -> picture of art/fabrics/sheet.py."""
     import io
     import json
     import struct
@@ -307,6 +308,16 @@ def pack(path, cut=0.35):
             f = io.BytesIO()
             p.save(f, "JPEG", quality=93, subsampling=0)
             views[im["bufferView"]], im["mimeType"] = f.getvalue(), "image/jpeg"
+    for m in g["materials"]:
+        if (a := (fabrics or {}).get(m["name"])) is not None:
+            f = io.BytesIO()
+            Image.fromarray(a).save(f, "PNG", optimize=True)
+            m.setdefault("extras", {})["fabric"] = dict(index=len(g["textures"]))
+            g["textures"].append(dict(source=len(g["images"]), sampler=len(g["samplers"])))
+            g["samplers"].append(dict(magFilter=9728, minFilter=9728))  # never blended
+            g["images"].append(dict(name=m["name"] + "-fabric", mimeType="image/png", bufferView=len(g["bufferViews"])))
+            g["bufferViews"].append(dict(buffer=0))
+            views.append(f.getvalue())
     out = bytearray()
     for v, d in zip(g["bufferViews"], views):
         v["byteOffset"], v["byteLength"] = len(out), len(d)
