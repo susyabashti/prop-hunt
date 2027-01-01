@@ -113,6 +113,7 @@ public:
     std::vector<std::string> picks;                    // Barrels that a weapon level brought: a weapon's id for three skins for it, or `kHidingSkill`.
     std::vector<Item> offer;                           // The three of an opened barrel, until one is kept. They survive leaving the game.
     std::vector<std::string> hunters;                  // The ones that the player met, in that order. A few more are there for everybody, see play/hunters.h.
+    std::map<std::string, int, std::less<>> hunter_days;  // When, in days since 1970. Not known for those from before this was kept.
     int strangers = 0;                                 // Waiting in a barrel. Nobody knows who it is before it is opened.
     std::string stranger;                              // Who it will be, once somebody stands in front of that barrel.
     MatchPay match;                                    // Not saved.
@@ -136,7 +137,7 @@ public:
     // the later they tend to come. When there are none left, there are skins in it instead, and `stranger` stays empty.
     void choose_stranger(const std::vector<Stranger>& all, uint64_t chance);
     // The barrel is open, and they are the player's. Returns who it was.
-    std::string meet_stranger();
+    std::string meet_stranger(int today = 0);
     bool met(std::string_view id) const;
 
     MasteryLevel mastery_of(std::string_view weapon) const;

@@ -62,6 +62,17 @@ Progress sample_progress(std::string_view scene) {
     }
     p.level = 17, p.xp = xp_to_next(17) - 9470, p.week_xp = 4215, p.barrels = 1;
     p.hunters = {"strongman", "detective"};
+    if (scene.starts_with("inventory")) {         // What somebody has after about a year, each on the weapon that it was made for.
+        p.items.clear();
+        constexpr int kSkins = 31;
+        for (int i = 0; i < kSkins; ++i) {
+            const Finish& f = finish_table()[size_t(i * 8 % int(finish_table().size()))];
+            p.items.push_back({f.weapon, f.id, 0.0345f + 0.0437f * float(i * 7 % 17), 0, kToday - 6 * (kSkins - i)});
+        }
+        p.items.push_back({"", "scarab-gloves", 0.0781f, 0, kToday - 20}), p.items.push_back({"ak-47", "krakens-toll", 0.0312f, 0, kToday - 1});
+        p.hunter_days = {{"strongman", kToday - 90}, {"detective", kToday - 12}};
+    }
+    if (scene == "inventory-empty") p = {};
     if (scene.starts_with("year")) p.level = kTopLevel, p.xp = 1800, p.years = {{2027, 1}}, p.barrels = 0;
     if (scene.starts_with("stranger")) p.hunters.pop_back(), p.strangers = 1, p.stranger = "detective";
     if (scene.starts_with("barrel")) p.barrels = 0, p.offer = {{"ak-47", "plaza-tile", 0.0943f}, {"mallet", "sundown-fade", 0.4612f}, {"ak-47", "ruby", 0.1187f}};
@@ -428,7 +439,7 @@ const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
         "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "hunter-weapon-level", "hunter-catch", "scoreboard",
-        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
+        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met", "inventory", "inventory-rarity", "inventory-search", "inventory-nothing", "inventory-empty", "inventory-skin", "inventory-gloves", "inventory-prop"};
     return all;
 }
 
@@ -467,6 +478,18 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     if (is("rewards-badges")) return open(Screen::kRewards), ui.show_rewards(RewardsPage::kWall), true;
     if (is("rewards-mastery")) return open(Screen::kRewards), ui.show_rewards(RewardsPage::kMastery), true;
     if (is("year")) return open(Screen::kYear);
+    if (name.starts_with("inventory")) {
+        Wanted wanted;
+        if (is("inventory-rarity")) wanted.sort = Sort::kRarity, wanted.paints = 1 << int(NameColour::kRare) | 1 << int(NameColour::kLegendary);
+        if (is("inventory-search") || is("inventory-skin")) wanted.words = is("inventory-skin") ? "kraken ak" : "ak";
+        if (is("inventory-nothing")) wanted.words = "banana";
+        if (is("inventory-gloves")) wanted.type = kGloveType;
+        if (is("inventory-prop")) wanted.type = kPropType;
+        if (is("inventory-empty")) ui.progress.everything = false;
+        open(Screen::kInventory);
+        ui.show_inventory(wanted, is("inventory-skin") || is("inventory-gloves") || is("inventory-prop") ? 0 : -1);
+        return ui.settle(menu_, hud_), true;
+    }
     if (name.starts_with("barrel")) return open(Screen::kBarrel), ui.show_barrel(is("barrel") ? 0 : 3, is("barrel-kept") ? 1 : -1), true;
     if (name.starts_with("stranger")) return open(Screen::kBarrel), ui.show_stranger(is("stranger-met")), true;
     if (name.starts_with("friends") && !inviting) {

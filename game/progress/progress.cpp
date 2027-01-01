@@ -400,10 +400,11 @@ void Progress::choose_stranger(const std::vector<Stranger>& all, uint64_t chance
     if (stranger.empty()) barrels += strangers, strangers = 0;
 }
 
-std::string Progress::meet_stranger() {
+std::string Progress::meet_stranger(int today) {
     if (strangers <= 0 || stranger.empty()) return "";
     --strangers;
     hunters.push_back(std::move(stranger));
+    if (today > 0) hunter_days[hunters.back()] = today;
     stranger.clear();
     return hunters.back();
 }
@@ -434,7 +435,10 @@ std::string to_text(const Progress& p) {
     const auto skin = [&](const char* name, const Item& i) {
         std::snprintf(line, sizeof line, "%s %s %s %.4f %d %d\n", name, i.weapon.empty() ? "gloves" : i.weapon.c_str(), i.look.c_str(), double(i.wear), i.pattern, i.day), out += line;
     };
-    for (const std::string& h : p.hunters) out += "hunter " + h + "\n";
+    for (const std::string& h : p.hunters) {
+        const auto day = p.hunter_days.find(h);
+        out += "hunter " + h + (day == p.hunter_days.end() ? "" : " " + std::to_string(day->second)) + "\n";
+    }
     number("strangers", p.strangers);
     if (!p.stranger.empty()) out += "stranger " + p.stranger + "\n";
     for (const Item& i : p.items) skin("item", i);
@@ -492,7 +496,10 @@ void read_text(std::string_view text, Progress& p) {
         else if (name == "stranger") {
             if (const std::string_view who = next(line, ' '); good_id(who)) p.stranger = who;
         } else if (name == "hunter") {
-            if (const std::string_view who = next(line, ' '); good_id(who) && p.hunters.size() < kMostSaved && std::find(p.hunters.begin(), p.hunters.end(), who) == p.hunters.end()) p.hunters.emplace_back(who);
+            if (const std::string_view who = next(line, ' '); good_id(who) && p.hunters.size() < kMostSaved && std::find(p.hunters.begin(), p.hunters.end(), who) == p.hunters.end()) {
+                p.hunters.emplace_back(who);
+                if (const int day = number(0, kMany)) p.hunter_days[p.hunters.back()] = day;
+            }
         } else if (name == "weapon-xp") {
             if (const std::string_view weapon = next(line, ' '); good_id(weapon)) p.mastery[std::string(weapon)].xp = number(0, kMany);
         } else if (name == "item" || name == "offer") {

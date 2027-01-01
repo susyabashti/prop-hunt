@@ -124,6 +124,9 @@ add_library(game STATIC
   ui/posters.cpp
   ui/prop_bench.cpp
   ui/rewards.cpp
+  ui/rarity.cpp
+  ui/belongings.cpp
+  ui/inventory.cpp
   ui/sample_match.cpp
   ui/settings.cpp
   ui/settings_screen.cpp
