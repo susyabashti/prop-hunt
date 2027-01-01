@@ -7,7 +7,7 @@
 
 namespace ph {
 
-enum class Rarity : uint8_t { kCommon, kFine, kRare, kLegendary, kCount };
+enum class Rarity : uint8_t { kCommon, kUncommon, kRare, kEpic, kLegendary, kCount };
 const char* rarity_name(Rarity r);
 
 struct SkinKind {

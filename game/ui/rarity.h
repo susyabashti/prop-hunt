@@ -12,8 +12,7 @@ namespace ph {
 
 enum class NameColour : uint8_t {
     kPlain,                          // Everybody has it, or gets it at the same level.
-    kCommon, kFine, kRare, kLegendary,
-    kMastery,                        // Comes with the levels of a weapon, and never out of a barrel.
+    kCommon, kUncommon, kRare, kEpic, kLegendary,
     kCount
 };
 NameColour colour_of(Rarity r);               // kPlain for kCount.

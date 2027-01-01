@@ -10,7 +10,7 @@
 namespace ph {
 namespace {
 
-constexpr float kChances[size_t(Rarity::kCount)] = {0.55f, 0.30f, 0.12f, 0.03f};  // By rarity.
+constexpr float kChances[size_t(Rarity::kCount)] = {0.50f, 0.28f, 0.14f, 0.06f, 0.02f};  // By rarity.
 
 struct WearRange {
     float chance, from, to;
@@ -363,7 +363,7 @@ void Progress::open_barrel(const std::vector<std::string>& carried, uint64_t see
         }
     };
     add(&carried, gold ? Rarity::kRare : Rarity::kCommon);
-    add(nullptr, since_legendary >= kPatience ? Rarity::kLegendary : gold ? Rarity::kRare : Rarity::kFine);
+    add(nullptr, since_legendary >= kPatience ? Rarity::kLegendary : gold ? Rarity::kRare : Rarity::kUncommon);
     add(nullptr, gold ? Rarity::kRare : Rarity::kCommon);
     if (std::any_of(offer.begin(), offer.end(), [](const Item& i) { return rarity_of(i.look) == Rarity::kLegendary; })) since_legendary = 0;
     for (size_t i = offer.size() - 1; i > 0; --i) std::swap(offer[i], offer[size_t(chance.below(i + 1))]);

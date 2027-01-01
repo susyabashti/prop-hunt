@@ -263,7 +263,7 @@ void Interface::thing_tile(const Belonging& b, Rect r, bool on) {
     Painter& p = ui_.paint;
     if (b.paint != NameColour::kPlain) {
         p.push_clip({r.x, r.bottom() - kBand, r.w, kBand + 1});
-        p.fill(r, b.paint == NameColour::kMastery ? on_scene(b.paint) : on_paper(b.paint), 22);  // Gold may shine where nobody has to read it.
+        p.fill(r, on_scene(b.paint), 22);   // Nobody has to read it, so it may shine.
         p.pop();
     }
     const float middle = r.centre().x;
