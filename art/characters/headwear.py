@@ -280,7 +280,7 @@ def mask(H, weights, pal, folds=0.0, top=None):
         slub, big = st.n_(t.P, 900, 511, 2), st.n_(t.P, 20, 512, 3)
         rib = np.sin(U * 2 * np.pi / 0.0021)
         C = st.shade(st.base(t, pal["mask"]), 1 + 0.05 * slub + 0.06 * rib + 0.08 * big)
-        k = Ink(t, pal)
+        k = Ink(t, pal, "jersey")
         k.C, k.h, k.r = C, 0.00006 * slub + 0.00008 * rib, np.full(len(U), 0.93, np.float32)
         side = np.abs(np.abs(U) - 0.60 * 0.108 - 0.10 * np.maximum(-el - 0.5, 0) * 0.108)
         low = el < -0.20

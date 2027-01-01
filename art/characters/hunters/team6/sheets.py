@@ -18,7 +18,7 @@ from ink import Ink, slab
 from skinpaint import step
 
 # sand from helmet to boots, nylon a little browner, black only where there is glass, rubber or a magazine
-PAL = dict(nylon="#8f7d62", web="#9c8a6d", velcro="#84735a", thread="#b5a486", pale="#cdbd9f", dirt="#a8977c", hard="#8c7b62", dark="#2f3032", helmet="#b09e88", cup="#a08d72", strap="#857459", mask="#2b2c2f",
+PAL = dict(woven=dict(twill="ripstop"), nylon="#8f7d62", web="#9c8a6d", velcro="#84735a", thread="#b5a486", pale="#cdbd9f", dirt="#a8977c", hard="#8c7b62", dark="#2f3032", helmet="#b09e88", cup="#a08d72", strap="#857459", mask="#2b2c2f",
            star=("#54452f", "#c0ae8a"), mag="#3a3b3e", buckle="#85745a", tag="#8c7a5d", zip="#5d5343", teeth="#6f6552", cloth="#b5a392", suede="#b39f88", suede_dark="#907c64", gum="#9a8871", eyelet="#8d7e66", lace="#94826a", glove="#6d5640", palm="#5d4936", cap="#917c5f")
 CAMO = ("#b9a898", "#a28e7d", "#7c6552", "#c9bcb0")  # the ground, a mid tone, the darkest spots, the palest spots
 COVER, TUCK, CALM, MOVES = hw.cover, hw.tuck, hw.calm, ("mask",)
@@ -49,8 +49,6 @@ def cloth(t, u, v, seed=0):
     """Ripstop cotton with the pattern printed on it."""
     k = Ink(t, PAL, "twill")
     k.C = k.C / st.base(t, PAL["cloth"]) * camo(u, v, seed)
-    grid = np.minimum(np.abs(np.mod(u / 0.0055, 1) - 0.5), np.abs(np.mod(v / 0.0055, 1) - 0.5))
-    k.up(0.00006 * step(0.06, 0.02, grid))
     return k
 
 

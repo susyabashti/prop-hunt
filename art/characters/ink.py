@@ -15,12 +15,18 @@ def slab(u, v, w, h, r=0.004, at=(0.0, 0.0), turn=0.0):
     return np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)) + np.minimum(np.maximum(dx, dy), 0) - r
 
 
+# What art/fabrics calls each of the materials below. What has no weave is not in the list.
+WOVEN = dict(nylon="cordura", web="webbing", twill="cotton twill", jersey="jersey", suede="suede", sailcloth="sailcloth", hide="leather")
+
+
 class Ink:
     """`pal` = the colours of one soldier's gear: nylon, web, velcro, thread, hard, dark, pale, dirt."""
 
     def __init__(self, t, pal, kind="nylon", col=None, **how):
         self.t, self.pal, n = t, pal, len(t.P)
         self.C, self.h, self.r = getattr(self, kind)(col, **how)
+        self.cloth = []
+        self.weave(kind, 1.0)
         self.m = np.zeros(n, np.float32)
 
     # -------- what things are made of: colour, height and roughness
@@ -39,8 +45,8 @@ class Ink:
         q = across if across is not None else P[:, 2]
         rib = np.sin(q * 2 * np.pi / 0.0026)
         slub, big = st.n_(P, 700, seed, 2), st.n_(P, 24, seed + 1, 3)
-        C = st.shade(st.base(self.t, col or self.pal["web"]), 1 + 0.07 * rib + 0.07 * slub + 0.06 * big)
-        return C, 0.00013 * rib + 0.00006 * slub, np.clip(0.76 + 0.05 * big, 0.5, 0.95).astype(np.float32)
+        C = st.shade(st.base(self.t, col or self.pal["web"]), 1 + 0.03 * rib + 0.03 * slub + 0.06 * big)
+        return C, 0.00007 * rib, np.clip(0.76 + 0.05 * big, 0.5, 0.95).astype(np.float32)
 
     def velcro(self, col=None, seed=421):
         P = self.t.P
@@ -76,12 +82,11 @@ class Ink:
         """Thin stretch cloth: smooth, a fine rib."""
         t, P = self.t, self.t.Q
         f, big = st.n_(P, 900, seed, 2), st.n_(P, 10, seed + 1, 3)
-        rib = np.sin(P[:, 0] * 2 * np.pi / 0.0024)
-        C = st.shade(st.base(t, col or self.pal["jersey"]), 1 + 0.035 * f + 0.02 * rib + 0.035 * big)
+        C = st.shade(st.base(t, col or self.pal["jersey"]), 1 + 0.02 * f + 0.035 * big)
         if "ridge" in t.piece.hi:
             r = t.get("ridge")
             C = st.mix(C, C * 0.74, np.clip(-r * 70, 0, 0.25))
-        return C, 0.00003 * f + 0.00003 * rib, np.full(len(P), 0.82, np.float32)
+        return C, 0.00003 * f, np.full(len(P), 0.82, np.float32)
 
     def netting(self, col=None, u=None, v=None):
         """A knitted mesh with small holes, for air."""
@@ -104,10 +109,8 @@ class Ink:
     def sailcloth(self, col=None, seed=641):
         """Coarse woven cloth on the shaft of a boot."""
         P = self.t.P
-        u, v = (P[:, 0] + P[:, 1]) * 2 * np.pi / 0.0030, P[:, 2] * 2 * np.pi / 0.0026
-        w = np.sin(u) * np.sin(v)
-        C = st.shade(st.base(self.t, col or self.pal["suede"]), 1 + 0.10 * w + 0.07 * st.n_(P, 500, seed, 2) + 0.05 * st.n_(P, 24, seed + 1, 3))
-        return C, 0.00020 * w, np.full(len(P), 0.92, np.float32)
+        C = st.shade(st.base(self.t, col or self.pal["suede"]), 1 + 0.03 * st.n_(P, 500, seed, 2) + 0.05 * st.n_(P, 24, seed + 1, 3))
+        return C, np.zeros(len(P), np.float32), np.full(len(P), 0.92, np.float32)
 
     def gum(self, col=None, seed=651):
         """Soft rubber of a sole."""
@@ -120,10 +123,16 @@ class Ink:
 
     # -------- what is done to it
 
+    def weave(self, kind, k):
+        """Which fabric shows its threads where k is 1. `pal["woven"]` gives a soldier's own names."""
+        self.cloth.append(({**WOVEN, **self.pal.get("woven", {})}.get(kind), k))
+        return self
+
     def over(self, k, kind, col=None, **how):
         """Another material where k is 1."""
         C, h, r = getattr(self, kind)(col, **how)
         k = np.clip(k, 0, 1).astype(np.float32)
+        self.weave(kind, k)
         self.C, self.h, self.r = self.C + (C - self.C) * k[:, None], self.h + (h - self.h * 0.5) * k, self.r + (r - self.r) * k
         return self
 
@@ -170,7 +179,7 @@ class Ink:
         q = np.radians(turn)
         x = (u - at[0]) * np.cos(q) + (v - at[1]) * np.sin(q)
         k = step(0.0003, -0.0004, d)
-        self.dim(0.30 * step(0.0020, 0.0, np.where(d > 0, d, 9)))
+        self.dim(0.30 * step(0.0020, 0.0, np.where(d > 0, d, 9))).weave(None, k)
         return self.up((0.00042 + 0.00016 * np.sin(x * 2 * np.pi / 0.0021)) * k).tint(self.pal["thread"], (0.78 + 0.12 * np.sin(x * 2 * np.pi / 0.0021)) * k)
 
     def button(self, u, v, at, r=0.0056, col="#8c7a62", turn=0.4):
@@ -179,7 +188,7 @@ class Ink:
         q = np.hypot(x, y)
         x, y = x * np.cos(turn) + y * np.sin(turn), -x * np.sin(turn) + y * np.cos(turn)
         k = step(r, r - 0.0006, q)
-        self.dim(0.5 * step(r + 0.0016, r, q) * (1 - k)).tint(col, 0.96 * k)
+        self.dim(0.5 * step(r + 0.0016, r, q) * (1 - k)).tint(col, 0.96 * k).weave(None, k)
         self.r = (self.r * (1 - k) + 0.42 * k).astype(np.float32)
         self.up(0.0015 * k - 0.0006 * step(r * 0.70, r * 0.60, q)).dim(0.22 * step(0.0005, 0.0, np.abs(q - r * 0.66)))
         holes = np.hypot(np.abs(x) - r * 0.21, np.abs(y) - r * 0.21)
@@ -225,6 +234,7 @@ class Ink:
         q = np.abs(np.mod(along / pitch + s + 0.30 * d / half, 1) - 0.5) * 2  # 0 in the middle of a tooth
         tooth = np.sqrt(np.clip(1 - (q / 0.78) ** 2, 0, 1)) * np.clip(1.15 - 0.45 * np.abs(d / half - 0.55), 0, 1)
         self.tint(teeth or self.pal.get("teeth", "#4a4a48"), 0.9 * on).dim(on * 0.72 * (1 - tooth)).up(0.0012 * on * tooth)
+        self.weave(None, on)
         self.tint("#a5a29a", 0.20 * on * np.clip(tooth - 0.7, 0, 1) * 3)
         self.r = (self.r * (1 - on) + on * (0.36 + 0.3 * (1 - tooth))).astype(np.float32)
         lip = np.exp(-((d - cloth - 0.0014) / 0.0011) ** 2)  # the cloth folded back beside it
@@ -255,4 +265,4 @@ class Ink:
         return self.tint(self.pal["dirt"], np.clip(k * (0.6 + 0.6 * st.n_(self.t.P, 26, seed, 3)), 0, 0.6))
 
     def done(self):
-        return dict(color=self.C.astype(np.float32), rough=np.asarray(self.r, np.float32), metal=np.asarray(self.m, np.float32), height=np.asarray(self.h, np.float32))
+        return dict(color=self.C.astype(np.float32), rough=np.asarray(self.r, np.float32), metal=np.asarray(self.m, np.float32), height=np.asarray(self.h, np.float32), cloth=self.cloth)
