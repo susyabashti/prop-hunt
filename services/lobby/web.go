@@ -7,11 +7,13 @@ import (
 	"html/template"
 	"net/http"
 	"net/netip"
+	"strings"
 )
 
 type web struct {
 	lobbies *lobbies
 	origin  string // Such as https://play.example.com, for the links that players send each other.
+	behind  bool   // Something on this machine takes the requests and passes them on, such as tailscale serve.
 }
 
 func (w *web) routes() http.Handler {
@@ -42,6 +44,10 @@ type wayIn struct {
 	Code string `json:"code"`
 	Link string `json:"link"`
 	Pass []byte `json:"pass"` // Base64.
+	// The match runs on the machine that answers here. So players reach it at the address where they found this service,
+	// even if the pass names another one. In a private network such as Tailscale, a friend may know this machine by an
+	// address of their own.
+	Beside bool `json:"beside"`
 }
 
 func (w *web) open(rw http.ResponseWriter, r *http.Request) {
@@ -50,7 +56,7 @@ func (w *web) open(rw http.ResponseWriter, r *http.Request) {
 		refuse(rw, errBadRequest)
 		return
 	}
-	l, err := w.lobbies.create(r.Context(), caller(r), ask.Version, wanted{ask.Map, ask.TeamSize})
+	l, err := w.lobbies.create(r.Context(), w.caller(r), ask.Version, wanted{ask.Map, ask.TeamSize})
 	if err != nil {
 		refuse(rw, err)
 		return
@@ -64,7 +70,7 @@ func (w *web) join(rw http.ResponseWriter, r *http.Request) {
 		refuse(rw, errBadRequest)
 		return
 	}
-	l, err := w.lobbies.find(caller(r), r.PathValue("code"))
+	l, err := w.lobbies.find(w.caller(r), r.PathValue("code"))
 	if err != nil {
 		refuse(rw, err)
 		return
@@ -78,7 +84,7 @@ func (w *web) let(rw http.ResponseWriter, l *lobby, version uint32) {
 		refuse(rw, err)
 		return
 	}
-	answer(rw, http.StatusCreated, wayIn{Code: l.code, Link: w.origin + "/j/" + l.code, Pass: pass})
+	answer(rw, http.StatusCreated, wayIn{Code: l.code, Link: w.origin + "/j/" + l.code, Pass: pass, Beside: true})
 }
 
 func refuse(rw http.ResponseWriter, err error) {
@@ -106,10 +112,17 @@ func answer(rw http.ResponseWriter, status int, what any) {
 	json.NewEncoder(rw).Encode(what)
 }
 
-// caller is who asks. Players reach this service directly, so headers that claim something else are not believed.
-func caller(r *http.Request) netip.Addr {
+// caller is who asks. What a header claims is believed only when it comes from this machine, and only with -origin.
+func (w *web) caller(r *http.Request) netip.Addr {
 	at, _ := netip.ParseAddrPort(r.RemoteAddr)
-	return at.Addr()
+	who := at.Addr()
+	if w.behind && who.IsLoopback() {
+		all := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+		if said, err := netip.ParseAddr(strings.TrimSpace(all[len(all)-1])); err == nil { // The last one is from the program in front.
+			return said
+		}
+	}
+	return who
 }
 
 //go:embed invitation.html
@@ -119,7 +132,7 @@ var invitation = template.Must(template.New("invitation").Parse(invitationPage))
 
 // invitation is what a friend sees who opens a link: a button that opens the game, and the code.
 func (w *web) invitation(rw http.ResponseWriter, r *http.Request) {
-	l, err := w.lobbies.find(caller(r), r.PathValue("code"))
+	l, err := w.lobbies.find(w.caller(r), r.PathValue("code"))
 	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 	rw.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:")
 	rw.Header().Set("Referrer-Policy", "no-referrer")

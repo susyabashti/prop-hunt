@@ -310,7 +310,7 @@ void Interface::loadout_weapons() {
             const Weapon& weapon = weapon_table()[size_t(w)];
             if (weapon.category != carry_.category) continue;
             // The plain one has a sharper picture of its own.
-            tiles.push_back({Ui::id("weapon", w + copy * kinds), profile.finish[w] < 0 ? Cutout(weapon_picture(w)) : weapon_look(w, profile.finish[w]), skinned_name(w, profile.finish[w]), w == carried && copy == 0, colour_of_look(profile.finish[w] < 0 ? "" : finish_table()[size_t(profile.finish[w])].id)});
+            tiles.push_back({Ui::id("weapon", w + copy * kinds), profile.finish[w] < 0 ? Cutout(weapon_picture(w)) : weapon_look(w, profile.finish[w]), skinned_name(w, profile.finish[w]), w == carried && copy == 0, colour_of_finish(profile.finish[w])});
             weapons.push_back(w);
         }
     const int clicked = loadout_tiles(tiles, kWeapons, 3, {396, 214}, 16, {43, 24, 310, 130}, 23);
@@ -344,7 +344,7 @@ void Interface::weapon_bench() {
     move_light();
     live_weapon(w, finish, profile.wear[w], kThing, 556, 620, 600);
     const Finish* const skin = finish < 0 ? nullptr : &finish_table()[size_t(finish)];
-    loadout_name(skinned_name(w, finish), skin ? wear_text(profile.wear[w]) : "", colour_of_look(skin ? skin->id : ""));
+    loadout_name(skinned_name(w, finish), skin ? wear_text(profile.wear[w]) : "", colour_of_finish(finish));
     badge_picture(mastery_badge(progress.mastery_of(weapon_table()[size_t(w)].id).level), {40, 667, 104, 104});
 
     const WeaponCard& card = weapon_card(w);
@@ -358,7 +358,7 @@ void Interface::weapon_bench() {
 
     const std::vector<OwnedSkin> skins = skins_for(progress, w);
     std::vector<Tile> tiles;
-    for (const auto [f, wear] : skins) tiles.push_back({skin_tile(f, wear), weapon_look(w, f), f < 0 ? "Plain" : finish_table()[size_t(f)].name, f == finish && (f < 0 || worn_id(f, wear) == worn_id(f, profile.wear[w])), colour_of_look(f < 0 ? "" : finish_table()[size_t(f)].id)});
+    for (const auto [f, wear] : skins) tiles.push_back({skin_tile(f, wear), weapon_look(w, f), f < 0 ? "Plain" : finish_table()[size_t(f)].name, f == finish && (f < 0 || worn_id(f, wear) == worn_id(f, profile.wear[w])), colour_of_finish(f)});
     const int clicked = loadout_tiles(tiles, kSkins, 2, {164, 122}, 14, {12, 12, 140, 70}, 17);
     for (size_t i = 0; i < tiles.size(); ++i)
         if (ui_.wants_words(tiles[i].id) && skins[i].look >= 0) {
@@ -374,7 +374,7 @@ void Interface::weapon_bench() {
 void Interface::glove_bench() {
     const Pair worn = gloves(profile.gloves);
     showcase(worn.look, kThing, 580, 520);
-    const auto paint = [](int pair) { return colour_of_look(pair < 0 ? "" : glove_table()[size_t(pair)].id); };
+    const auto paint = [](int pair) { return colour_of_gloves(pair); };
     loadout_name((profile.gloves < 0 ? "" : "Gloves | ") + std::string(worn.name), profile.gloves < 0 ? "" : wear_text(profile.glove_wear), paint(profile.gloves));
     const std::vector<OwnedSkin> pairs = gloves_for(progress);
     std::vector<Tile> tiles;

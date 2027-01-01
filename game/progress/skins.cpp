@@ -1,77 +1,85 @@
 #include "progress/skins.h"
 
 #include <algorithm>
-#include <iterator>
+#include <cstdio>
+#include <cstdlib>
+
+#include "assets/built_in.h"
+#include "sim/weapons.h"
 
 namespace ph {
 namespace {
 
-using enum Rarity;
-// Every weapon needs at least three from barrels, because its level 10 brings three to choose from.
-constexpr SkinKind kSkins[] = {
-    {"plaza-tile", "mp5", kCommon},
-    {"halftone-dusk", "mp5", kCommon},
-    {"ruby", "mp5", kRare},
-    {"nautilus", "mp5", kEpic},
-    {"shard", "m4a1-s", kCommon},
-    {"clockmaker", "m4a1-s", kUncommon},
-    {"sundown-fade", "m4a1-s", kUncommon},
-    {"sea-opal", "m4a1-s", kEpic},
-    {"amethyst", "m4a1-s", kLegendary},
-    {"emerald", "ak-47", kUncommon},
-    {"scarab", "ak-47", kEpic},
-    {"krakens-toll", "ak-47", kLegendary},
-    {"high-country", "radian-model-1", kCommon},
-    {"thunderhead", "radian-model-1", kUncommon},
-    {"glacier", "radian-model-1", kRare},
-    {"lumberjack", "remington-870", kCommon},
-    {"forager", "remington-870", kUncommon},
-    {"lantern-dragon", "remington-870", kLegendary},
-    {"harbor-copper", "desert-eagle", kCommon},
-    {"sapphire", "desert-eagle", kUncommon},
-    {"bonehead", "desert-eagle", kRare},
-    {"lemon-grove", "glock-18", kCommon},
-    {"gelato", "glock-18", kUncommon},
-    {"pomegranate", "glock-18", kEpic},
-    {"quench-blue", "karambit", kCommon},
-    {"ripple-steel", "karambit", kUncommon},
-    {"forge-glow", "karambit", kRare},
-    {"high-striker", "mallet", kCommon},
-    {"marquetry", "mallet", kCommon},
-    {"abalone", "mallet", kRare},
-    // These come with weapon levels and show what somebody has done.
-    {"maestro", "", kEpic},
-    {"night-watch", "", kRare},
-    {"alley-tag", "", kUncommon},
-};
-constexpr std::string_view kPairs[] = {"kraken-gloves", "sapphire-gloves", "scarab-gloves", "quench-gloves", "maestro-gloves", "shard-gloves"};
-
-const SkinKind* find(std::string_view look) {
-    const auto at = std::find_if(std::begin(kSkins), std::end(kSkins), [&](const SkinKind& s) { return s.look == look; });
-    return at == std::end(kSkins) ? nullptr : at;
+const SkinList& skins() {
+    static const SkinList list = [] {
+        SkinList out;
+        // It is built into the program, and a test reads it first. So no player ever gets here with a broken one.
+        if (std::string error; !read_skins(built_in::skins(), out, error)) std::fprintf(stderr, "skins.json: %s\n", error.c_str()), std::abort();
+        return out;
+    }();
+    return list;
 }
-constexpr Rarity kPairRarity[] = {kLegendary, kLegendary, kLegendary, kEpic, kLegendary, kEpic};
-bool is_pair(std::string_view look) { return std::find(std::begin(kPairs), std::end(kPairs), look) != std::end(kPairs); }
 
 }  // namespace
 
-std::span<const SkinKind> skin_kinds() { return kSkins; }
-std::span<const std::string_view> glove_kinds() { return kPairs; }
+bool good_id(std::string_view id) {
+    return !id.empty() && id.size() <= 32 && std::all_of(id.begin(), id.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
+}
+
+bool read_skins(std::string_view json, SkinList& out, std::string& error) {
+    out.finishes.clear(), out.gloves.clear();
+    if (!Json::parse(json, out.text, error)) return false;
+    if (out.text["format"].as_index() != 1) return error = "this is not a list of format 1", false;
+    const auto read = [&](const Json& one, bool gloves) {
+        const std::string& look = one["look"].text;
+        const auto wrong = [&](const char* what) { return error = (gloves ? "the gloves " : one["weapon"].text + " ") + look + what, false; };
+        if (!good_id(look)) return wrong(": this is no id");
+        Rarity rarity = Rarity::kCommon;
+        while (rarity < Rarity::kCount && one["rarity"].text != rarity_name(rarity)) rarity = Rarity(int(rarity) + 1);
+        if (rarity == Rarity::kCount) return wrong(" has no rarity that we know");
+        for (const char* words : {"name", "sort", "about", "cut"})
+            if (one[words].text.empty() && (gloves || words != std::string_view("cut"))) return wrong((std::string(" has no \"") + words + "\"").c_str());
+        if (!one["barrel"].text.empty() && !good_id(one["barrel"].text)) return wrong(" is in a barrel whose id is none");
+        const char *const id = look.c_str(), *const name = one["name"].text.c_str(), *const sort = one["sort"].text.c_str(), *const about = one["about"].text.c_str(), *const barrel = one["barrel"].text.c_str();
+        if (gloves) {
+            if (std::any_of(out.gloves.begin(), out.gloves.end(), [&](const Glove& g) { return look == g.id; })) return wrong(" are there twice");
+            out.gloves.push_back({id, name, one["cut"].text.c_str(), sort, about, barrel, rarity});
+            return true;
+        }
+        const char* const weapon = one["weapon"].text.c_str();
+        if (find_weapon(weapon) < 0) return wrong(" is for a weapon that we do not have");
+        if (std::any_of(out.finishes.begin(), out.finishes.end(), [&](const Finish& f) { return look == f.id && one["weapon"].text == f.weapon; })) return wrong(" is there twice");
+        out.finishes.push_back({id, weapon, name, sort, about, barrel, rarity});
+        return true;
+    };
+    for (const Json& one : out.text["skins"].items)
+        if (!read(one, false)) return false;
+    for (const Json& one : out.text["gloves"].items)
+        if (!read(one, true)) return false;
+    if (out.finishes.empty() || out.gloves.empty()) return error = "it has no skins or no gloves", false;
+    return true;
+}
+
+std::span<const Finish> finish_table() { return skins().finishes; }
+int find_finish(std::string_view weapon, std::string_view id) {
+    const std::span<const Finish> all = finish_table();
+    const auto at = std::find_if(all.begin(), all.end(), [&](const Finish& f) { return id == f.id && weapon == f.weapon; });
+    return at == all.end() ? -1 : int(at - all.begin());
+}
+std::span<const Glove> glove_table() { return skins().gloves; }
+int find_glove(std::string_view id) {
+    const std::span<const Glove> all = glove_table();
+    const auto at = std::find_if(all.begin(), all.end(), [&](const Glove& g) { return id == g.id; });
+    return at == all.end() ? -1 : int(at - all.begin());
+}
 
 const char* rarity_name(Rarity r) {
     static constexpr const char* kNames[] = {"Common", "Uncommon", "Rare", "Epic", "Legendary"};
-    return r < kCount ? kNames[size_t(r)] : "";
+    return r < Rarity::kCount ? kNames[size_t(r)] : "";
 }
-Rarity rarity_of(std::string_view look) {
-    for (size_t i = 0; i < std::size(kPairs); ++i)
-        if (kPairs[i] == look) return kPairRarity[i];
-    const SkinKind* s = find(look);
-    return s ? s->rarity : kCount;
-}
-bool fits(std::string_view weapon, std::string_view look) {
-    if (weapon.empty()) return is_pair(look);
-    const SkinKind* s = find(look);
-    return s && (s->weapon.empty() || s->weapon == weapon);
+Rarity rarity_of(std::string_view weapon, std::string_view look) {
+    const int at = weapon.empty() ? find_glove(look) : find_finish(weapon, look);
+    return at < 0 ? Rarity::kCount : weapon.empty() ? glove_table()[size_t(at)].rarity : finish_table()[size_t(at)].rarity;
 }
 
 }  // namespace ph

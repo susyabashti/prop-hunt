@@ -23,8 +23,10 @@ std::vector<HunterKind> load_hunter_kinds(const std::string& content, std::strin
             while (rarity < Rarity::kCount && name != rarity_name(rarity)) rarity = Rarity(int(rarity) + 1);
             if (rarity == Rarity::kCount) return error = path + ": " + name + " is no rarity", std::vector<HunterKind>();
         }
+        const std::string& barrel = h["barrel"].text;
+        if ((rarity == Rarity::kCount) != barrel.empty() || !(barrel.empty() || good_id(barrel))) return error = path + ": " + h["id"].text + " needs both a rarity and a barrel, or neither", std::vector<HunterKind>();
         kinds.push_back({.id = h["id"].text, .name = h["name"].text, .model = folder + h["model"].text, .moves = folder + h["id"].text + "-moves.glb", .show = folder + h["id"].text + "-show.glb",
-                         .rarity = rarity,
+                         .rarity = rarity, .barrel = barrel,
                          .line = h["line"].text, .about = h["about"].text, .says = h["says"].text, .gloves = h["gloves"].text});
     }
     if (kinds.empty()) error = path + ": there are no Hunters in it";

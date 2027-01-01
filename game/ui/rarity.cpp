@@ -5,7 +5,9 @@ namespace ph {
 static_assert(int(NameColour::kCount) == int(Rarity::kCount) + 1, "every rarity needs its two colours");
 
 NameColour colour_of(Rarity r) { return r < Rarity::kCount ? NameColour(int(r) + 1) : NameColour::kPlain; }
-NameColour colour_of_look(std::string_view id) { return colour_of(rarity_of(id)); }
+NameColour colour_of_look(std::string_view weapon, std::string_view look) { return colour_of(rarity_of(weapon, look)); }
+NameColour colour_of_finish(int finish) { return finish < 0 ? NameColour::kPlain : colour_of(finish_table()[size_t(finish)].rarity); }
+NameColour colour_of_gloves(int pair) { return pair < 0 ? NameColour::kPlain : colour_of(glove_table()[size_t(pair)].rarity); }
 NameColour colour_of_hunter(const HunterKind& hunter) { return colour_of(hunter.rarity); }
 const char* rarity_name(NameColour c) { return c > NameColour::kPlain ? rarity_name(Rarity(int(c) - 1)) : ""; }
 

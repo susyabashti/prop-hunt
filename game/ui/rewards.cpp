@@ -28,7 +28,7 @@ TextStyle outlined(float size, Colour c) {
 Cutout look_of(const Item& item, std::string_view hunter) {
     if (item.weapon.empty()) return glove_picture(find_glove(item.look), hunter);
     const int weapon = find_weapon(item.weapon.c_str());
-    return weapon < 0 ? Cutout() : weapon_look(weapon, find_finish(item.look));
+    return weapon < 0 ? Cutout() : weapon_look(weapon, find_finish(item.weapon, item.look));
 }
 
 }  // namespace
@@ -438,7 +438,7 @@ void Interface::keep_prize(int which) {
 
 std::string Interface::words_about(const Item& item) const {
     std::string out = item_name(item) + ", " + look_name(item) + ", " + condition_name(item.wear);
-    if (const Rarity r = rarity_of(item.look); r < Rarity::kCount) out += std::string(", ") + rarity_name(r);
+    if (const Rarity r = rarity_of(item.weapon, item.look); r < Rarity::kCount) out += std::string(", ") + rarity_name(r);
     return out;
 }
 
@@ -451,7 +451,7 @@ void Interface::put_on(int weapon, int look, float wear) {
 // Puts it on, and shows it where everything else is that the player has on.
 void Interface::wear(const Item& item) {
     const int weapon = item.weapon.empty() ? -1 : find_weapon(item.weapon.c_str());
-    put_on(weapon, item.weapon.empty() ? find_glove(item.look) : find_finish(item.look), item.wear);
+    put_on(weapon, item.weapon.empty() ? find_glove(item.look) : find_finish(item.weapon, item.look), item.wear);
     const int slot = weapon < 0 ? kGloveSlot : slot_;
     const std::vector<Screen> trail = trail_;
     show_loadout({.slot = slot});
@@ -597,14 +597,14 @@ void Interface::barrel() {
         const Rect r{middle - 170, 210 + up, 340, 420};
         p.push_turn(r.centre(), 0, land);
         ui_.focus_ring(r, 32, press.focus);
-        p.box(r, {.fill = on_paper(colour_of_look(item.look)), .radius = 32, .shadow = {14, 30, kInk.with(0.4f)}});
+        p.box(r, {.fill = on_paper(colour_of_look(item.weapon, item.look)), .radius = 32, .shadow = {14, 30, kInk.with(0.4f)}});
         p.fill({r.x, r.y, r.w, r.h - 16}, kPaper, 32);
         const Cutout look = look_of(item, profile.hunter);
         p.picture(look.picture, fit(look, around({middle, r.y + 142}, 296, 200)), 1, 0, look.part);
         const std::string name = item_name(item) + " | " + look_name(item);
-        p.text(name, middle, r.y + 286, names.in(on_paper(colour_of_look(item.look))).at(Align::kCentre));
+        p.text(name, middle, r.y + 286, names.in(on_paper(colour_of_look(item.weapon, item.look))).at(Align::kCentre));
         p.text(condition_name(item.wear), middle, r.y + 322, body(18).at(Align::kCentre));
-        rarity_marks(rarity_of(item.look), middle, r.y + 360, Align::kCentre);
+        rarity_marks(rarity_of(item.weapon, item.look), middle, r.y + 360, Align::kCentre);
         p.pop();
         if (ui_.wants_words(id)) ui_.name(id, open ? "Keep " + words_about(item) : words_about(item)), ui_.kind(id, "button");
         if (press.clicked && open) taken = i;
@@ -625,14 +625,14 @@ void Interface::kept_prize(const Item& item) {
     const int weapon = item.weapon.empty() ? -1 : find_weapon(item.weapon.c_str());
     if (weapon >= 0) {
         turn_weapon(kRoom);
-        live_weapon(weapon, find_finish(item.look), item.wear, kRoom, 560, 640, 560);
+        live_weapon(weapon, find_finish(item.weapon, item.look), item.wear, kRoom, 560, 640, 560);
     } else {
         showcase(look_of(item, profile.hunter), {390, 100, 660, 440}, 560, 520);
     }
     const std::string name = item_name(item) + " | " + look_name(item);
-    p.text(name, 720, 602, ui_.fitted(name, 1100, Ui::title(50, on_scene(colour_of_look(item.look)))).at(Align::kCentre));
+    p.text(name, 720, 602, ui_.fitted(name, 1100, Ui::title(50, on_scene(colour_of_look(item.weapon, item.look)))).at(Align::kCentre));
     p.text(wear_text(item.wear), 720, 660, Ui::title(23).at(Align::kCentre));
-    rarity_marks(rarity_of(item.look), 720, 702, Align::kCentre, true);
+    rarity_marks(rarity_of(item.weapon, item.look), 720, 702, Align::kCentre, true);
 
     const WidgetId id = Ui::id("wear-it");
     ui_.focus_first(id);

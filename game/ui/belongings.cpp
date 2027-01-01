@@ -30,11 +30,11 @@ std::vector<Belonging> belongings_of(const Progress& progress, const std::vector
         const Weapon& w = weapon_table()[size_t(weapon)];
         const Finish& f = finish_table()[size_t(finish)];
         const CategoryWords& kind = category_words(w.category);
-        add({.type = int(w.category), .paint = colour_of_look(f.id), .name = f.name, .of = w.name, .day = day, .order = order, .weapon = weapon, .look = finish, .wear = wear}, std::string(kind.one) + " " + kind.many);
+        add({.type = int(w.category), .paint = colour_of(f.rarity), .name = f.name, .of = w.name, .day = day, .order = order, .weapon = weapon, .look = finish, .wear = wear}, std::string(kind.one) + " " + kind.many);
     };
     const auto pair = [&](int look, float wear, int day, int order) {
         const Glove& g = glove_table()[size_t(look)];
-        add({.type = kGloveType, .paint = colour_of_look(g.id), .name = g.name, .of = "Gloves", .day = day, .order = order, .look = look, .wear = wear}, g.cut);
+        add({.type = kGloveType, .paint = colour_of(g.rarity), .name = g.name, .of = "Gloves", .day = day, .order = order, .look = look, .wear = wear}, g.cut);
     };
     if (progress.everything) {
         for (size_t f = 0; f < finish_table().size(); ++f)
@@ -45,7 +45,7 @@ std::vector<Belonging> belongings_of(const Progress& progress, const std::vector
         const Item& item = progress.items[i];
         if (item.weapon.empty()) {
             if (const int g = find_glove(item.look); g >= 0) pair(g, item.wear, item.day, int(i));
-        } else if (const int w = find_weapon(item.weapon.c_str()), f = find_finish(item.look); w >= 0 && f >= 0) {
+        } else if (const int w = find_weapon(item.weapon.c_str()), f = find_finish(item.weapon, item.look); w >= 0 && f >= 0) {
             skin(w, f, item.wear, item.day, int(i));
         }
     }

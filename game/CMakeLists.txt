@@ -1,8 +1,17 @@
 # The shared game. Plain C++20 with no platform dependencies.
 include(dependencies.cmake)
 
+# Lists that are built in. A change to one of them runs CMake again.
+set(ph_skins_file ${PROJECT_SOURCE_DIR}/content/rewards/skins.json)
+set(ph_skin_sheets_file ${PROJECT_SOURCE_DIR}/content/ui/pictures/skin-sheets.json)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ph_skins_file} ${ph_skin_sheets_file})
+file(READ ${ph_skins_file} PH_SKINS)
+file(READ ${ph_skin_sheets_file} PH_SKIN_SHEETS)
+configure_file(assets/built_in.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/built_in.cpp @ONLY)
+
 add_library(game STATIC
   anim/clip.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/built_in.cpp
   assets/glb.cpp
   assets/join.cpp
   assets/painting.cpp
@@ -159,6 +168,7 @@ target_link_libraries(rules_tests PRIVATE game)
 add_test(NAME rules COMMAND rules_tests)
 
 add_executable(progress_tests tests/progress_tests.cpp)
+target_compile_definitions(progress_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content" PH_RELEASED_SKINS="${CMAKE_CURRENT_SOURCE_DIR}/tests/released_skins.txt")
 target_link_libraries(progress_tests PRIVATE game)
 add_test(NAME progress COMMAND progress_tests)
 

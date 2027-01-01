@@ -347,3 +347,21 @@ func TestWeb(t *testing.T) {
 		t.Error("a header was believed")
 	}
 }
+
+func TestBehindAnotherProgram(t *testing.T) {
+	w := &web{behind: true}
+	for _, c := range []struct{ from, says, want string }{
+		{"127.0.0.1:5000", "100.101.102.103", "100.101.102.103"},
+		{"127.0.0.1:5000", "203.0.113.9, 100.101.102.103", "100.101.102.103"}, // The first is the player's own claim.
+		{"[::1]:5000", "fd7a:115c:a1e0::1", "fd7a:115c:a1e0::1"},
+		{"127.0.0.1:5000", "", "127.0.0.1"},
+		{"198.51.100.1:5000", "203.0.113.9", "198.51.100.1"}, // Somebody who came past it.
+	} {
+		r := httptest.NewRequest("GET", "/healthz", nil)
+		r.RemoteAddr = c.from
+		r.Header.Set("X-Forwarded-For", c.says)
+		if got := w.caller(r); got.String() != c.want {
+			t.Errorf("%s saying %q is %s", c.from, c.says, got)
+		}
+	}
+}

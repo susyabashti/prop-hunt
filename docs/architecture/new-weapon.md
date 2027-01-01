@@ -102,8 +102,8 @@ side photograph into millimetres, so read the outlines off it. Every part is add
 Then its row in `WEAPONS` of `page/data.js`: `stock` gives every zone a material and colour, `art` and `focus` say where
 a finish puts its picture. All finishes and the wear work at once; look at one of each family.
 
-**A new gun needs at least three skins of its own**, such as a Common, a Fine and a Rare one. Each skin is for one weapon: see
-"Barrels" in [levels-and-barrels.md](levels-and-barrels.md). They are looks, so the owner approves them.
+**A new gun needs at least three skins of its own**, such as a Common, an Uncommon and a Rare one. Each skin is for one weapon: see
+"A new skin" in [levels-and-barrels.md](levels-and-barrels.md). They are looks, so the owner approves them.
 
 > **Glock-18.** From `deagle.py`, keeping its slide, trigger and magazine. Zones: slide and barrel `body` and `steel`, the frame
 > `furniture` as polymer, stipple on `grip`. No hammer and no safety lever: a striker inside, a small lever in the trigger, a
@@ -201,8 +201,8 @@ Eight to eleven seconds in all. The owner sees a film with sound before it is me
 Then `python export.py glock-18`, which writes the gun, its light copy and `looks.json`. For the menus
 `python game_pictures.py weapon-glock` draws the picture into `build/game-pictures`. It only replaces pictures that are already in
 `content/ui/pictures`, so copy a new one there yourself, and put the printed size into `kPictures`.
-`python game_pictures.py look-glock-18` draws it in each of its own skins, as a new last row of `weapon-skins.webp`. Its size
-follows from the tables. The test `interface` compares it, so it fails until the picture has the row.
+`python game_pictures.py look-glock-18` draws it plain and in each of its own skins, into the sheets `skins-plain.webp` and
+`skins-<barrel>.webp`. The test `interface` fails until they are there.
 
 ## 7. Sounds
 

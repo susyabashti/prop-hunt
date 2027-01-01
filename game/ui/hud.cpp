@@ -340,7 +340,7 @@ void Interface::hunter_waiting(const HudState& hud) {
         }
         const Cutout look = weapon_look(o, profile.finish[o]);
         p.picture(look.picture, fit(look, around({r.centre().x, 788 + move}, 108, 34)), 1, 0, look.part);
-        const Colour name = on_paper(colour_of_look(profile.finish[o] < 0 ? "" : finish_table()[size_t(profile.finish[o])].id));
+        const Colour name = on_paper(colour_of_finish(profile.finish[o]));
         p.text(weapons[size_t(o)].name, r.centre().x, 808 + move, body(14, on ? mix(name, kInk, 0.4f) : name).at(Align::kCentre));  // Darker on yellow.
         ui_.name(id, weapons[size_t(o)].name, category_words(weapons[size_t(o)].category).one), ui_.value(id, on ? "chosen" : "");
         if ((press.clicked || keyed) && !on) {
@@ -411,12 +411,12 @@ void Interface::prompt(Action action, const char* words) {
 void Interface::weapon_name(const HudWeapon& held, float y) {
     constexpr double kShown = 2.6;
     if (held.weapon != named_.weapon || held.finish != named_.finish) named_ = {held.weapon, held.finish, ui_.now()};
-    const int finish = find_finish(held.finish);
+    const int finish = held.weapon < 0 ? -1 : find_finish(weapon_table()[size_t(held.weapon)].id, held.finish);
     const float age = float(ui_.now() - named_.since), shown = saturate(min(age / 0.15f, (float(kShown) - age) / 0.3f));
-    if (held.weapon < 0 || finish < 0 || shown <= 0) return;
+    if (finish < 0 || shown <= 0) return;
     Painter& p = ui_.paint;
     const std::string name = skinned_name(held.weapon, finish);
-    const TextStyle t = display(21, on_scene(colour_of_look(held.finish)));
+    const TextStyle t = display(21, on_scene(colour_of_finish(finish)));
     const float all = p.measure(name, t) + 36;
     const Rect r{720 - all * 0.5f, y, all, 42};
     p.push_opacity(shown);
@@ -481,7 +481,7 @@ void Interface::hunter_hud(const HudState& hud) {
         else if (h.reloading) prompt(Action::kCount, "Reloading");
         else if (prompted) prompt(Action::kReload, "Reload");
     } else if (held.weapon >= 0) {
-        ui_.text_within(weapons[size_t(held.weapon)].name, 518, 820, 136, display(24, on_scene(colour_of_look(find_finish(held.finish) < 0 ? "" : held.finish))));
+        ui_.text_within(weapons[size_t(held.weapon)].name, 518, 820, 136, display(24, on_scene(colour_of_look(weapons[size_t(held.weapon)].id, held.finish))));
     }
     weapon_name(held, prompted ? 698 : 746);
     for (int i = 0; i < 3; ++i) {
@@ -498,11 +498,11 @@ void Interface::hunter_hud(const HudState& hud) {
     if (inspect > 0.01f && held.weapon >= 0) {
         anchor(0, 1);
         p.push_opacity(inspect);
-        const int finish = find_finish(held.finish);
+        const int finish = find_finish(weapons[size_t(held.weapon)].id, held.finish);
         const std::string name = skinned_name(held.weapon, finish), more = finish >= 0 ? condition_name(held.wear) : weapons[size_t(held.weapon)].kind;
         const float a = p.measure(name, display(28)), b = p.measure(more, body(17)), w = 24 + a + 18 + 2 + 18 + b + 24, x = 720 - w * 0.5f;
         ui_.smoke({x, 782.6f, w, 57.4f}, 22, 0.55f);
-        p.text(name, x + 24, 794.6f, display(28, on_scene(colour_of_look(finish >= 0 ? finish_table()[size_t(finish)].id : ""))));
+        p.text(name, x + 24, 794.6f, display(28, on_scene(colour_of_finish(finish))));
         p.fill({x + 24 + a + 18, 797.3f, 2, 28}, kPaper.with(0.3f));
         p.text(more, x + 24 + a + 38, 798.8f, body(17, kPaper));
         p.pop();

@@ -91,7 +91,7 @@ public:
     int week = 0, week_xp = 0;                         // Which one, and what was earned in it before anything was doubled.
     int matches = 0;                                   // Played to the end.
     int barrels = 0;                                   // Waiting to be opened.
-    int golden = 0;                                    // The same, with nothing but Rare and Legendary skins in them.
+    int golden = 0;                                    // The same, with nothing below Rare in them.
     int since_legendary = 0;                           // Barrels opened without one.
     struct Mastery {
         int xp = 0;
@@ -106,7 +106,7 @@ public:
     std::map<int, int> years;                          // Badges of the year: how often it was earned in each.
     Posters posters;
     std::vector<Item> items;                           // In the order they were earned.
-    std::vector<std::string> picks;                    // Barrels that a weapon level brought: a weapon's id for three skins for it, or `kHidingSkill`.
+    std::vector<std::string> picks;                    // Barrels that a weapon level brought: a weapon's id, for three skins for it.
     std::vector<Item> offer;                           // The three of an opened barrel, until one is kept. They survive leaving the game.
     std::vector<std::string> hunters;                  // The ones that the player met, in that order. A few more are there for everybody, see play/hunters.h.
     std::map<std::string, int, std::less<>> hunter_days;  // When, in days since 1970. Not known for those from before this was kept.
@@ -122,7 +122,7 @@ public:
     int doubled_left(int today) const;                 // XP that will still count double this week.
     float part() const { return level >= kTopLevel ? 1 : float(xp) / float(xp_to_next(level)); }  // Of the way to the next level.
 
-    // Takes a barrel and fills `offer`. One skin is for a weapon in `carried`, one is Fine or better, and none is one the
+    // Takes a barrel and fills `offer`. One skin is for a weapon in `carried`, one is Uncommon or better, and none is one the
     // player already has in as good a condition. `chance` has to be hard to guess.
     void open_barrel(const std::vector<std::string>& carried, uint64_t chance);
     // Keeps one of the three. Returns its place in `items`, or -1.
@@ -161,13 +161,14 @@ public:
 private:
     void gain(int more);
     void earn(Badge b, int today);
-    void open_pick(const std::vector<std::string>& carried, uint64_t chance);
-    void pay_mastery(const std::string& what, int today);
+    void open_pick(uint64_t chance);
+    void pay_mastery(const std::string& what);
 };
 
 std::string to_text(const Progress& p);
-// Reads what to_text wrote. Lines it does not know are skipped, and numbers are kept within limits. Until 2027 any skin could
-// be on any weapon. One that is on the wrong one moves to its own, or turns into a barrel if the player has as good a one there.
+// Reads what to_text wrote. Lines it does not know are skipped, and numbers are kept within limits. A skin that this version does
+// not know stays, because a newer one may. Until format 2 any skin could be on any weapon: one on the wrong weapon moves to its
+// own, or turns into a barrel if the player has as good a one there.
 void read_text(std::string_view text, Progress& p);
 
 }  // namespace ph

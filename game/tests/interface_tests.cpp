@@ -435,7 +435,7 @@ void hunters_take_turns_with_their_pictures() {
 // Every weapon offers the skins that are for it and no others, and the keys keep the one they are on in view.
 void every_weapon_offers_its_own_skins() {
     for (int weapon = 0; weapon < int(weapon_table().size()); ++weapon) {
-        const int count = int(std::count_if(finish_table().begin(), finish_table().end(), [&](const Finish& f) { return fits(weapon_table()[size_t(weapon)].id, f.id); }));
+        const int count = int(std::count_if(finish_table().begin(), finish_table().end(), [&](const Finish& f) { return std::string_view(weapon_table()[size_t(weapon)].id) == f.weapon; }));
         Game g;
         g.ui.carry(weapon);
         g.ui.profile.finish[weapon] = -1;
@@ -450,7 +450,7 @@ void every_weapon_offers_its_own_skins() {
             g.press(Key::kReturn);
             const int on = g.ui.profile.finish[weapon];
             CHECK((i == 0) == (on < 0) && worn.insert(on).second, "%s gets finish %d for the second time", weapon_table()[size_t(weapon)].id, on);
-            CHECK(on < 0 || fits(weapon_table()[size_t(weapon)].id, finish_table()[size_t(on)].id), "%s is not for %s", finish_table()[size_t(on)].id, weapon_table()[size_t(weapon)].id);
+            CHECK(on < 0 || std::string_view(weapon_table()[size_t(weapon)].id) == finish_table()[size_t(on)].weapon, "%s is not for %s", finish_table()[size_t(on)].id, weapon_table()[size_t(weapon)].id);
             CHECK(g.ui.on_show().weapon == weapon && g.ui.on_show().finish == skin_choice(on, g.ui.profile.wear[weapon]), "it is not on show");
             g.run(0.8f);
             const Cutout look = weapon_look(weapon, on);
@@ -470,20 +470,22 @@ void every_weapon_offers_its_own_skins() {
     }
 }
 
-// Each weapon in each finish that fits it has a place of its own in the one picture of all of them, with room around it.
+// Each skin has a place of its own in the sheet of its barrel, with room around it. So has every plain weapon.
 void every_look_has_its_own_place() {
-    std::vector<float4> all;
+    std::vector<Cutout> all;
     for (int w = 0; w < int(weapon_table().size()); ++w)
         for (int f = -1; f < int(finish_table().size()); ++f) {
             const Cutout look = weapon_look(w, f);
-            if (f >= 0 && !fits(weapon_table()[size_t(w)].id, finish_table()[size_t(f)].id)) {
+            if (f >= 0 && std::string_view(weapon_table()[size_t(w)].id) != finish_table()[size_t(f)].weapon) {
                 CHECK(look.picture == kNoPicture, "%s has a picture with %s", weapon_table()[size_t(w)].id, finish_table()[size_t(f)].id);
                 continue;
             }
             const float4 a = look.part;
             CHECK(a.x > 0 && a.y > 0 && a.z < 1 && a.w < 1 && a.z > a.x && a.w > a.y, "weapon %d, finish %d is outside", w, f);
-            for (const float4& b : all) CHECK(a.z < b.x || b.z < a.x || a.w < b.y || b.w < a.y, "weapon %d, finish %d shares its place", w, f);
-            all.push_back(a);
+            CHECK(look.picture != kNoPicture, "weapon %d, finish %d is not drawn yet: see art/weapons/game_pictures.py", w, f);
+            for (const Cutout& other : all)
+                if (const float4 b = other.part; other.picture == look.picture) CHECK(a.z < b.x || b.z < a.x || a.w < b.y || b.w < a.y, "weapon %d, finish %d shares its place", w, f);
+            all.push_back(look);
         }
 }
 
@@ -797,7 +799,7 @@ void only_earned_skins_can_be_worn() {
     g.open("loadout");
     const std::vector<OwnedSkin> skins = skins_for(g.ui.progress, mp5);
     CHECK(skins.size() == 5 && skins[0].look < 0, "%zu skins", skins.size());
-    CHECK(rarity_of(finish_table()[size_t(skins[1].look)].id) == Rarity::kEpic, "the rarest comes first, not %s", finish_table()[size_t(skins[1].look)].id);
+    CHECK(finish_table()[size_t(skins[1].look)].rarity == Rarity::kEpic, "the rarest comes first, not %s", finish_table()[size_t(skins[1].look)].id);
     CHECK(skins[2].look == skins[3].look && skins[2].wear < skins[3].wear, "two of a kind");
     g.press(Key::kLeft);
     std::set<std::pair<int, float>> worn;
@@ -813,16 +815,16 @@ void only_earned_skins_can_be_worn() {
 
     // What was saved before levels came is taken off, once.
     Profile& p = g.ui.profile;
-    p.finish[mp5] = find_finish("maestro"), p.wear[mp5] = 0.02f, p.gloves = 0, p.hunter = "lookout";
+    p.finish[mp5] = find_finish("mp5", "nautilus"), p.wear[mp5] = 0.02f, p.gloves = 0, p.hunter = "lookout";
     CHECK(take_off_unowned(p, g.ui.progress, hunter_kinds) && p.finish[mp5] < 0 && p.gloves < 0 && p.hunter == hunter_kinds[0].id, "%d, %d, %s", p.finish[mp5], p.gloves, p.hunter.c_str());
     CHECK(!take_off_unowned(p, g.ui.progress, hunter_kinds), "twice");
     // So is one that is for another weapon, even when everything is there to try.
     Progress all;
     all.everything = true;
-    p.finish[mp5] = find_finish("emerald");
+    p.finish[mp5] = find_finish("ak-47", "emerald");
     CHECK(take_off_unowned(p, all, hunter_kinds) && p.finish[mp5] < 0, "an AK-47's skin on the MP5");
     // One that was earned stays, also after saving.
-    p.finish[mp5] = find_finish("ruby"), p.wear[mp5] = 0.4418f, p.gloves = find_glove("scarab-gloves"), p.glove_wear = 0.0781f;
+    p.finish[mp5] = find_finish("mp5", "ruby"), p.wear[mp5] = 0.4418f, p.gloves = find_glove("scarab-gloves"), p.glove_wear = 0.0781f;
     Settings s;
     Profile back;
     read_text(to_text(s, p), s, back);
@@ -867,7 +869,7 @@ void a_barrel_can_be_opened() {
     g.press(Key::kReturn), g.run();               // Wear it.
     CHECK(g.ui.screen() == Screen::kLoadout, "the Loadout shows it");
     if (kept.weapon.empty()) CHECK(g.ui.profile.gloves == find_glove(kept.look), "it is not worn");
-    else CHECK(g.ui.profile.finish[find_weapon(kept.weapon.c_str())] == find_finish(kept.look), "it is not worn");
+    else CHECK(g.ui.profile.finish[find_weapon(kept.weapon.c_str())] == find_finish(kept.weapon, kept.look), "it is not worn");
     CHECK(!take_off_unowned(g.ui.profile, g.ui.progress, hunter_kinds), "it is not theirs");
     g.press(Key::kEscape), g.run();
     CHECK(g.ui.screen() == Screen::kMatch && g.ui.wants_pointer(), "and back to the match");
@@ -1730,13 +1732,13 @@ void menus_are_read_aloud() {
     g.press(Key::kReturn);
     g.run(1);
     CHECK(g.said.size() == 3 && g.said[0].at_once && g.said[0].text == "Loadout. MP5" && !g.said[1].at_once && !g.said[2].at_once, "a screen, where it starts, and its keys");
-    CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 8") && g.said[2].text.starts_with("1, 2, 3, 4 and 5: What you carry"), "'%s'", words(g).c_str());
+    CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 5") && g.said[2].text.starts_with("1, 2, 3, 4 and 5: What you carry"), "'%s'", words(g).c_str());
     const std::vector<OwnedSkin> skins = skins_for(g.ui.progress, find_weapon("mp5"));
     const char* made = finish_table()[size_t(skins[1].look)].name;
-    CHECK(after(Key::kRight).starts_with(std::string(made) + ", 2 of 8. "), "a skin made for it");
-    says(after(Key::kReturn), "chosen, 2 of 8");
-    CHECK(after(Key::k2).starts_with("Desert Eagle | Plain, chosen, 1 of 7"), "another slot, and what it has on");
-    CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made + ", chosen, 2 of 8. "), "back at the first");
+    CHECK(after(Key::kRight).starts_with(std::string(made) + ", 2 of 5. "), "a skin made for it");
+    says(after(Key::kReturn), "chosen, 2 of 5");
+    CHECK(after(Key::k2).starts_with("Desert Eagle | Plain, chosen, 1 of 4"), "another slot, and what it has on");
+    CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made + ", chosen, 2 of 5. "), "back at the first");
     CHECK(after(Key::kE).starts_with("Rifles | AK-47, 1 of 3. Rifle. "), "the next category");
     says(after(Key::kUp), "Shotguns, 3 of 7");
     CHECK(after(Key::kQ).starts_with("SMGs | MP5, chosen, 1 of 1. SMG. "), "and the one before");
@@ -2056,7 +2058,7 @@ std::vector<Belonging> found(const std::vector<Belonging>& all, const Wanted& wa
 void everything_earned_is_listed() {
     Progress p;
     CHECK(belongings_of(p, hunter_kinds).empty(), "a new player has earned nothing");
-    p.items = {{"ak-47", "krakens-toll", 0.0312f, 0, 100}, {"mp5", "ruby", 0.2f, 0, 102}, {"", "scarab-gloves", 0.3f, 0, 101}, {"ak-47", "plaza-tile", 0.5f, 0, 102}, {"ak-47", "gone", 0.1f}, {"gone", "ruby", 0.1f}};
+    p.items = {{"ak-47", "krakens-toll", 0.0312f, 0, 100}, {"mp5", "ruby", 0.2f, 0, 102}, {"", "scarab-gloves", 0.3f, 0, 101}, {"ak-47", "emerald", 0.5f, 0, 102}, {"ak-47", "gone", 0.1f}, {"gone", "ruby", 0.1f}};
     p.hunters = {"strongman", "detective"}, p.hunter_days = {{"detective", 102}};
     const std::vector<Belonging> all = belongings_of(p, hunter_kinds);
     CHECK(all.size() == 6, "%zu things, without what this version does not know", all.size());
@@ -2066,16 +2068,16 @@ void everything_earned_is_listed() {
         return out;
     };
     const auto is = [&](Wanted w, const char* wanted, const char* what) { const std::string now = names(w); CHECK(now == wanted, "%s: '%s' instead of '%s'", what, now.c_str(), wanted); };
-    is({}, "The Detective, Plaza Tile, Ruby, Scarab, Kraken’s Toll, The Strongman", "the newest first, and what nobody wrote a day for last");
-    is({.sort = Sort::kName}, "Kraken’s Toll, Plaza Tile, Scarab, The Detective, The Strongman, Ruby", "by name, which begins with the weapon");
-    is({.sort = Sort::kType}, "Ruby, Kraken’s Toll, Plaza Tile, Scarab, The Detective, The Strongman", "by type");
+    is({}, "The Detective, Emerald, Ruby, Scarab, Kraken’s Toll, The Strongman", "the newest first, and what nobody wrote a day for last");
+    is({.sort = Sort::kName}, "Emerald, Kraken’s Toll, Scarab, The Detective, The Strongman, Ruby", "by name, which begins with the weapon");
+    is({.sort = Sort::kType}, "Ruby, Kraken’s Toll, Emerald, Scarab, The Detective, The Strongman", "by type");
     const std::vector<Belonging> rare = found(all, {.sort = Sort::kRarity});
     for (size_t i = 1; i < rare.size(); ++i) CHECK(rare[i - 1].paint >= rare[i].paint, "%s is rarer than %s", rare[i].name.c_str(), rare[i - 1].name.c_str());
-    is({.type = int(WeaponCategory::kRifle)}, "Plaza Tile, Kraken’s Toll", "one type");
+    is({.type = int(WeaponCategory::kRifle)}, "Emerald, Kraken’s Toll", "one type");
     is({.type = kHunterType}, "The Detective, The Strongman", "Hunters");
     is({.paints = 1 << int(NameColour::kLegendary)}, "Scarab, Kraken’s Toll", "one rarity");
-    is({.paints = 1 << int(NameColour::kCommon) | 1 << int(NameColour::kRare)}, "Plaza Tile, Ruby", "two of them");
-    for (const char* words : {"ak", "AK-47", "ak47", "rifle", "  Ak  "}) is({.words = words}, "Plaza Tile, Kraken’s Toll", words);
+    is({.paints = 1 << int(NameColour::kUncommon) | 1 << int(NameColour::kRare)}, "Emerald, Ruby", "two of them");
+    for (const char* words : {"ak", "AK-47", "ak47", "rifle", "  Ak  "}) is({.words = words}, "Emerald, Kraken’s Toll", words);
     for (const char* words : {"kraken", "kraken's", "KRAKEN’S", "krakens to", "ak kraken", "toll ak", "ak factory"}) is({.words = words}, "Kraken’s Toll", words);
     is({.words = "gloves"}, "Scarab", "gloves");
     is({.words = "aken"}, "Kraken’s Toll", "letters inside a word, when no word begins with them");
@@ -2184,7 +2186,7 @@ void things_can_be_put_on() {
     CHECK(large.find("MP5, Nautilus") != std::string::npos && large.find("Epic") != std::string::npos, "it opens large: '%s'", large.c_str());
     CHECK(g.ui.profile.finish[mp5] == -1 && !changed(), "looking changes nothing");
     g.press(Key::kReturn);
-    CHECK(g.ui.profile.finish[mp5] == find_finish("nautilus") && g.ui.profile.loadout.weapon[0] == mp5 && near(g.ui.profile.wear[mp5], 0.2874f, 1e-4f) && changed(), "it is in their hands, with its wear");
+    CHECK(g.ui.profile.finish[mp5] == find_finish("mp5", "nautilus") && g.ui.profile.loadout.weapon[0] == mp5 && near(g.ui.profile.wear[mp5], 0.2874f, 1e-4f) && changed(), "it is in their hands, with its wear");
     g.press(Key::kReturn);
     CHECK(!changed(), "once");
     CHECK(after(Key::kEscape).find("in use") != std::string::npos && g.ui.screen() == Screen::kInventory, "back at its tile");
