@@ -281,7 +281,7 @@ def mask(H, weights, pal, folds=0.0, top=None):
         slub, big = st.n_(t.P, 900, 511, 2), st.n_(t.P, 20, 512, 3)
         rib = np.sin(U * 2 * np.pi / 0.0021)
         C = st.shade(st.base(t, pal["mask"]), 1 + 0.05 * slub + 0.06 * rib + 0.08 * big)
-        k = Ink(t, pal, "jersey")
+        k = Ink(t, pal, "jersey", pal["mask"])
         k.C, k.h, k.r = C, 0.00006 * slub + 0.00008 * rib, np.full(len(U), 0.93, np.float32)
         side = np.abs(np.abs(U) - 0.60 * 0.108 - 0.10 * np.maximum(-el - 0.5, 0) * 0.108)
         low = el < -0.20
@@ -415,18 +415,20 @@ def headset(H, S, pal, side=1):
     return [*out, k], ear
 
 
-def straps(H, S, lay, pal):
+def straps(H, S, lay, pal, mask):
     """The chin strap: two bands on each side that meet under the ear and go under the chin."""
     def rim_el(az):
         return np.degrees(around(H, S.at(np.array([az]), np.array([0.0])))[0, 1])
     deg = np.array
-    a_ = np.concatenate([[(64, rim_el(np.radians(64)) + 5)], [(65, -6), (64, -24), (57, -42), (44, -57), (24, -66.5), (0, -69)]])
+    a_ = np.concatenate([[(64, rim_el(np.radians(64)) + 5)], [(65, -6), (64, -24), (57, -42), (44, -52), (24, -57), (0, -57.5)]])
     b_ = np.concatenate([[(138, rim_el(np.radians(132)) + 4)], [(126, -20), (112, -36), (92, -46), (70, -47.5), (57, -43)]])
 
     def web(t):
         k = Ink(t, pal, "web", pal["strap"], across=t.s)
         e = (1 - np.abs(t.a)) * 0.0090
         return k.sew(e, t.s, 0.0024, 0.0034, 0.0007, 0.4).worn(e, 0.2, 0.0016).done()
+
+    under = c.bvh(mask.x, mask.F)
 
     def laid(name, q, n, lift, wide=0.0185, mid=False):
         p = mt.smooth(q, n)
@@ -442,6 +444,18 @@ def straps(H, S, lay, pal):
         for _ in range(3):
             N[1:-1] = (N[:-2] + 2 * N[1:-1] + N[2:]) / 4
             X[1:-1] = (X[:-2] + 2 * X[1:-1] + X[2:]) / 4
+        N /= np.linalg.norm(N, axis=1, keepdims=True)
+        side = np.cross(N, np.gradient(X, axis=0))
+        side /= np.linalg.norm(side, axis=1, keepdims=True)
+        up = np.zeros(len(X))  # its whole width lies on the mask, also where that has folds
+        for a_ in np.linspace(-0.5, 0.5, 7):
+            for i, q in enumerate(X + side * a_ * wide):
+                hit = under.ray_cast(Vector(q + N[i] * 0.014), Vector(-N[i]), 0.014)
+                if hit[0] is not None:
+                    up[i] = max(up[i], (np.array(hit[0]) - q) @ N[i] + 0.0012)
+        for _ in range(2):
+            up = np.maximum(up, np.convolve(np.pad(up, 1, mode="edge"), (0.25, 0.5, 0.25), "valid"))
+        X = X + N * up[:, None]
         return mt.strip(name, X, N, wide, 0.0018, web, bone="head"), X, N / np.linalg.norm(N, axis=1, keepdims=True)
     front, X, N = laid("chin strap", a_, 10, 0.0056, mid=True)
     rear, _, _ = laid("nape strap", b_, 9, 0.0052)

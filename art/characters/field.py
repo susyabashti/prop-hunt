@@ -88,6 +88,7 @@ def bloused(H, B, body, bodies, boot, top, seed=60, roomy=1.0, blouse=0.14, coun
     # the seam between the legs hangs a little lower than the body, so that no light shows above the thighs
     fork = parting(z, F, knee, w[2])[0]
     z[:, 2] -= 0.026 * np.exp(-(z[:, 0] / 0.050) ** 2) * step(fork + 0.11, fork + 0.01, z[:, 2]) * step(fork - 0.10, fork - 0.01, z[:, 2])
+    z = c.untie(z, F)
     return dict(x=z, F=F, W=own_leg(z, F, W, fork), rest=y, pin=pin, edge=edge, fork=fork)
 
 
