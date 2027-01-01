@@ -135,6 +135,7 @@ void Interface::main_menu() {
     if (menu_row("settings", "Settings", y + 180)) go(Screen::kSettings);
     if (menu_row("leave", "Quit", y + 240)) ask(Request::What::kQuit);
     party();
+    online_sign();
     level_card();
     ui_.hints(40, 842, {{"↑ ↓", "↑ ↓", "Move"}, {"Return", "pad-cross", "Select"}, {"P", "", "Invite friends"}});
 }
@@ -155,6 +156,14 @@ void Interface::lobby_team(Rect r, bool hunters) {
         if (i < int(players.size())) {
             const MenuPlayer& m = players[size_t(i)];
             p.box(row, {.fill = m.you ? kSun : kPaper, .radius = 20, .line = m.you ? 3.f : 0.f});
+            if (m.can_report) {                   // All of it but the button for muting.
+                const WidgetId id = Ui::id("lobby-player", m.number);
+                const Press press = ui_.press(id, {row.x, row.y, row.w - (m.can_mute ? 80 : 0), row.h});
+                ui_.focus_ring(row, 20, press.focus);
+                if (press.hover > 0.01f) p.fill(row, kSun.with(0.35f * press.hover), 20);
+                ui_.name(id, m.name, "Mute, avoid or report"), ui_.kind(id, "button");
+                if (press.clicked) open_player(m.number, m.name);
+            }
             ui_.player_badge({row.x + 12, row.y + 9, 48, 48}, player_colour(m.colour), !hunters, 3, 14);
             std::string note = m.note;
             const float name_y = note.empty() ? row.y + 20.5f : row.y + 11;
@@ -199,6 +208,7 @@ void Interface::lobby() {
     Painter& p = ui_.paint;
     const bool leave = header(map_name(menu_.map));
     if (leave) ask(Request::What::kLeaveMatch);
+    official_mark(112 + p.measure(map_name(menu_.map), Ui::title(44)) + 20, 44);
     const float loadout_w = p.measure("Loadout", display(20)) + 87;
     if (ui_.button(Ui::id("lobby-loadout"), {1400 - loadout_w, 38, loadout_w, 52}, "Loadout", {.icon = "loadout", .text = 20})) go(Screen::kLoadout);
 
@@ -245,6 +255,17 @@ void Interface::lobby() {
         ask(Request::What::kReady, am_ready ? 0 : 1);
     if (am_ready) ui_.name(Ui::id("ready"), "You are ready. Not ready");
     if (ui_.link(Ui::id("swap"), {632, 650.8f, 176, 44}, "Swap team", "change", kPaper, true)) ask(Request::What::kSwapTeam);
+    if (menu_.can_let_everyone_in) {
+        const std::string_view words = "Let other players join";
+        const float w = p.measure(words, body(17, kPaper)) + 72 + 54;
+        const Rect r{720 - w * 0.5f, 716, w, 60};
+        ui_.smoke(r, 20, 0.6f);
+        const TextStyle t = body(17, kPaper);
+        p.text(words, r.x + 20, r.y + (r.h - p.line_height(t)) * 0.5f, t);
+        const bool on = ui_.toggle(Ui::id("everyone"), r.right() - 86, r.y + 10, menu_.everyone_may_come);
+        ui_.name(Ui::id("everyone"), words, "Quick match fills the empty places");
+        if (on != menu_.everyone_may_come) ask(Request::What::kLetEveryoneIn, on);
+    }
     ui_.hints(720, 842, {{"Return", "pad-triangle", am_ready ? "Not ready" : "Ready"}, {label_of(settings.bindings[size_t(Action::kTalk)].keyboard), "↑", "Talk to your team"}, {"Esc", "pad-circle", "Leave"}},
               Align::kCentre);
 }

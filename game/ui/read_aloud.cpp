@@ -24,6 +24,7 @@ const char* screen_name(Screen s) {
         case Screen::kRewards: return "Rewards";
         case Screen::kBarrel: return "A barrel";
         case Screen::kYear: return "The badge of the year";
+        case Screen::kAccount: return "Your account";
         case Screen::kInventory: return "Inventory";
         case Screen::kMatch:
         case Screen::kCount: break;
@@ -73,7 +74,9 @@ void Interface::read_aloud() {
     Place place{screen_, dialog_};
     if (dialog_ == Dialog::kFriends) place.part[0] = in_lobby_ ? 3 + !menu_.invite_code.empty() : joining_ ? 1 : menu_.opening ? 2 : 0;
     else if (screen_ == Screen::kMain) place.part[0] = menu_.finding + menu_.joining + 2 * menu_.opening;
-    else if (screen_ == Screen::kPlay) place.part[0] = friends_only_;
+    else if (screen_ == Screen::kPlay) place.part[0] = friends_only_, place.part[1] = menu_.account.ours() && official_;
+    else if (dialog_ == Dialog::kMacCode || dialog_ == Dialog::kRescue) place.part[0] = menu_.account.mac_code.empty() && menu_.account.rescue_code.empty();
+    else if (screen_ == Screen::kBarrel) place.part[0] = box_.asked >= 0;
     else if (screen_ == Screen::kMatch && hud_) {
         // The results can come after their headline. While a replay is on, whatever else happens has to wait for its end.
         if (hud_->replay.on && a.place.screen == screen_ && a.place.dialog == dialog_) place = a.place;
@@ -122,6 +125,7 @@ void Interface::read_place(const Place& before) {
 // The title of what is open, and the text on it that belongs to no control.
 std::string Interface::words_for_place() const {
     std::string out;
+    if (dialog_ >= Dialog::kHello) return words_for_account();
     if (dialog_ == Dialog::kProblem) return problem_title_ + ". " + problem_;
     if (dialog_ == Dialog::kFriends) {
         constexpr std::string_view kNetwork = "For now, codes only work between computers on the same network.";
@@ -151,8 +155,12 @@ std::string Interface::words_for_place() const {
             if (menu_.opening) return "Opening a lobby. Only a few seconds.";
             if (menu_.finding) return "Finding a match. Usually under a minute.";
             break;
-        case Screen::kPlay: add_words(out, friends_only_ ? "Pick the map. Your friends join your lobby." : "Pick one or more maps, or play on any map. You join the first match that opens."); break;
+        case Screen::kPlay:
+            add_words(out, friends_only_ ? "Pick the map. Your friends join your lobby." : "Pick one or more maps, or play on any map. You join the first match that opens.");
+            if (menu_.account.ours()) add_words(out, words_about_kind()), add_words(out, words_about_online());
+            break;
         case Screen::kLobby: return words_for_lobby();
+        case Screen::kAccount: return words_for_account();
         case Screen::kLoadout: add_words(out, words_for_loadout()); break;
         case Screen::kHunters: add_words(out, "All Hunters play the same. Teammates can pick the same one."); break;
         case Screen::kSettings: add_words(out, page_name(page_)); break;
@@ -161,7 +169,7 @@ std::string Interface::words_for_place() const {
             if (hud_) add_words(out, spoken_time(hud_->seconds_left) + " left");
             break;
         case Screen::kRewards: add_words(out, words_for_rewards()); break;
-        case Screen::kBarrel: add_words(out, box_.hunter >= 0 ? "A new Hunter is in it. Pop it to see who it is" : "Three smaller barrels are in it. Pop them, and keep one of the skins"); break;
+        case Screen::kBarrel: add_words(out, box_.asked >= 0 ? "One moment" : box_.hunter >= 0 ? "A new Hunter is in it. Pop it to see who it is" : "Three smaller barrels are in it. Pop them, and keep one of the skins"); break;
         case Screen::kYear: add_words(out, words_about_year()); break;
         case Screen::kInventory: add_words(out, words_for_inventory()); break;
         case Screen::kMatch: return hud_ ? words_for_stage(*hud_) : "";
@@ -172,6 +180,7 @@ std::string Interface::words_for_place() const {
 
 std::string Interface::words_for_lobby() const {
     std::string out = std::string("Lobby. ") + map_name(menu_.map);
+    if (menu_.account.ours()) add_words(out, menu_.official ? "An official match" : "Just for fun");
     add_words(out, std::to_string(menu_.team_size) + " v " + std::to_string(menu_.team_size) + ", first to " + std::to_string(menu_.rounds_to_win) + " rounds");
     const bool hunters = menu_.your_team == Team::kHunters;
     add_words(out, hunters ? "You are with the Hunters. Your team hunts first" : "You are with the Props. Your team hides first");
@@ -247,7 +256,7 @@ std::string Interface::words_for_stage(const HudState& hud) const {
         case Stage::kMatchOver:
             if (pay_) return words_for_pay();
             if (!aloud_.headline) out = hud.won_match ? "You win!" : "Good game", add_words(out, wins);
-            if (hud.results_age >= 0) add_words(out, "Next: your XP");
+            if (hud.results_age >= 0) add_words(out, pays() ? "Next: your XP" : "Just for fun, so nothing was earned");
             break;
     }
     return out;

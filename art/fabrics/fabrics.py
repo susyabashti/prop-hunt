@@ -29,4 +29,5 @@ FABRICS = {
     "suede": dict(mm=40, steep=0.26, light=0.13, scan=scan("scuba_suede", 30, far=1.2)),
     "felt": dict(mm=40, steep=0.16, light=0.10, scan=scan("polar_fleece", 50, far=2.0)),
     "sailcloth": dict(mm=46, steep=0.44, light=0.19, scan=scan("bi_stretch", 17)),
+    "sprang silk": dict(mm=26, steep=0.42, light=0.17),
 }

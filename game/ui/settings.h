@@ -74,6 +74,7 @@ struct Profile {
     uint32_t maps = kAnyMap;         // Wanted maps, one bit each. All of them is "any map", also once there are more.
     int friends_map = 0;             // The one for a private match.
     int team_size = 6;
+    bool asked_rescue = false;       // To write down the rescue code of their account. Once is enough.
 };
 
 std::string to_text(const Settings& s, const Profile& p);

@@ -1,6 +1,7 @@
 # What every platform shares but that has to call the operating system.
 include(network/dependencies.cmake)
 add_library(network STATIC
+  network/account.cpp
   network/invite.cpp
   network/lobby_service.cpp
   network/services.cpp

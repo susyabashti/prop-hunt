@@ -2,8 +2,10 @@
 // the app of someone who hosts, and behind practice against bots.
 #pragma once
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "net/knowledge.h"
 #include "net/link.h"
@@ -36,6 +38,36 @@ public:
     int people() const;            // Connected right now.
     bool person(int player) const { return seats_[size_t(player)].person; }
 
+    // What people with an account did in each round that ended since the last call, for the service that pays them.
+    struct Earned {
+        uint64_t account = 0;
+        int match = 0;             // Counts the matches that this server has played, from 1.
+        RoundDeeds deeds;
+        int our_wins = 0, their_wins = 0;  // Rounds, after this one.
+        std::string disguise;      // The form they had for most of the time that they hid.
+    };
+    std::vector<Earned> take_earned() { return std::exchange(earned_, {}); }
+
+    // Whoever comes with this account from then on, or is here already, is who the service says and not who they say. What
+    // `dress` takes off is not theirs.
+    struct Guest {
+        std::string name;
+        Honours honours;
+        bool silent = false;       // Nobody may hear them.
+        std::function<void(Outfit& outfit)> dress;
+    };
+    void expect(uint64_t account, Guest guest);
+    void throw_out(uint64_t account, Refusal why);
+
+    // What people with an account said about others with one, and what those did in this match so far.
+    struct Said {
+        uint64_t by = 0, about = 0;
+        Remark what = Remark::kCount;
+        int match = 0;
+        std::string facts;         // "round=3 catches=5 hits=31 shots=40"
+    };
+    std::vector<Said> take_said() { return std::exchange(said_, {}); }
+
     // For films and tests: decides for the players run by the computer. Returns false to leave one to its Bot.
     using Director = std::function<bool(const Match& match, int player, Input& input)>;
     void direct(Director director) { director_ = std::move(director); }
@@ -48,6 +80,7 @@ private:
         bool here = false;         // Connected.
         PeerId peer = 0;
         uint64_t token = 0;
+        uint64_t account = 0;      // 0 for none.
         Tick left_at = 0;
         // Inputs wait here for the step they were made for.
         std::array<Input, 64> inputs;
@@ -72,13 +105,20 @@ private:
         std::optional<Parcel> parcel;
         bool had_last_catch = false;  // Of this round.
         std::vector<RoundDeeds> deeds;  // Not told yet, because they were away.
-        Honours honours;              // As they say themselves.
+        Honours honours;              // As they say themselves, or as their account does.
+        Outfit asked;                 // What they would like to wear. outfits_ has what of it is theirs.
+        int shots = 0, hits = 0;      // In the rounds of this match that are over.
+        std::map<int, int> forms;     // Steps of hiding in this round as each of them.
+        int says = 0;
     };
 
     void welcome(PeerId peer, const Hello& hello);
     void read(PeerId peer, const Bytes& bytes);
     void pass_on(int player, Talk& talk);
     void leave(int player);
+    void wear(int player);
+    void listen(int player, const Say& say);
+    void watch_forms();
     void keep_bots();
     void send_to(int player);
     void give_out_replays();
@@ -99,6 +139,11 @@ private:
     std::array<Outfit, kMaxPlayers> outfits_;
     Recorder recorder_;
     DeedWatcher deeds_;
+    std::vector<Earned> earned_;
+    std::vector<Said> said_;
+    std::vector<std::pair<PeerId, Tick>> leaving_;  // Thrown out, and gone by then.
+    std::map<uint64_t, Guest> guests_;
+    int match_count_ = 1, last_round_ = 0;
     std::vector<ServerLink::Happening> happenings_;
     uint64_t random_state_;
     int bots_made_ = 0;

@@ -958,6 +958,198 @@ void a_new_hunter_is_a_surprise() {
 }
 
 // The level has its own card on the main screen, which leads to the rewards.
+// --- The player's account ---
+
+int account_wishes(const Game& g, AccountWish what) {
+    return int(std::count_if(g.asked.begin(), g.asked.end(), [&](const Request& r) { return r.what == Request::What::kAccount && r.value == int(what); }));
+}
+std::vector<std::string> orders_of(const Game& g) {
+    std::vector<std::string> out;
+    for (const Request& r : g.asked)
+        if (r.what == Request::What::kOrder) out.push_back(r.text);
+    return out;
+}
+
+void somebody_new_chooses_a_name() {
+    Game g;
+    g.open("main-account");
+    g.match.menu().account = {.link = AccountState::Link::kNew};
+    g.run();
+    CHECK(g.ui.dialog_open() && g.ui.wants_text(), "nobody asks for a name");
+    g.ui.enter_text("  <Ada>\t Lovelace the First");   // Only what can be in a name, and no more than fits.
+    g.press(Key::kDelete), g.press(Key::kDelete);
+    g.press(Key::kReturn);
+    CHECK(account_wishes(g, AccountWish::kMake) == 1, "asked %d times", account_wishes(g, AccountWish::kMake));
+    for (const Request& r : g.asked)
+        if (r.what == Request::What::kAccount) CHECK(r.text == "Ada Lovelace", "the name is '%s'", r.text.c_str());
+    g.run();
+    CHECK(!g.ui.dialog_open(), "it asks again");
+
+    // Later, until they want something that takes an account. Then that follows by itself.
+    Game later;
+    later.open("main-account");
+    later.match.menu().account = {.link = AccountState::Link::kNew};
+    later.run(), later.press(Key::kEscape), later.run();
+    CHECK(!later.ui.dialog_open() && later.ui.screen() == Screen::kMain, "it cannot be put off");
+    later.ui.play_kind(true, true), later.ui.show(Screen::kPlay), later.run();
+    later.click("Open lobby");
+    CHECK(later.ui.wants_text() && !later.was_asked(Request::What::kHostMatch), "a lobby without an account");
+    later.ui.enter_text("A"), later.press(Key::kReturn);
+    CHECK(account_wishes(later, AccountWish::kMake) == 0, "one letter is a name");
+    later.ui.enter_text("da"), later.press(Key::kReturn), later.run();
+    CHECK(later.was_asked(Request::What::kHostMatch), "the lobby is forgotten");
+
+    // For fun nobody needs one.
+    Game fun;
+    fun.open("play-fun");
+    fun.match.menu().account = {.link = AccountState::Link::kNew};
+    fun.run(), fun.click("Start match");
+    CHECK(fun.was_asked(Request::What::kFindMatch) && !fun.ui.dialog_open(), "a match for fun wants a name");
+
+    // A code from another Mac, as somebody types it.
+    Game mac;
+    mac.open("hello");
+    mac.click("I have an account");
+    mac.ui.enter_text("7qf2m k3x"), mac.press(Key::kReturn);
+    CHECK(account_wishes(mac, AccountWish::kUseCode) == 0, "half a code");
+    mac.ui.enter_text("bd"), mac.press(Key::kReturn);
+    CHECK(account_wishes(mac, AccountWish::kUseCode) == 1, "the code is not used");
+}
+
+void an_account_is_looked_after() {
+    Game g;
+    g.open("main-account");
+    g.click("Ada #4821");
+    CHECK(g.ui.screen() == Screen::kAccount, "the card leads to screen %d", int(g.ui.screen()));
+    g.click("Matches");
+    CHECK(account_wishes(g, AccountWish::kHistory) == 1, "nobody asks for the matches");
+    g.click("Your account");
+    // Return must never delete anything.
+    g.click("Delete"), g.press(Key::kReturn), g.run();
+    CHECK(account_wishes(g, AccountWish::kDelete) == 0 && !g.ui.dialog_open(), "Return deletes the account");
+    g.click("Delete"), g.click("Delete for good"), g.run();
+    CHECK(account_wishes(g, AccountWish::kDelete) == 1 && g.ui.screen() == Screen::kMain, "it is not deleted, or its page is still open");
+}
+
+void servers_can_be_away() {
+    Game g;
+    g.open("play-official");
+    AccountState& a = g.match.menu().account;
+    a.link = AccountState::Link::kAway;            // Nobody knows yet whether they answer.
+    g.run();
+    a.unanswered = true;
+    g.click("Find match");
+    CHECK(g.ui.dialog_open() && !g.was_asked(Request::What::kFindMatch), "it looks for a match without servers");
+    g.click("Play for fun"), g.run();
+    CHECK(!g.ui.dialog_open(), "the panel stays");
+    g.click("Start match");
+    CHECK(std::any_of(g.asked.begin(), g.asked.end(), [](const Request& r) { return r.what == Request::What::kFindMatch && r.value == 1; }), "no match for fun");
+
+    Game back;
+    back.open("account-away");
+    back.click("Try again"), back.run();
+    CHECK(!back.ui.dialog_open() && account_wishes(back, AccountWish::kTryAgain) == 1, "they are back, and the panel stays");
+
+    Game banned;
+    banned.open("play-official");
+    banned.match.menu().account.banned_until = 2'000'000'000;
+    banned.click("Find match");
+    CHECK(banned.ui.dialog_open() && !banned.was_asked(Request::What::kFindMatch), "somebody who is banned can play");
+}
+
+void changed_copies_do_not_play() {
+    for (const bool files : {true, false}) {
+        Game g;
+        g.open("play-fun");
+        bool& changed = files ? g.match.menu().changed_files : g.match.menu().account.unknown_copy;
+        changed = true;
+        g.run();
+        g.press(Key::kEscape), g.point({20, 20}), g.press(Key::kMouseLeft), g.run();
+        CHECK(g.ui.dialog_open() && !g.was_asked(Request::What::kFindMatch), "there is a way around it");
+        g.press(Key::kReturn);
+        CHECK(g.was_asked(Request::What::kQuit), "Return does not quit");
+        changed = false, g.run();
+        CHECK(!g.ui.dialog_open(), "it stays although all is well");
+    }
+    // Found in the middle of a match. Files end it, and our servers let it end.
+    Game g;
+    g.open("lobby");
+    g.match.menu().account.unknown_copy = true, g.run();
+    CHECK(!g.was_asked(Request::What::kLeaveMatch) && !g.ui.dialog_open(), "our servers throw them out");
+    g.match.menu().changed_files = true, g.run();
+    CHECK(std::count_if(g.asked.begin(), g.asked.end(), [](const Request& r) { return r.what == Request::What::kLeaveMatch; }) == 1 && g.ui.dialog_open(), "the match goes on");
+}
+
+void players_can_be_reported() {
+    Game g;
+    g.open("lobby-official");
+    g.click("Tess #7710");                         // On the other team, so without a button for muting.
+    g.click("Report"), g.click("Insults");
+    CHECK(!g.was_asked(Request::What::kReport), "one press sends it");
+    g.click("Send report"), g.run();
+    const auto sent = std::find_if(g.asked.begin(), g.asked.end(), [](const Request& r) { return r.what == Request::What::kReport; });
+    const int number = g.match.menu().props[0].number;
+    CHECK(sent != g.asked.end() && sent->value == number * 16 + 1 && !g.ui.dialog_open(), "the report is not about them");
+    g.click("Maya #0934"), g.click("Mute"), g.press(Key::kEscape);
+    CHECK(g.was_asked(Request::What::kMute), "nobody is muted");
+    // Somebody who left cannot be reported, and neither can whoever took their place.
+    g.click("Maya #0934");
+    g.match.menu().hunters[1].name = "Somebody else";
+    g.run();
+    CHECK(!g.ui.dialog_open(), "the panel is about somebody else");
+}
+
+// Our servers roll the dice, and until they have, nobody sees anything.
+void barrels_come_from_our_servers() {
+    Game g;
+    g.open("main-account");
+    AccountState& a = g.match.menu().account;
+    g.ui.progress.everything = false, g.ui.progress.barrels = 1, g.ui.progress.strangers = 0, g.ui.progress.offer.clear();
+    g.ui.show(Screen::kBarrel), g.run(kFrame);
+    a.ordering = true;
+    g.run();
+    std::vector<std::string> orders = orders_of(g);
+    CHECK(orders.size() == 1 && orders[0].starts_with("open ") && g.ui.progress.offer.empty() && g.ui.progress.barrels == 1, "the game opened it itself");
+    g.ui.progress.barrels = 0, g.ui.progress.offer = {{"ak-47", "plaza-tile", 0.1f}, {"mallet", "sundown-fade", 0.4f}, {"ak-47", "ruby", 0.1f}};
+    a.ordering = false;
+    g.run(), g.press(Key::kSpace), g.run(2);
+    g.press(Key::kReturn);
+    g.click("Keep");
+    orders = orders_of(g);
+    CHECK(!g.was_asked(Request::What::kProgressChanged), "this Mac keeps it too");
+    CHECK(orders.size() == 2 && orders[1].starts_with("keep "), "%zu orders", orders.size());
+
+    // Everybody has been met. Then there are skins in it, which takes a second order.
+    Game all;
+    all.open("main-account");
+    all.ui.progress.strangers = 1, all.ui.progress.stranger.clear(), all.ui.progress.offer.clear(), all.ui.progress.barrels = 0;
+    all.ui.show(Screen::kBarrel), all.run(kFrame);
+    all.ui.progress.strangers = 0, all.ui.progress.barrels = 1;
+    all.run(0.2f);
+    orders = orders_of(all);
+    CHECK(orders.size() == 2 && orders[0] == "stranger" && orders[1].starts_with("open "), "%zu orders", orders.size());
+    // And no answer leads back, with the barrel still there.
+    all.run(1);
+    CHECK(all.ui.screen() == Screen::kMain && all.ui.progress.barrels == 1, "it waits for ever");
+}
+
+void the_server_counts_first() {
+    Game g;
+    g.open("match-counting");
+    const int total = g.ui.progress.match.total;
+    g.run(3);
+    CHECK(std::none_of(g.heard.begin(), g.heard.end(), [](Cue c) { return c >= Cue::kXp && c <= Cue::kLastXp; }), "it counts %d XP that nobody has paid", total);
+    g.ui.progress.match.xp[MatchPay::kCatches] = g.ui.progress.match.total = 300, g.ui.progress.match.count[MatchPay::kCatches] = 3;
+    g.match.menu().account.paying = false;
+    g.run(3);
+    CHECK(std::any_of(g.heard.begin(), g.heard.end(), [](Cue c) { return c >= Cue::kXp && c <= Cue::kLastXp; }), "nothing is counted");
+
+    Game fun;
+    fun.open("match-over-fun");
+    fun.click("Play again");
+    CHECK(fun.was_asked(Request::What::kPlayAgain), "no second match for fun");
+}
+
 void the_level_has_a_card() {
     Game g;
     g.open("main");
@@ -1744,7 +1936,7 @@ void everything_says_what_it_is() {
             for (int i = 0; i < 60; ++i) {
                 g.press(by);
                 const std::string now = words(g);
-                if (by == Key::kTab && scene != "problem") CHECK(!now.empty(), "%s: something is silent after '%s'", scene.c_str(), all.empty() ? "nothing" : all.rbegin()->c_str());
+                if (by == Key::kTab && scene != "problem" && scene != "account-copy") CHECK(!now.empty(), "%s: something is silent after '%s'", scene.c_str(), all.empty() ? "nothing" : all.rbegin()->c_str());
                 for (const char* bad : {"button", "switch", "slider", "list", ",", "."}) CHECK(!now.starts_with(bad), "%s has something without a name: '%s'", scene.c_str(), now.c_str());
                 CHECK(now.find(", ,") == std::string::npos && now.find("..") == std::string::npos && now.find("  ") == std::string::npos, "%s: '%s'", scene.c_str(), now.c_str());
                 if (by == Key::kTab && !now.empty() && !all.insert(now).second && i > 40) break;
@@ -2344,6 +2536,13 @@ int main() {
     a_new_hunter_is_a_surprise();
     only_earned_skins_can_be_worn();
     a_barrel_can_be_opened();
+    somebody_new_chooses_a_name();
+    an_account_is_looked_after();
+    servers_can_be_away();
+    changed_copies_do_not_play();
+    players_can_be_reported();
+    barrels_come_from_our_servers();
+    the_server_counts_first();
     the_level_has_a_card();
     barrels_are_left_in_peace();
     levels_can_be_looked_through();

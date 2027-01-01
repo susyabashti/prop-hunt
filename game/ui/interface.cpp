@@ -105,11 +105,18 @@ Rect Interface::settings_window() const {
     }
 }
 
+// Whether it is a code for a lobby on our servers.
+static bool letters_short(std::string_view code) { return std::count_if(code.begin(), code.end(), [](char c) { return c != '-' && c != ' '; }) <= std::ptrdiff_t(kShortCodeLetters); }
+
 void Interface::ask(Request::What what, int value, std::string text) {
     using W = Request::What;
     // Trying again may go wrong for the same reason, and the player should hear about that too.
     if (what == W::kFindMatch || what == W::kHostMatch || what == W::kInvite || what == W::kJoinMatch) problem_.clear();
-    requests_.push_back({what, value, std::move(text)});
+    Request r{what, value, std::move(text)};
+    // Whoever has no account yet chooses a name first, and then goes on with what they wanted.
+    const bool online = (what == W::kFindMatch && value == 0) || (what == W::kHostMatch && value != 2) || (what == W::kInvite && !in_lobby_) || (what == W::kJoinMatch && letters_short(r.text));
+    if (online && menu_.account.link == AccountState::Link::kNew) return open_hello(), void(after_hello_ = std::move(r));
+    requests_.push_back(std::move(r));
 }
 
 std::vector<Request> Interface::take_requests() {
@@ -140,8 +147,9 @@ void Interface::handle(const InputEvent& e) {
         if (screen_ == Screen::kMatch && !results_) show(Screen::kPause);
     }
     if (types_in_search(e)) return;
-    if (press && enters_code()) {
-        if (e.key == Key::kDelete && !code_.empty()) speak(spelled(code_.substr(code_.size() - 1)) + ", deleted", true), code_.pop_back();
+    if (press && wants_text()) {
+        if (e.key == Key::kDelete && !enters_code()) untype();
+        else if (e.key == Key::kDelete && !code_.empty()) speak(spelled(code_.substr(code_.size() - 1)) + ", deleted", true), code_.pop_back();
         if (e.key == Key::kSpace) return;  // Part of the text, not a press of the button in focus.
     }
     ui_.handle(e);
@@ -177,7 +185,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     ui_.calm = settings.reduce_motion;
     ui_.solid = settings.solid_panels;
     ui_.rows_only = screen_ == Screen::kMatch && (scores_ || !wants_pointer());
-    borrows_ = std::any_of(hud.players.begin(), hud.players.end(), [](const HudPlayer& p) { return p.can_mute; });
+    borrows_ = std::any_of(hud.players.begin(), hud.players.end(), [](const HudPlayer& p) { return p.can_mute || p.can_report; });
     ui_.reads = settings.read_aloud;
     ui_.begin(seconds, pixels);
     ui_.paint.set_small_text(screen_ == Screen::kMatch ? 1 : settings.text_scale());
@@ -218,6 +226,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     leaving_age_ += seconds;
     note_age_ += seconds;
     advance_arrival(seconds);
+    follow_account();
 
     const float s = min(pixels.x / kWidth, pixels.y / kHeight);
     const float2 origin = (pixels - float2(kWidth, kHeight) * s) * 0.5f;
@@ -301,6 +310,7 @@ void Interface::draw(Screen screen) {
         case Screen::kRewards: rewards(); break;
         case Screen::kBarrel: barrel(); break;
         case Screen::kYear: year_screen(); break;
+        case Screen::kAccount: account_screen(); break;
         case Screen::kInventory: inventory(); break;
         case Screen::kPause: pause(); break;
         case Screen::kMatch:
@@ -338,6 +348,7 @@ void Interface::backdrop(Screen screen, float weight) {
         case Screen::kRewards:
         case Screen::kBarrel:
         case Screen::kYear:
+        case Screen::kAccount:
         case Screen::kInventory:
         case Screen::kLoadout:
             if (screen == Screen::kBarrel && box_.hunter >= 0) {

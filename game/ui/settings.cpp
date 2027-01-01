@@ -59,6 +59,7 @@ void each_value(Settings& s, Profile& p, Use use) {
     use("maps", p.maps, 1, float(kAnyMap));
     use("friends-map", p.friends_map, 0, float(kMapCount - 1));
     use("team-size", p.team_size, 4, 6);
+    use("asked-rescue", p.asked_rescue, 0, 1);
 }
 
 constexpr const char* kPropPartIds[kPropParts] = {"smoke", "burst", "laugh"};
