@@ -686,7 +686,7 @@ def stripes(C, e, at=((0.050, 0.014), (0.085, 0.005))):
 def p_sash(t):
     C, h, r = silk(t, t.get("ridge"))
     v = t.get("v")
-    return dict(color=stripes(C, np.minimum(v, 1 - v)), rough=r, height=h, cloth="silk")
+    return dict(color=stripes(C, np.minimum(v, 1 - v)), rough=r, height=h, cloth="sprang silk")
 
 
 def p_sash_end(t):
@@ -699,12 +699,12 @@ def p_sash_end(t):
     fr = step(0.915, 0.925, v)
     C = st.mix(C, "#a5864a", 0.55 * fr)
     C = st.shade(C, 1 - fr * 0.80 * step(0.45, 0.10, cord))
-    return dict(color=C, rough=r, height=h + 0.0012 * fr * cord, cloth=[("silk", 1.0), (None, fr)])
+    return dict(color=C, rough=r, height=h + 0.0012 * fr * cord, cloth=[("sprang silk", 1.0), (None, fr)])
 
 
 def p_knot(t):
     C, h, r = silk(t, t.get("ridge") + 0.004 * t.get("fold"))
-    return dict(color=C, rough=r, height=h, cloth="silk")
+    return dict(color=C, rough=r, height=h, cloth="sprang silk")
 
 
 def p_glove(t):
@@ -832,7 +832,7 @@ def build(res):
         if p.name.startswith(("pistol", "belt pistol", "buckle", "sand frame", "star", "button", "cuff button", "cockade button")):
             p.own["N"], p.rims = a.crisp(p.x, p.F), a.rims(p.x, p.F)
             p.scale *= 1.7 if "pistol" in p.name else 1.2
-        elif p.name in ("sash", "sling0", "sling1"):
+        elif p.name in ("sash", "belt", "sling0", "sling1"):
             p.hi = a.finer(p.hi)
             if p.name == "sash":
                 p.own["v"] = a.on_corners(p, "v")

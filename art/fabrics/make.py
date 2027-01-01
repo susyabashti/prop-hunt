@@ -208,7 +208,26 @@ def rib_knit():
     return np.stack([gx, gy, shade], -1)
 
 
+def sprang():
+    """Loosely twisted silk threads that cross each other at a slant, over and under, as in the officers' sashes that museums keep."""
+    n, m = 14, 10
+    y, x = (np.mgrid[0:SIZE, 0:SIZE] + 0.5) / SIZE
+    wave = 0.10 * noise((SIZE, SIZE), 30, 5)
+    u, v = n * x + m * y + wave, n * x - m * y + 0.10 * noise((SIZE, SIZE), 30, 6)
+    fu, fv = u - np.floor(u) - 0.5, v - np.floor(v) - 0.5
+    over = np.where((np.floor(u) + np.floor(v)) % 2 == 0, 1.0, -1.0)
+    round_ = lambda f: np.sqrt(np.maximum(1 - (2 * f / 1.04) ** 2, 0))
+    one, two = round_(fu) + 0.55 * over * np.cos(np.pi * fv), round_(fv) - 0.55 * over * np.cos(np.pi * fu)
+    strand = np.where(one > two, np.sin(2 * np.pi * (3 * fu + v)), np.sin(2 * np.pi * (3 * fv + u)))  # the twist of each thread
+    h = np.maximum(one, two) + 0.07 * strand + 0.04 * noise((SIZE, SIZE), 1.0, 7)
+    shade = 0.13 * (gaussian_filter(h, 0.8, mode="wrap") - h.mean())
+    h = gaussian_filter(h, 1.0, mode="wrap") * SIZE / (n + m) * 0.3
+    gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, (np.roll(h, 1, 0) - np.roll(h, -1, 0)) / 2
+    return np.stack([gx, gy, shade], -1)
+
+
 MADE = {
+    "sprang silk": sprang,
     "herringbone": lambda: with_hairs(weave(twill(40, 40, 2, 2, wide=20), twist=0.10, wander=0.05, pale=(0.22, -0.22), seed=2), 4200, 46, 4, 0.9),
     "ripstop": ripstop,
     "cordura": lambda: weave(basket(32), twist=0.10, wander=0.10, fuzz=0.03, flat=0.9, seed=7),
