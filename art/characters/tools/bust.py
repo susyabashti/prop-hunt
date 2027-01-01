@@ -31,6 +31,7 @@ p.add_argument("--size", type=int, default=1024)
 p.add_argument("--picture", default="700,780")
 p.add_argument("--samples", type=int, default=16)
 p.add_argument("--bald", action="store_true")
+p.add_argument("--wear", action="store_true", help="with what hunters/<who>/headgear.py makes")
 a = p.parse_args()
 size = tuple(int(q) for q in a.picture.split(","))
 look = importlib.import_module(f"hunters.{a.who}.body")
@@ -54,6 +55,9 @@ if not a.bald:
     for q in look.hair(H, m["P"], m["N"], m["mask"]):
         q.data.materials.append(mat)
         print(q.name, sum(len(f.vertices) - 2 for f in q.data.polygons), "triangles")
+if a.wear:
+    o, _, m = assemble.sheets(hat=(importlib.import_module(f"hunters.{a.who}.headgear").pieces(H), a.size))["hat"]
+    o.data.materials.append(rig.material("hat", m["color"], m["normal"], m["rough"], m.get("metal")))
 build.stage(sc)
 sc.cycles.transparent_max_bounces = 48  # many layers of hair
 c = (H.joint("l-eye") + H.joint("r-eye")) / 2
