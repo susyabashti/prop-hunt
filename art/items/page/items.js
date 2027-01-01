@@ -25,7 +25,7 @@ const reviews = new Map(); let db = null;
 
 const ofType = (i, type) => !type || (type === 'Weapons' ? armed.includes(i.group) : i.group === type);
 const fits = (i, c) => ofType(i, c.type) && (!c.rarity || (i.rarity || 'none') === c.rarity) && (!c.weapon || i.weapon === c.weapon || i.type === 'weapon' && i.id === c.weapon) && (!c.barrel || i.barrel === c.barrel) && (!c.waiting || i.asked) && c.find.toLowerCase().split(/\s+/).every(word => i.words.includes(word));
-const ORDER = { rare: (a, b) => rank(b) - rank(a) || a.place - b.place, common: (a, b) => (rank(a) < 0) - (rank(b) < 0) || rank(a) - rank(b) || a.place - b.place, name: (a, b) => a.name.localeCompare(b.name) || a.place - b.place, weapon: (a, b) => a.place - b.place };
+const ORDER = { rare: (a, b) => rank(b) - rank(a) || a.place - b.place, common: (a, b) => (rank(a) < 0) - (rank(b) < 0) || rank(a) - rank(b) || a.place - b.place, name: (a, b) => a.full.localeCompare(b.full) || a.place - b.place, weapon: (a, b) => a.place - b.place };
 
 const cut = (file, across, down, n, square) => `<div class="cut ${square ? 'square' : ''}" style="background-image:url(pictures/${file});background-size:${across * 100}% ${down * 100}%;background-position:${across > 1 ? n % across / (across - 1) * 100 : 0}% ${down > 1 ? Math.floor(n / across) / (down - 1) * 100 : 0}%"></div>`;
 const LAUGH = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 20v8h7l9 8V12l-9 8z" fill="currentColor"/><path d="M29 18c3 3 3 9 0 12M35 13c6 6 6 16 0 22"/></svg>';
