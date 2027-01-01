@@ -1191,6 +1191,276 @@
      "w": 6.4
     }
    }
+  },
+  {
+   "id": "lemon-grove",
+   "name": "Lemon Grove",
+   "family": "hydro",
+   "about": "Lemons and blossom, as on an old fruit crate.",
+   "shownOn": "glock-18",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "lemon",
+    "scale": 0.62
+   }
+  },
+  {
+   "id": "gelato",
+   "name": "Gelato",
+   "family": "mural",
+   "about": "Strawberry over cream, in a waffle cone.",
+   "shownOn": "glock-18",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine",
+    "grip"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "gelato",
+    "scale": 0.91
+   }
+  },
+  {
+   "id": "pomegranate",
+   "name": "Pomegranate",
+   "family": "pearl",
+   "about": "Mirror chrome from deep red to rose, on a dark frame.",
+   "shownOn": "glock-18",
+   "covers": [
+    "body",
+    "steel",
+    "bright"
+   ],
+   "zones": {
+    "furniture": {
+     "kind": "anodized",
+     "colour": "#2c2328"
+    },
+    "grip": {
+     "kind": "anodized",
+     "colour": "#2c2328"
+    },
+    "magazine": {
+     "kind": "anodized",
+     "colour": "#2c2328"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#f0b083"
+    }
+   },
+   "variant": 1,
+   "colours": [
+    "#a02850",
+    "#ea6a84",
+    "#ffb0a4",
+    "#ffeade"
+   ]
+  },
+  {
+   "id": "high-striker",
+   "name": "High Striker",
+   "family": "mural",
+   "about": "The tower of a fairground strength game.",
+   "shownOn": "mallet",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "striker",
+    "focus": {
+     "u": 0.3125,
+     "v": 0.5,
+     "w": 3.5
+    }
+   }
+  },
+  {
+   "id": "marquetry",
+   "name": "Marquetry",
+   "family": "mural",
+   "about": "Cubes laid from three woods, under varnish.",
+   "shownOn": "mallet",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "marquetry",
+    "scale": 0.8
+   }
+  },
+  {
+   "id": "abalone",
+   "name": "Abalone",
+   "family": "pearl",
+   "about": "Sea-green shell with blue and pink in it.",
+   "shownOn": "mallet",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {
+    "steel": {
+     "kind": "steel",
+     "colour": "#d4d6db"
+    },
+    "grip": {
+     "kind": "hide",
+     "colour": "#33261f"
+    }
+   },
+   "colours": [
+    "#16a58c",
+    "#2f74d8",
+    "#c85bb4",
+    "#9df0c0"
+   ]
+  },
+  {
+   "id": "high-country",
+   "name": "High Country",
+   "family": "hydro",
+   "about": "A walking map of the hills, every height in its own colour.",
+   "shownOn": "radian-model-1",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "contour",
+    "scale": 0.7
+   }
+  },
+  {
+   "id": "thunderhead",
+   "name": "Thunderhead",
+   "family": "mural",
+   "about": "Forked lightning between heaped clouds.",
+   "shownOn": "radian-model-1",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "storm",
+    "focus": {
+     "u": 0.42,
+     "v": 0.6,
+     "w": 8.6
+    }
+   }
+  },
+  {
+   "id": "glacier",
+   "name": "Glacier",
+   "family": "pearl",
+   "about": "Old ice: white where it is thin, deep blue in the cracks.",
+   "shownOn": "radian-model-1",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {
+    "steel": {
+     "kind": "steel",
+     "colour": "#d4d6db"
+    },
+    "grip": {
+     "kind": "polymer",
+     "colour": "#1b2733"
+    },
+    "accent": {
+     "kind": "chrome",
+     "colour": "#bfe9f2"
+    }
+   },
+   "colours": [
+    "#0a3f78",
+    "#1298cc",
+    "#86e6ee",
+    "#f4ffff"
+   ]
+  },
+  {
+   "id": "lumberjack",
+   "name": "Lumberjack",
+   "family": "hydro",
+   "about": "Red and black buffalo check, woven two over two.",
+   "shownOn": "remington-870",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "plaid",
+    "scale": 0.62
+   }
+  },
+  {
+   "id": "forager",
+   "name": "Forager",
+   "family": "mural",
+   "about": "Mushrooms, ferns and acorns from a field guide.",
+   "shownOn": "remington-870",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "forager",
+    "scale": 0.5
+   }
+  },
+  {
+   "id": "forge-glow",
+   "name": "Forge Glow",
+   "family": "pearl",
+   "about": "Mirror chrome in the colours of a blade fresh from the fire.",
+   "shownOn": "karambit",
+   "covers": [
+    "body",
+    "magazine"
+   ],
+   "zones": {
+    "steel": {
+     "kind": "steel",
+     "colour": "#3a3335"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#e2a93b"
+    }
+   },
+   "variant": 1,
+   "colours": [
+    "#4a0705",
+    "#c9240a",
+    "#ff7a18",
+    "#ffdf9a"
+   ]
   }
  ],
  "families": [

@@ -83,19 +83,35 @@ is still hiding. A match with nobody but computer players counts as well. A new 
 
 ## Barrels
 
-A barrel offers three skins and the player keeps one. One is for a weapon they carry, one is Fine or better, and none is
-one that they already have in as good a condition.
+**Each skin is for one weapon.** Which one, and how rare it is, stands in `kSkins` in `game/progress/skins.cpp`, and everything
+else asks `fits()` there: barrels, the Loadout, what was saved, and the pictures.
 
-| | Chance | Skins |
-| :--- | ---: | :--- |
-| Common | 55% | Harbor Copper, Ripple Steel, Quench Blue, Halftone Dusk, Shard, Plaza Tile |
-| Fine | 30% | Sapphire, Ruby, Emerald, Sundown Fade, Clockmaker, Bonehead |
-| Rare | 12% | Nautilus, Scarab, Sea Opal, Amethyst |
-| Legendary | 3% | Kraken's Toll, Lantern Dragon, and every pair of gloves |
+| | Common, 55% | Fine, 30% | Rare, 12% | Legendary, 3% |
+| :--- | :--- | :--- | :--- | :--- |
+| MP5 | Plaza Tile, Halftone Dusk | Ruby | Nautilus | |
+| M4A1-S | Shard | Clockmaker, Sundown Fade | Sea Opal, Amethyst | |
+| AK-47 | | Emerald | Scarab | Kraken's Toll |
+| Radian Model 1 | High Country | Thunderhead | Glacier | |
+| Remington 870 | Lumberjack | Forager | | Lantern Dragon |
+| Desert Eagle | Harbor Copper | Sapphire, Bonehead | | |
+| Glock-18 | Lemon Grove | Gelato | Pomegranate | |
+| Karambit | Quench Blue, Ripple Steel | | Forge Glow | |
+| Mallet | High Striker | Marquetry | Abalone | |
+| Gloves | | | | Every pair |
+
+A barrel offers three skins and the player keeps one. One is for a weapon they carry, one is Fine or better, and none is
+one that they already have in as good a condition. How rare each will be is rolled first, then which one. So a player who has
+all the usual skins of what they carry gets one for another weapon, and not a rarer one.
+
+A new skin is a line in `kSkins`, one in `kFinishes` in `game/ui/catalogue.cpp`, and its look in `art/weapons/page/data.js`.
+Every weapon needs at least three of its own, because weapon level 10 brings a barrel with three skins for that weapon. The test
+`progress` checks this.
+
+Until January 2027 any skin could be on any weapon. When such a skin is read from what was saved, it moves to its own weapon
+in the condition it has. If the player already has as good a one there, they get a barrel for it.
 
 After 19 barrels without a Legendary skin the next one has one. The condition is rolled as well: Factory New 10%,
-Minimal Wear 25%, Field-Tested 45%, Battle-Scarred 20%, and an exact wear within it. A new finish has to be put into one of
-the rows, in `game/progress/progress.cpp`, or no barrel will ever hold it.
+Minimal Wear 25%, Field-Tested 45%, Battle-Scarred 20%, and an exact wear within it.
 
 The three stay on offer until one is kept, even if the player leaves the game.
 
@@ -133,7 +149,7 @@ doubled week. Those of pistols and melee weapons count three times, because they
 | 15 | Maestro, Factory New | Gold dust for a new disguise |
 | 20 | Night Watch, Factory New | Alley Tag for every weapon |
 
-These three finishes are in no barrel, so they show what somebody has done.
+These three finishes are in no barrel and fit every weapon, so they show what somebody has done with it.
 
 A Hunter hears of a new weapon level at once, on a small sign below the clock. The server only tells what a round paid when it
 is over, so that nobody can learn from it who is still hiding. Until then the player's own game counts the catches it has

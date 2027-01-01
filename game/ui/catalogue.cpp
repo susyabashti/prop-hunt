@@ -6,6 +6,8 @@
 #include <string>
 #include <unordered_map>
 
+#include "progress/skins.h"
+
 namespace ph {
 namespace {
 
@@ -38,7 +40,7 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"pair-maestro-gloves.webp", 1512, 1111},
     {"pair-shard-gloves.webp", 1498, 1104},
 };
-// Every weapon in every finish, all in one picture: a row for each weapon, and before the finishes the plain one.
+// Every weapon in every finish that fits it, all in one picture: a row for each weapon, with the plain one first.
 const float2 kSkinCell = {440, 208};
 constexpr float kSkinEdge = 2;               // Empty, on every side of a cell. Both as in art/weapons/game_pictures.py.
 constexpr PictureId kSkinPicture = 1 + PictureId(std::size(kPictures)), kFirstForm = kSkinPicture + 1;  // The Props of one map follow, in the order of form_table().
@@ -282,7 +284,34 @@ const Finish kFinishes[] = {
     {"halftone-dusk", "Halftone Dusk", "mp5", "printed color", "Comic-book dots, from peach to purple as the sun goes down."},
     {"alley-tag", "Alley Tag", "m4a1-s", "spray paint", "Taunts from Props that got away. One swears it is not a chair."},
     {"amethyst", "Amethyst", "m4a1-s", "violet chrome", "Mirror-bright violet that runs to deep blue and pale pink."},
+    {"lemon-grove", "Lemon Grove", "glock-18", "printed color", "Lemons and blossom, as on the side of an old fruit crate."},
+    {"gelato", "Gelato", "glock-18", "hand-painted mural", "Strawberry over cream, in a waffle cone. It is already melting."},
+    {"pomegranate", "Pomegranate", "glock-18", "colored mirror chrome", "A dark red mirror that turns to rose where the light lands."},
+    {"high-striker", "High Striker", "mallet", "hand-painted mural", "Straight from the fairground. Hit it hard enough and a bell rings."},
+    {"marquetry", "Marquetry", "mallet", "hand-painted mural", "Cubes laid from three kinds of wood, under a coat of varnish."},
+    {"abalone", "Abalone", "mallet", "color-shifting pearl", "Sea green with blue and pink in it, like the inside of a shell."},
+    {"high-country", "High Country", "radian-model-1", "printed color", "A walking map of the hills, with every height in its own color."},
+    {"thunderhead", "Thunderhead", "radian-model-1", "hand-painted mural", "Storm clouds piled up over the desert, with lightning between them."},
+    {"glacier", "Glacier", "radian-model-1", "color-shifting pearl", "Old ice: white where it is thin, deep blue in the cracks."},
+    {"lumberjack", "Lumberjack", "remington-870", "printed color", "Red and black check, like a shirt that has seen some winters."},
+    {"forager", "Forager", "remington-870", "hand-painted mural", "Mushrooms, ferns and acorns. Please do not eat the red ones."},
+    {"forge-glow", "Forge Glow", "karambit", "colored mirror chrome", "The colors of a blade that has just left the fire."},
 };
+// Where a weapon's finish is in the picture of all of them. 0 is the plain one, and -1 stands for one that does not fit.
+int skin_column(int weapon, int finish) {
+    if (weapon < 0 || weapon >= int(weapon_table().size()) || finish >= int(std::size(kFinishes))) return -1;
+    const char* id = weapon_table()[size_t(weapon)].id;
+    if (finish >= 0 && !fits(id, kFinishes[finish].id)) return -1;
+    return finish < 0 ? 0 : 1 + int(std::count_if(kFinishes, kFinishes + finish, [&](const Finish& f) { return fits(id, f.id); }));
+}
+int skin_columns() {
+    static const int most = [] {
+        int out = 0;
+        for (const Weapon& w : weapon_table()) out = max(out, 1 + int(std::count_if(std::begin(kFinishes), std::end(kFinishes), [&](const Finish& f) { return fits(w.id, f.id); })));
+        return out;
+    }();
+    return most;
+}
 
 // Saved with the player's choices and sent to the others in a match, so an id never changes.
 const Glove kGloves[] = {
@@ -313,7 +342,7 @@ std::span<const PictureFile> picture_files() {
                                         {kLevelBadges, "level-badges.webp", 2560, 1600}, {kBarrelPicture, "barrel.webp", 720, 720},
                                         {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}, {kSmokeFilm, "smoke-film.webp", 2400, 1600}, {kBarrelSpin, "barrel-spin.webp", 1600, 1600}, {kWantedPosters, "posters.webp", kPosterSheet.x, kPosterSheet.y}, {kLight, "light.webp", 1024, 1280}, {kLevelSeat, "level-seat.webp", 1800, 900}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
-        const float2 skins = kSkinCell * float2(float(1 + std::size(kFinishes)), float(weapon_table().size()));
+        const float2 skins = kSkinCell * float2(float(skin_columns()), float(weapon_table().size()));
         out.push_back({kSkinPicture, "weapon-skins.webp", skins.x, skins.y});
         return out;
     }();
@@ -384,9 +413,11 @@ Cutout poster_portrait(int kind) {
 Cutout poster_stamp() { return of_posters(0, 1894, 460, 200); }
 Cutout trial_barrel() { return {kPropGifts, {0, 0.5f, 0.25f, 1}, 1}; }
 Cutout weapon_look(int weapon, int finish) {
+    const int column = skin_column(weapon, finish);
+    if (column < 0) return {};
     const float2 size = size_of(weapon_picture(weapon)), room = kSkinCell - 2 * kSkinEdge;
     const float k = min(room.x / size.x, room.y / size.y);
-    const float2 cells{float(1 + std::size(kFinishes)), float(weapon_table().size())}, middle = (float2(float(finish + 1), float(weapon)) + 0.5f) / cells, half = size * k * 0.5f / (kSkinCell * cells);
+    const float2 cells{float(skin_columns()), float(weapon_table().size())}, middle = (float2(float(column), float(weapon)) + 0.5f) / cells, half = size * k * 0.5f / (kSkinCell * cells);
     return {kSkinPicture, {middle.x - half.x, middle.y - half.y, middle.x + half.x, middle.y + half.y}, size.x / size.y};
 }
 

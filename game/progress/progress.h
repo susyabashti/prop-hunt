@@ -18,6 +18,7 @@
 
 #include "progress/honours.h"
 #include "progress/posters.h"
+#include "progress/skins.h"
 #include "sim/deeds.h"
 #include "sim/prop_looks.h"
 
@@ -50,11 +51,6 @@ struct Pay {
 struct Week {
     static constexpr int kDouble = 5000, kLimit = 25000, kRest = 4;
 };
-
-enum class Rarity : uint8_t { kCommon, kFine, kRare, kLegendary, kCount };
-const char* rarity_name(Rarity r);
-// Of a finish or a pair of gloves, by its id. kCount for one that never comes out of a barrel.
-Rarity rarity_of(std::string_view look);
 
 // A Hunter who can turn up, and how rare that is.
 struct Stranger {
@@ -169,7 +165,8 @@ private:
 };
 
 std::string to_text(const Progress& p);
-// Reads what to_text wrote. Lines it does not know are skipped, and numbers are kept within limits.
+// Reads what to_text wrote. Lines it does not know are skipped, and numbers are kept within limits. Until 2027 any skin could
+// be on any weapon. One that is on the wrong one moves to its own, or turns into a barrel if the player has as good a one there.
 void read_text(std::string_view text, Progress& p);
 
 }  // namespace ph

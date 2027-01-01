@@ -69,6 +69,7 @@ add_library(game STATIC
   progress/honours.cpp
   progress/posters.cpp
   progress/progress.cpp
+  progress/skins.cpp
   render/arrange.cpp
   render/billow.cpp
   render/cloud.cpp

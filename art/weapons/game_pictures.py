@@ -5,9 +5,9 @@ build/game-pictures: each plain weapon from the side, each pair of gloves on its
 with every Hunter's arms. Those the menus show also replace the ones in content/ui/pictures. Their sizes are printed:
 they must stand in game/ui/catalogue.cpp.
 
-Every weapon in every finish goes into one picture, weapon-skins.webp: a row for each weapon and a column for each
-finish, as the game lists them, with the plain weapons first. For a new weapon, `python game_pictures.py look-<weapon>`
-draws only its row and leaves the others as they are.
+Every weapon in every finish that fits it goes into one picture, weapon-skins.webp: a row for each weapon, which begins with
+the plain one and has its finishes in the order of the game's list. `python game_pictures.py look-<weapon>` draws only one row
+and leaves the others as they are. Do that for a new weapon, and for every weapon that got a new finish.
 """
 import glob
 import os
@@ -44,7 +44,7 @@ def finished(path, name):
 
 
 def ids(path, table, pattern):
-    """The ids in a table of the game's code, in its order."""
+    """What a pattern finds in a table of the game's code, in its order. Mostly ids."""
     with open(os.path.join(GAME, path), encoding="utf-8") as file:
         return re.findall(pattern, file.read().split(table)[1].split("\n};")[0])
 
@@ -52,14 +52,16 @@ def ids(path, table, pattern):
 def skins(folder):
     """Put the drawn looks into the one picture. Those that were not drawn stay as they are."""
     weapons = ids("sim/weapons.cpp", "Weapon kWeapons[]", r'\.id = "([^"]+)"')
-    finishes = ["plain"] + ids("ui/catalogue.cpp", "Finish kFinishes[]", r'\n    \{"([^"]+)"')
-    sheet = Image.new("RGBa", (SKIN[0] * len(finishes), SKIN[1] * len(weapons)))
+    finishes = ids("ui/catalogue.cpp", "Finish kFinishes[]", r'\n    \{"([^"]+)"')
+    home = dict(ids("progress/skins.cpp", "SkinKind kSkins[]", r'\n    \{"([^"]+)", "([^"]*)"'))
+    rows = [["plain"] + [f for f in finishes if home[f] in ("", weapon)] for weapon in weapons]
+    sheet = Image.new("RGBa", (SKIN[0] * max(map(len, rows)), SKIN[1] * len(weapons)))
     path = os.path.join(MENUS, "weapon-skins.webp")
-    if os.path.exists(path):  # New weapons and finishes are always added at the end.
+    if os.path.exists(path):  # New weapons are always added at the end.
         sheet.paste(Image.open(path).convert("RGBa"))
     drawn = 0
     for row, weapon in enumerate(weapons):
-        for column, finish in enumerate(finishes):
+        for column, finish in enumerate(rows[row]):
             look = os.path.join(folder, f"game-look-{weapon}--{finish}.png")
             if not os.path.exists(look):
                 continue
@@ -73,7 +75,7 @@ def skins(folder):
             drawn += 1
     if drawn:
         sheet.convert("RGBA").save(path, quality=88, method=6)
-        print(f"weapon-skins.webp, {drawn} of {len(weapons) * len(finishes)} drawn")
+        print(f"weapon-skins.webp, {drawn} of {sum(map(len, rows))} drawn")
 
 
 def main():

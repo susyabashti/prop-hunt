@@ -432,11 +432,10 @@ void hunters_take_turns_with_their_pictures() {
     }
 }
 
-// Every weapon offers every finish, and the keys keep the one they are on in view.
-void any_weapon_takes_any_finish() {
-    const int count = int(finish_table().size());
-    CHECK(count >= 20, "%d finishes", count);
+// Every weapon offers the skins that are for it and no others, and the keys keep the one they are on in view.
+void every_weapon_offers_its_own_skins() {
     for (int weapon = 0; weapon < int(weapon_table().size()); ++weapon) {
+        const int count = int(std::count_if(finish_table().begin(), finish_table().end(), [&](const Finish& f) { return fits(weapon_table()[size_t(weapon)].id, f.id); }));
         Game g;
         g.ui.carry(weapon);
         g.ui.profile.finish[weapon] = -1;
@@ -446,10 +445,12 @@ void any_weapon_takes_any_finish() {
         for (int i = 0; i <= count; ++i) {
             // Two in a row. The next one is beside this one, or below and to the left.
             if (i % 2) g.press(Key::kRight);
-            else if (i) g.press(Key::kDown), g.press(Key::kLeft);
+            else if (i) g.press(Key::kDown);
+            if (i && i % 2 == 0 && i < count) g.press(Key::kLeft);  // The last one is alone in its row.
             g.press(Key::kReturn);
             const int on = g.ui.profile.finish[weapon];
             CHECK((i == 0) == (on < 0) && worn.insert(on).second, "%s gets finish %d for the second time", weapon_table()[size_t(weapon)].id, on);
+            CHECK(on < 0 || fits(weapon_table()[size_t(weapon)].id, finish_table()[size_t(on)].id), "%s is not for %s", finish_table()[size_t(on)].id, weapon_table()[size_t(weapon)].id);
             CHECK(g.ui.on_show().weapon == weapon && g.ui.on_show().finish == skin_choice(on, g.ui.profile.wear[weapon]), "it is not on show");
             g.run(0.8f);
             const Cutout look = weapon_look(weapon, on);
@@ -469,12 +470,17 @@ void any_weapon_takes_any_finish() {
     }
 }
 
-// Each weapon in each finish has a place of its own in the one picture of all of them, with room around it.
+// Each weapon in each finish that fits it has a place of its own in the one picture of all of them, with room around it.
 void every_look_has_its_own_place() {
     std::vector<float4> all;
     for (int w = 0; w < int(weapon_table().size()); ++w)
         for (int f = -1; f < int(finish_table().size()); ++f) {
-            const float4 a = weapon_look(w, f).part;
+            const Cutout look = weapon_look(w, f);
+            if (f >= 0 && !fits(weapon_table()[size_t(w)].id, finish_table()[size_t(f)].id)) {
+                CHECK(look.picture == kNoPicture, "%s has a picture with %s", weapon_table()[size_t(w)].id, finish_table()[size_t(f)].id);
+                continue;
+            }
+            const float4 a = look.part;
             CHECK(a.x > 0 && a.y > 0 && a.z < 1 && a.w < 1 && a.z > a.x && a.w > a.y, "weapon %d, finish %d is outside", w, f);
             for (const float4& b : all) CHECK(a.z < b.x || b.z < a.x || a.w < b.y || b.w < a.y, "weapon %d, finish %d shares its place", w, f);
             all.push_back(a);
@@ -810,6 +816,11 @@ void only_earned_skins_can_be_worn() {
     p.finish[mp5] = find_finish("maestro"), p.wear[mp5] = 0.02f, p.gloves = 0, p.hunter = "lookout";
     CHECK(take_off_unowned(p, g.ui.progress, hunter_kinds) && p.finish[mp5] < 0 && p.gloves < 0 && p.hunter == hunter_kinds[0].id, "%d, %d, %s", p.finish[mp5], p.gloves, p.hunter.c_str());
     CHECK(!take_off_unowned(p, g.ui.progress, hunter_kinds), "twice");
+    // So is one that is for another weapon, even when everything is there to try.
+    Progress all;
+    all.everything = true;
+    p.finish[mp5] = find_finish("emerald");
+    CHECK(take_off_unowned(p, all, hunter_kinds) && p.finish[mp5] < 0, "an AK-47's skin on the MP5");
     // One that was earned stays, also after saving.
     p.finish[mp5] = find_finish("ruby"), p.wear[mp5] = 0.4418f, p.gloves = find_glove("scarab-gloves"), p.glove_wear = 0.0781f;
     Settings s;
@@ -1258,7 +1269,7 @@ struct LoadoutView {
         if (s.kind != PH_UI_PICTURE) return false;
         if (s.picture == weapon_picture(weapon)) return true;
         for (int f = -1; f < int(finish_table().size()); ++f)
-            if (const Cutout c = weapon_look(weapon, f); s.picture == c.picture && near(s.extra.x, c.part.x, 1e-5f) && near(s.extra.y, c.part.y, 1e-5f)) return true;
+            if (const Cutout c = weapon_look(weapon, f); c.picture != kNoPicture && s.picture == c.picture && near(s.extra.x, c.part.x, 1e-5f) && near(s.extra.y, c.part.y, 1e-5f)) return true;
         return false;
     }
     std::vector<Rect> tiles(int weapon) const {   // Those of a category that show whole.
@@ -1719,12 +1730,12 @@ void menus_are_read_aloud() {
     g.press(Key::kReturn);
     g.run(1);
     CHECK(g.said.size() == 3 && g.said[0].at_once && g.said[0].text == "Loadout. MP5" && !g.said[1].at_once && !g.said[2].at_once, "a screen, where it starts, and its keys");
-    CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 22") && g.said[2].text.starts_with("1, 2, 3, 4 and 5: What you carry"), "'%s'", words(g).c_str());
+    CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 8") && g.said[2].text.starts_with("1, 2, 3, 4 and 5: What you carry"), "'%s'", words(g).c_str());
     const auto made = std::find_if(finish_table().begin(), finish_table().end(), [](const Finish& f) { return f.weapon == std::string_view("mp5"); });
-    CHECK(made != finish_table().end() && after(Key::kRight).starts_with(std::string(made->name) + ", 2 of 22. "), "a skin made for it");
-    says(after(Key::kReturn), "chosen, 2 of 22");
-    CHECK(after(Key::k2).starts_with("Desert Eagle | Plain, chosen, 1 of 22"), "another slot, and what it has on");
-    CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made->name + ", chosen, 2 of 22. "), "back at the first");
+    CHECK(made != finish_table().end() && after(Key::kRight).starts_with(std::string(made->name) + ", 2 of 8. "), "a skin made for it");
+    says(after(Key::kReturn), "chosen, 2 of 8");
+    CHECK(after(Key::k2).starts_with("Desert Eagle | Plain, chosen, 1 of 7"), "another slot, and what it has on");
+    CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made->name + ", chosen, 2 of 8. "), "back at the first");
     CHECK(after(Key::kE).starts_with("Rifles | AK-47, 1 of 3. Rifle. "), "the next category");
     says(after(Key::kUp), "Shotguns, 3 of 7");
     CHECK(after(Key::kQ).starts_with("SMGs | MP5, chosen, 1 of 1. SMG. "), "and the one before");
@@ -2057,7 +2068,7 @@ int main() {
     weapons_are_seen_in_the_hands();
     hunters_take_turns_with_their_pictures();
     choices_reach_the_match();
-    any_weapon_takes_any_finish();
+    every_weapon_offers_its_own_skins();
     every_look_has_its_own_place();
     menus_show_the_world_behind();
     blurred_worlds_are_known();
