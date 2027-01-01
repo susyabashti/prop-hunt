@@ -162,7 +162,13 @@ def shirt_pieces(q, B, rig, paint, edge, count=4200, pocket=None, over=(0.0, 0.0
     ra, rr, rd = sew.nearest(x, m, arm, round_, down)
     lab = (m[:, 1] > neck[1] + 0.010).astype(int)
     lab = np.where(ra > 0.45, np.where(m[:, 0] > 0, 2, 5) + np.digitize(rr, (-0.060, 0.060)), lab)
-    w = sew.nearest(x, y, W)[0]
+    w = np.array(sew.nearest(x, y, W)[0])
+    # where a sleeve lies against the body, its elbow must not follow the chest
+    below = np.array([n.startswith(("lowerarm", "hand")) for n in names])
+    trunk = np.array([n.startswith(("spine", "pelvis", "clavicle", "neck", "thigh")) for n in names])
+    k = (w[:, below].sum(1) > 0.05) & (w[:, trunk].sum(1) > 0)
+    w[np.ix_(k, trunk)] = 0
+    w[k] /= w[k].sum(1, keepdims=True)
     out = [a.Piece("shirt", y, T, h, a.tidy(lab, T), paint, 1.0, [(2, 3), (3, 4), (5, 6), (6, 7)], W=w)]
     v, f = sew.rim(y, T, c.normals(y, T), 0.0060)
     mid = v[f].mean(1)

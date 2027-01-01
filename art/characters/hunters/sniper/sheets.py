@@ -217,7 +217,7 @@ def p_trousers(t, B):
     d = np.where(t.N[:, 0] * x > -0.02, CARGO(u, z, B), 9)
     k.lap(np.where(d > 0.002, side, -9), z, 0.0008)
     k.lap(np.where((z > fork) & ~front, x, -9), z, 0.0008)  # the seam behind
-    inseam = np.where(low & (t.N[:, 0] * x < 0), t.seam, 9)
+    inseam = np.where(low & (t.N[:, 0] * x < 0), side, 9)  # straight, unlike the edge of the panels in the light mesh
     k.cut(inseam, 0.0013, 0.0008, 0.40).sew(inseam, z, 0.0026).sew(inseam, z, 0.0074)
     # the fly: his left side lies over the right one, held by a bent double row of stitches
     f = np.where(front & (z > fork), x, 9)
