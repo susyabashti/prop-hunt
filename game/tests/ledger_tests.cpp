@@ -5,6 +5,8 @@
 #include "net/client.h"
 #include "net/local_link.h"
 #include "net/server.h"
+#include "play/hunters.h"
+#include "play/wardrobe.h"
 #include "progress/ledger.h"
 
 using namespace ph;
@@ -122,6 +124,7 @@ void the_server_says_who_earned_what() {
     options.rules.round_over_seconds = 1, options.rules.last_catch_seconds = 0;
     Vouching link(network.server(), {71, 0, 73, 73});  // The third one comes back as the fourth.
     Server server(link, options);
+    for (const uint64_t account : {71, 73}) server.expect(account, {.name = "Somebody"});
     std::vector<std::unique_ptr<Client>> people;
     const auto join = [&] {
         people.push_back(std::make_unique<Client>(network.join(), Hello{.name = "Somebody"}));
@@ -160,11 +163,77 @@ void the_server_says_who_earned_what() {
     CHECK(all.back().match == 2 && all.back().deeds.round == 1, "match %d, round %d", all.back().match, all.back().deeds.round);
 }
 
+// Nobody is who they say they are, but who the service says.
+void nobody_shows_off_what_is_not_theirs() {
+    std::string error;
+    const std::vector<HunterKind> hunters = load_hunter_kinds(PH_CONTENT, error);
+    Progress owned;
+    owned.level = 12;
+    owned.items = {{"ak-47", "plaza-tile", 0.2137f, 5, kToday}};
+    LocalNetwork network;
+    ServerOptions options;
+    options.bots = false;
+    Vouching link(network.server(), {71, 73, 75, 0});
+    Server server(link, options);
+    server.expect(71, {"Ada #4821", owned.honours(), false, [&](Outfit& outfit) { take_off_unowned(outfit, owned, hunters); }});
+    server.expect(73, {.name = "Otto #0055", .silent = true});
+    const size_t ak = size_t(find_weapon("ak-47")), karambit = size_t(find_weapon("karambit"));
+    Hello boast{.name = "King of all", .honours = {.level = 40}};
+    boast.outfit.hunter = "strongman";
+    boast.outfit.weapons[ak] = {.id = "plaza-tile", .wear = 0.2137f};
+    boast.outfit.weapons[karambit] = {.id = "plaza-tile", .wear = 0.01f};
+    boast.outfit.gloves = {.id = "nothing-like-it"};
+    boast.outfit.prop.which[0] = uint8_t(prop_parts(PropPart(0)).size() - 1);
+    std::vector<std::unique_ptr<Client>> people;
+    const auto wait = [&](int steps) {
+        for (int t = 0; t < steps; ++t) {
+            network.advance(1.0 / 60);
+            server.step();
+            for (auto& p : people) p->advance(1.0 / 60, [] { return Input{}; });
+        }
+    };
+    for (int i = 0; i < 4; ++i) people.push_back(std::make_unique<Client>(network.join(), boast)), wait(30);
+    Client &ada = *people[0], &otto = *people[1], &unknown = *people[2], &kit = *people[3];
+    CHECK(server.people() == 3 && unknown.state() == Client::State::kRefused && unknown.refusal() == Refusal::kElsewhere, "somebody came whom the service did not send");
+    const auto check = [&](const char* when) {
+        const RosterRow& row = kit.roster()[size_t(ada.player())];
+        const Outfit& seen = kit.kit(ada.player()).outfit;
+        CHECK(row.name == "Ada #4821" && row.honours.level == 12, "%s: %s of level %d", when, row.name.c_str(), row.honours.level);
+        CHECK(seen.weapons[ak].id == "plaza-tile" && std::abs(seen.weapons[ak].wear - 0.2137f) < 0.003f, "%s: what is theirs is gone", when);
+        CHECK(seen.weapons[karambit].id.empty() && seen.gloves.id.empty() && seen.prop == PropLook{} && seen.hunter == hunters[0].id, "%s: they wear what is not theirs", when);
+    };
+    check("at first");
+    ada.wish({.outfit = boast.outfit, .honours = boast.honours}), wait(30);
+    check("after asking again");
+    CHECK(kit.roster()[size_t(kit.player())].name == "King of all" && kit.roster()[size_t(kit.player())].honours.level == 40, "without an account anybody is who they say");
+
+    // Something new from a barrel.
+    owned.items.push_back({"karambit", "plaza-tile", 0.01f, 5, kToday});
+    server.expect(71, {"Ava #4821", owned.honours(), false, [&](Outfit& outfit) { take_off_unowned(outfit, owned, hunters); }}), wait(30);
+    CHECK(kit.kit(ada.player()).outfit.weapons[karambit].id == "plaza-tile" && kit.roster()[size_t(ada.player())].name == "Ava #4821", "others do not see what is new");
+
+    // Who may not speak is not heard, and does not learn it.
+    const auto heard = [&](Client& from, Client& by) {
+        server.match().set_side(from.player(), 0), server.match().set_side(by.player(), 0);
+        from.talk({.first = true, .sound = Bytes(20, 1)}), wait(30);
+        return !by.take_talk().empty();
+    };
+    CHECK(heard(ada, kit) && !heard(otto, kit), "who is heard");
+
+    ada.say({uint8_t(otto.player()), Remark::kInsults}), ada.say({uint8_t(kit.player()), Remark::kCheating}), ada.say({uint8_t(ada.player()), Remark::kName}), kit.say({uint8_t(otto.player()), Remark::kName}), wait(30);
+    const std::vector<Server::Said> said = server.take_said();
+    CHECK(said.size() == 1 && said[0].by == 71 && said[0].about == 73 && said[0].what == Remark::kInsults && said[0].facts.starts_with("round="), "%zu were passed on", said.size());
+
+    server.throw_out(73, Refusal::kBanned), wait(90);
+    CHECK(otto.state() == Client::State::kRefused && otto.refusal() == Refusal::kBanned && server.people() == 2 && !server.person(otto.player()), "they are still here");
+}
+
 }  // namespace
 
 int main() {
     rounds_add_up();
     orders_are_checked();
     the_server_says_who_earned_what();
+    nobody_shows_off_what_is_not_theirs();
     return report();
 }

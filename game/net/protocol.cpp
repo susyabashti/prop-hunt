@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace ph {
 namespace {
@@ -175,6 +176,21 @@ bool read_wish(BitReader& in, Wish& w) {
     read_outfit(in, w.outfit);
     read_honours(in, w.honours);
     return in.ok() && w.side <= 1;
+}
+
+const char* remark_id(Remark r) {
+    static const char* const ids[] = {"cheating", "insults", "name", "spoiling", "avoid"};
+    static_assert(std::size(ids) == size_t(Remark::kCount));
+    return ids[size_t(r)];
+}
+Bytes write_say(const Say& s) {
+    BitWriter out = begin(FromPlayer::kSay);
+    out.bits(s.about, 4), out.bits(uint32_t(s.what), 3);
+    return out.bytes();
+}
+bool read_say(BitReader& in, Say& s) {
+    s.about = uint8_t(in.bits(4)), s.what = Remark(in.bits(3));
+    return in.ok() && s.about < kMaxPlayers && s.what < Remark::kCount;
 }
 
 Bytes write_inputs(const InputPacket& p) {

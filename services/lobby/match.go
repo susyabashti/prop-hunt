@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -20,6 +21,10 @@ import (
 type wanted struct {
 	Map      string
 	TeamSize int
+	Official bool // It pays.
+
+	results string // The file that says what everyone did. Only for an official one.
+	told    func() // There is something new in it.
 }
 
 // match is one running match server.
@@ -28,9 +33,18 @@ type match interface {
 	version() uint32 // Of the messages it understands. Games of another version cannot join.
 	key() matchKey
 	people() int // Connected right now.
+	tell(word string)
 	stop()
 	done() <-chan struct{} // Closed once it has ended.
 }
+
+// Words for the match server. prop-server reads them line by line: see platforms/server/main.cpp.
+
+// wordOnPlayer says who an account is and what they own. So nobody can show others a name, a level or a skin that is not theirs.
+func wordOnPlayer(a account) string {
+	return fmt.Sprintf("player %x %d %x %x", a.ID, a.NoVoice.Unix(), a.fullName(), a.Progress)
+}
+func wordOut(id int64, why string) string { return fmt.Sprintf("out %x %s", id, why) }
 
 var errPortTaken = errors.New("port taken")
 
@@ -54,6 +68,10 @@ type localMatch struct {
 	count  atomic.Int32
 	cmd    *exec.Cmd
 	ended  chan struct{}
+	told   func()
+
+	mu sync.Mutex
+	in io.Writer
 }
 
 func (m *localMatch) address() netip.AddrPort { return m.at }
@@ -61,6 +79,12 @@ func (m *localMatch) version() uint32         { return m.proto }
 func (m *localMatch) key() matchKey           { return m.secret }
 func (m *localMatch) people() int             { return int(m.count.Load()) }
 func (m *localMatch) done() <-chan struct{}   { return m.ended }
+
+func (m *localMatch) tell(word string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	fmt.Fprintln(m.in, word) // Fails only if the match is over.
+}
 
 func (m *localMatch) stop() {
 	m.cmd.Process.Signal(syscall.SIGTERM)
@@ -78,9 +102,13 @@ const exitPortTaken = 3
 
 // start returns once players can connect, which takes a few seconds: the server works out the bots' paths first.
 func (s *localStarter) start(ctx context.Context, w wanted, port uint16) (match, error) {
-	m := &localMatch{at: netip.AddrPortFrom(s.public, port), secret: newMatchKey(), ended: make(chan struct{})}
-	m.cmd = exec.Command(s.program, "--watched", "--content", s.content, "--map", w.Map,
-		"--team", strconv.Itoa(w.TeamSize), "--address", s.public.String(), "--port", strconv.Itoa(int(port)))
+	m := &localMatch{at: netip.AddrPortFrom(s.public, port), secret: newMatchKey(), ended: make(chan struct{}), told: w.told}
+	args := []string{"--watched", "--content", s.content, "--map", w.Map,
+		"--team", strconv.Itoa(w.TeamSize), "--address", s.public.String(), "--port", strconv.Itoa(int(port))}
+	if w.results != "" {
+		args = append(args, "--results", w.results)
+	}
+	m.cmd = exec.Command(s.program, args...)
 	m.cmd.Stderr = os.Stderr
 	m.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // So that Ctrl-C here does not end the matches at once.
 	in, err := m.cmd.StdinPipe()
@@ -96,6 +124,7 @@ func (s *localStarter) start(ctx context.Context, w wanted, port uint16) (match,
 	}
 	// The key goes through the pipe, because everyone on the machine can read a program's arguments. The pipe then stays
 	// open: when it closes, the match server knows that nobody watches it any more.
+	m.in = in
 	fmt.Fprintln(in, hex.EncodeToString(m.secret[:]))
 
 	ready := make(chan struct{})
@@ -127,7 +156,8 @@ func (s *localStarter) start(ctx context.Context, w wanted, port uint16) (match,
 	}
 }
 
-// listen reads what the match server says about itself: "ready 15", then "people 3" whenever that changes.
+// listen reads what the match server says about itself: "ready 15", then "people 3" whenever that
+// changes, and "results 1" when it has written down what everyone did in a round.
 func (m *localMatch) listen(out io.Reader, ready chan struct{}) {
 	open := true
 	lines := bufio.NewScanner(out)
@@ -146,6 +176,10 @@ func (m *localMatch) listen(out io.Reader, ready chan struct{}) {
 			}
 		case "people":
 			m.count.Store(int32(n))
+		case "results":
+			if m.told != nil {
+				m.told()
+			}
 		}
 	}
 }

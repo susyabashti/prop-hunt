@@ -65,6 +65,7 @@ add_library(game STATIC
   play/smoke.cpp
   play/stand_ins.cpp
   play/weapon_stage.cpp
+  play/wardrobe.cpp
   play/weapon_view.cpp
   progress/honours.cpp
   progress/ledger.cpp
@@ -161,6 +162,7 @@ add_test(NAME progress COMMAND progress_tests)
 
 add_executable(ledger_tests tests/ledger_tests.cpp)
 target_link_libraries(ledger_tests PRIVATE game)
+target_compile_definitions(ledger_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 add_test(NAME ledger COMMAND ledger_tests)
 
 add_executable(online_tests tests/online_tests.cpp)

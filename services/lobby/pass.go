@@ -33,7 +33,8 @@ func newMatchKey() matchKey {
 	return k
 }
 
-func newPass(server netip.AddrPort, version uint32, key matchKey, now time.Time) ([]byte, error) {
+// newPass also names the account that it is for, where only the match server can read it.
+func newPass(server netip.AddrPort, version uint32, key matchKey, account int64, now time.Time) ([]byte, error) {
 	if !server.Addr().Is4() {
 		return nil, fmt.Errorf("%s is not an IPv4 address", server)
 	}
@@ -58,7 +59,8 @@ func newPass(server netip.AddrPort, version uint32, key matchKey, now time.Time)
 	private = le.AppendUint32(private, silenceSeconds)
 	private = address(private)
 	private = append(private, keys...)
-	private = append(private, make([]byte, userDataBytes)...)
+	private = le.AppendUint64(private, uint64(account)) // SocketServer::account reads it.
+	private = append(private, make([]byte, userDataBytes-8)...)
 	private = private[:privateBytes-chacha20poly1305.Overhead]
 
 	bound := append([]byte{}, passVersion...)

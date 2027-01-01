@@ -12,6 +12,8 @@ constexpr float kTalksPerStep = 55.f / kStepsPerSecond;
 constexpr float kMostTalksAtOnce = 25;
 constexpr Tick kTalkShows = kStepsPerSecond / 4;  // How long the mark beside a name stays after the last one.
 
+constexpr int kMostSaid = 40;                     // By one player, about everybody together.
+
 constexpr Tick kPieceEvery = 3;                   // Steps. That is 20 KB a second, and a whole replay in little more than one.
 
 const char* const kBotNames[] = {"Clementine", "Buck", "Juniper", "Silas", "Marigold", "Hank", "Opal", "Wyatt", "Hazel", "Otis", "Dolly", "Amos"};
@@ -44,6 +46,7 @@ int Server::seat_of(PeerId peer) const {
 }
 
 void Server::step() {
+    std::erase_if(leaving_, [&](const auto& l) { return match_.now() >= l.second && (link_.drop(l.first), true); });
     happenings_.clear();
     link_.receive(happenings_);
     for (const ServerLink::Happening& h : happenings_) {
@@ -74,6 +77,7 @@ void Server::step() {
     match_.step(inputs);
     recorder_.watch(match_, inputs);
     deeds_.watch(match_, inputs, people());
+    watch_forms();
     give_out_replays();
     give_out_deeds();
     for (int i = 0; i < kMaxPlayers; ++i)
@@ -165,8 +169,9 @@ void Server::read(PeerId peer, const Bytes& bytes) {
         Player& p = match_.players()[size_t(player)];
         p.ready = wish.ready;
         p.wants_rematch = wish.rematch && match_.round().stage == Stage::kMatchOver;
-        outfits_[size_t(player)] = wish.outfit;
-        s.honours = wish.honours;
+        s.asked = wish.outfit;
+        if (!s.account) s.honours = wish.honours;
+        wear(player);
         if (allowed(wish.loadout) && !(wish.loadout == p.loadout)) {
             p.loadout = wish.loadout;
             // Hunters may still change their mind while they wait.
@@ -176,6 +181,72 @@ void Server::read(PeerId peer, const Bytes& bytes) {
     } else if (kind == FromPlayer::kTalk) {
         Talk talk;
         if (read_talk(in, talk)) pass_on(player, talk);
+    } else if (kind == FromPlayer::kSay) {
+        Say say;
+        if (read_say(in, say)) listen(player, say);
+    }
+}
+
+// --- People with an account ---
+
+void Server::expect(uint64_t account, Guest guest) {
+    guests_[account] = std::move(guest);
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        if (seats_[size_t(i)].account != account || !account) continue;
+        match_.players()[size_t(i)].name = clean_name(guests_[account].name);
+        seats_[size_t(i)].honours = guests_[account].honours;
+        wear(i);
+    }
+}
+
+void Server::throw_out(uint64_t account, Refusal why) {
+    if (!account) return;
+    guests_.erase(account);
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        Seat& s = seats_[size_t(i)];
+        if (s.account != account) continue;
+        if (s.here) {
+            link_.send(s.peer, write_refused(why), Delivery::kInOrder);
+            leaving_.push_back({s.peer, match_.now() + kStepsPerSecond});  // Once they have heard why.
+        }
+        match_.remove_player(i);
+        s = {};
+    }
+}
+
+// Puts on what they asked for, as far as it is theirs.
+void Server::wear(int player) {
+    const Seat& s = seats_[size_t(player)];
+    Outfit outfit = s.asked;
+    if (s.account) {
+        const auto guest = guests_.find(s.account);
+        if (guest != guests_.end() && guest->second.dress) guest->second.dress(outfit);
+        else outfit = {};
+    }
+    outfits_[size_t(player)] = std::move(outfit);
+}
+
+void Server::listen(int player, const Say& say) {
+    Seat& s = seats_[size_t(player)];
+    const Seat& other = seats_[say.about];
+    if (!s.account || !other.account || say.about == player || ++s.says > kMostSaid) return;
+    const Score& score = match_.players()[say.about].score;
+    const Stage stage = match_.round().stage;
+    const bool going_on = stage == Stage::kHiding || stage == Stage::kHunt || stage == Stage::kFrenzy;  // Otherwise it is in the sums already.
+    const DeedWatcher::Aim aim = going_on ? deeds_.aim(say.about) : DeedWatcher::Aim{};
+    const auto fact = [](const char* name, int value) { return std::string(" ") + name + "=" + std::to_string(value); };
+    said_.push_back({s.account, other.account, say.what, match_count_,
+                     "round=" + std::to_string(match_.round().round) + fact("catches", score.pops) + fact("hits", other.hits + aim.hits) + fact("shots", other.shots + aim.shots) +
+                         fact("decoys", score.decoys_popped) + fact("survived", score.rounds_survived) + fact("hidden", score.ticks_survived / kStepsPerSecond)});
+}
+
+void Server::watch_forms() {
+    const Stage stage = match_.round().stage;
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        Seat& s = seats_[size_t(i)];
+        const Actor& a = match_.players()[size_t(i)].actor;
+        if (stage == Stage::kHiding) s.forms.clear();
+        else if ((stage == Stage::kHunt || stage == Stage::kFrenzy) && s.account && a.alive && a.team == Team::kProps && a.form >= 0) ++s.forms[a.form];
     }
 }
 
@@ -184,6 +255,7 @@ void Server::pass_on(int player, Talk& talk) {
     Seat& s = seats_[size_t(player)];
     if (s.talk_left < 1) return;
     s.talk_left -= 1;
+    if (const auto guest = guests_.find(s.account); guest != guests_.end() && guest->second.silent) return;
     s.talked_at = match_.now();
     std::array<Player, kMaxPlayers>& players = match_.players();
     players[size_t(player)].talking = true;
@@ -200,6 +272,11 @@ void Server::welcome(PeerId peer, const Hello& hello) {
     int player = -1;
     bool fresh = false;
     const uint64_t account = link_.account(peer);
+    const auto guest = guests_.find(account);
+    if (account && guest == guests_.end()) {
+        link_.send(peer, write_refused(Refusal::kElsewhere), Delivery::kInOrder);
+        return;
+    }
     // Someone coming back to the place that was kept for them. An account has one place, whatever their game remembers.
     for (int i = 0; i < kMaxPlayers; ++i) {
         const Seat& s = seats_[size_t(i)];
@@ -214,7 +291,7 @@ void Server::welcome(PeerId peer, const Hello& hello) {
         s.last_roster.clear();
         s.told_kits = {};
     } else {
-        const std::string name = clean_name(hello.name);
+        const std::string name = clean_name(guest != guests_.end() ? guest->second.name : hello.name);
         player = match_.add_player(name);
         if (player < 0) {
             // A bot gives up its place, on the side with fewer people.
@@ -247,11 +324,12 @@ void Server::welcome(PeerId peer, const Hello& hello) {
     s.peer = peer;
     s.account = account;
     s.newest_input = match_.now();
-    s.honours = hello.honours;
+    s.honours = guest != guests_.end() ? guest->second.honours : hello.honours;
+    s.asked = hello.outfit;
     s.knowledge = std::make_unique<Knowledge>(sight_, uint32_t(random_bits()));
     Player& p = match_.players()[size_t(player)];
     p.connected = true;
-    outfits_[size_t(player)] = hello.outfit;
+    wear(player);
     if (allowed(hello.loadout)) p.loadout = hello.loadout;
     if (fresh && p.actor.alive && p.actor.team == Team::kHunters) give_weapons(p.actor, p.loadout);
     link_.send(peer, write_welcome({uint8_t(player), s.token, match_.map().id, fingerprint(match_.map()), match_.rules()}), Delivery::kInOrder);
@@ -367,8 +445,17 @@ void Server::give_out_deeds() {
         const int round = match_.round().round;
         if (round <= last_round_) ++match_count_;  // Also after one that everybody left before its end.
         last_round_ = round;
-        for (int i = 0; i < kMaxPlayers; ++i)
-            if (const Seat& s = seats_[size_t(i)]; s.person && s.account) earned_.push_back({s.account, match_count_, deeds_.deeds(i)});
+        for (int i = 0; i < kMaxPlayers; ++i) {
+            Seat& s = seats_[size_t(i)];
+            if (!s.person || !s.account) continue;
+            const int side = match_.players()[size_t(i)].side;
+            const auto longest = std::max_element(s.forms.begin(), s.forms.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+            earned_.push_back({s.account, match_count_, deeds_.deeds(i), match_.round().wins[size_t(side)], match_.round().wins[size_t(1 - side)],
+                               longest == s.forms.end() ? "" : form_table()[size_t(longest->first)].id});
+            const DeedWatcher::Aim aim = deeds_.aim(i);
+            if (round == 1) s.shots = s.hits = 0;
+            s.shots += aim.shots, s.hits += aim.hits;
+        }
     }
     for (int i = 0; i < kMaxPlayers; ++i) {
         Seat& s = seats_[size_t(i)];
