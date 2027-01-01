@@ -2132,7 +2132,7 @@ void everything_earned_is_listed() {
         std::string wanted;
         for (const Belonging& b : found(all, {}))
             if (paints >> int(b.paint) & 1) wanted += (wanted.empty() ? "" : ", ") + b.name;
-        is({.paints = paints}, wanted.c_str(), "those rarities");
+        is({.paints = uint8_t(paints)}, wanted.c_str(), "those rarities");
     }
     for (const char* words : {"ak", "AK-47", "ak47", "rifle", "  Ak  "}) is({.words = words}, "Emerald, Kraken’s Toll", words);
     for (const char* words : {"kraken", "kraken's", "KRAKEN’S", "krakens to", "ak kraken", "toll ak", "ak factory"}) is({.words = words}, "Kraken’s Toll", words);
