@@ -18,9 +18,9 @@ struct NamedPicture {
     float width, height;
 };
 const NamedPicture kPictures[] = {           // The first is in slot 1. The maps keep their places.
-    {"map-village-plaza.jpg", 1600, 1000},
-    {"map-toy-workshop.jpg", 1600, 1000},
-    {"map-harbor-tavern.jpg", 1600, 1000},
+    {"map-village-plaza.jpg", 1920, 1200},
+    {"map-toy-workshop.jpg", 1920, 1200},
+    {"map-harbor-tavern.jpg", 1920, 1200},
     {"map-rats-kitchen.jpg", 1600, 1000},
     {"map-redrock-gulch.jpg", 1600, 1000},
     {"map-rivals-baths.jpg", 1600, 1000},
