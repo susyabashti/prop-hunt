@@ -179,10 +179,13 @@ def corner_uv(o):
 class Texels:
     """What a painter gets: the texels of one piece, with the detailed surface looked up under each of them."""
 
-    def __init__(self, P, piece, edge, panel):
+    def __init__(self, P, piece, edge, panel, facing=None):
         self.P, self.piece, self.panel = P, piece, panel
         h = piece.hi
-        t = h.setdefault("tree", cKDTree(h["x"]))
+        if h.get("by_facing"):  # tight folds: a point that faces another way counts as this much farther off, so none is taken from the next fold
+            t, P = cKDTree(np.hstack([h["x"], h["by_facing"] * h["N"]])), np.hstack([P, h["by_facing"] * facing])
+        else:
+            t = h.setdefault("tree", cKDTree(h["x"]))
         d, i = t.query(P, k=8, workers=4)
         w = np.exp(-(d / np.maximum(0.62 * d[:, 4:5], 1e-5)) ** 2) + 1e-9  # smooth between the points, no blocks
         self.i, self.w = i, (w / w.sum(1, keepdims=True)).astype(np.float32)
@@ -248,6 +251,7 @@ def paint(o, S, L, pieces, res):
     img, mask = tex.raster(uv, np.arange(n * 3).reshape(-1, 3), vals, res)
     P, sid, lid = img[..., :3], np.rint(img[..., 3]).astype(int), np.rint(img[..., 4]).astype(int)
     N = np.zeros_like(P)
+    face = tex.raster(uv, np.arange(n * 3).reshape(-1, 3), c.normals(X.reshape(-1, 3), F.reshape(-1, 3))[F].astype(np.float32), res)[0] if any(p.hi.get("by_facing") for p in pieces) else None
     color, rough, metal, height = np.zeros_like(P), np.full((res, res), 0.8, np.float32), np.zeros((res, res), np.float32), np.zeros((res, res), np.float32)
     number, strong = np.zeros((res, res), np.float32), np.zeros((res, res), np.float32)  # which fabric, and how strong
     p0 = 0
@@ -257,7 +261,7 @@ def paint(o, S, L, pieces, res):
             hem, seam = seams(p)
             seam = straight(seam)
             d = [cKDTree(q).query(P[m], workers=4)[0].astype(np.float32) if len(q) else np.full(m.sum(), 9, np.float32) for q in (hem, seam)]
-            t = Texels(P[m], p, None, lid[m] - p0)
+            t = Texels(P[m], p, None, lid[m] - p0, None if face is None else face[m])
             t.at, t.res = m, res  # where these texels are on the sheet, for painters that draw lines on it
             t.hem, t.seam, t.edge = d[0], d[1], np.minimum(*d)
             r = p.paint(t)
