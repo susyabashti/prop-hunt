@@ -67,8 +67,10 @@ add_library(game STATIC
   play/weapon_stage.cpp
   play/wardrobe.cpp
   play/weapon_view.cpp
+  progress/barrels.cpp
   progress/honours.cpp
   progress/ledger.cpp
+  progress/opening.cpp
   progress/posters.cpp
   progress/progress.cpp
   progress/skins.cpp
@@ -127,6 +129,7 @@ add_library(game STATIC
   ui/replay.cpp
   ui/results.cpp
   ui/badges.cpp
+  ui/barrels.cpp
   ui/posters.cpp
   ui/prop_bench.cpp
   ui/rewards.cpp
@@ -139,6 +142,17 @@ add_library(game STATIC
   ui/spoken.cpp
   ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+# What can be won is the same for the game and for our servers, so it is part of both programs and not a file beside them.
+set(lists "// Made by game/CMakeLists.txt from the files in content/rewards.\n#pragma once\n#include <string_view>\nnamespace ph {\n")
+foreach(list Barrels)
+  string(TOLOWER ${list} file)
+  file(READ ${PROJECT_SOURCE_DIR}/content/rewards/${file}.json text)
+  string(APPEND lists "constexpr std::string_view k${list}Json = R\"json(${text})json\";\n")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/rewards/${file}.json)
+endforeach()
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/lists/rewards_lists.h CONTENT "${lists}}  // namespace ph\n" @ONLY)
+target_include_directories(game PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/lists)
 set_source_files_properties(ui/credits_page.cpp PROPERTIES COMPILE_DEFINITIONS PH_VERSION="${PROJECT_VERSION}")
 find_package(Threads REQUIRED)
 target_link_libraries(game PUBLIC Jolt Threads::Threads PRIVATE stb_vorbis opus)

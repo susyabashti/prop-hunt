@@ -67,7 +67,7 @@ void Interface::score_table(Rect r, const HudState& hud, Team team, bool whole_m
         std::vector<Cutout> badges;
         if (whole_match && m.honours.times) badges.push_back(year_badge(2000 + m.honours.year, m.honours.times));
         for (Badge b : m.honours.worn)
-            if (whole_match && b < Badge::kCount) badges.push_back(earned_badge(b));
+            if (whole_match && !badge_kind(b).id.empty()) badges.push_back(earned_badge(b));
         const float marks = 43.f * float(badges.size()) + cross + (!m.connected ? p.measure(lost, small) + 12 : says_muted ? p.measure("Muted", body(14)) + 12 : !whole_match && m.talking ? 28.f : 0.f);
         w = ui_.text_within(name, r.x + 84, y + 13, ends - marks - r.x - 84, letters);
         float after = r.x + 84 + w + 12;

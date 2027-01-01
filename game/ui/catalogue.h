@@ -41,7 +41,8 @@ constexpr PictureId kLogoParts = PH_UI_PICTURE_SLOTS - 17;       // The logo in 
 constexpr PictureId kSmokeFilm = PH_UI_PICTURE_SLOTS - 18;       // A cloud of the game's own smoke, one moment after another. Made by art/effects.
 constexpr PictureId kBarrelSpin = PH_UI_PICTURE_SLOTS - 19;      // That barrel, turning. Made by art/badges.
 constexpr PictureId kWantedPosters = PH_UI_PICTURE_SLOTS - 20;   // Their papers, portraits and stamp. Made by art/posters.
-constexpr PictureId kLastFreePicture = kWantedPosters - 1;
+constexpr PictureId kBarrels = PH_UI_PICTURE_SLOTS - 21, kBarrelBadges = PH_UI_PICTURE_SLOTS - 22;  // One of each of progress/barrels.h. Made by art/barrels, and by art/badges.
+constexpr PictureId kLastFreePicture = kBarrelBadges - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
@@ -59,7 +60,8 @@ struct Cutout {
 Cutout level_badge(int level);
 Cutout level_large(int level);             // The same, for the moment it is reached. Only there once pictures_of_level has been loaded.
 Cutout mastery_badge(int level);          // The same one for every weapon.
-Cutout earned_badge(Badge badge);
+Cutout earned_badge(Badge badge);         // Those of barrels too.
+Cutout barrel_look(int barrel);           // A place in barrel_kinds(). -1 is the one of the logo.
 Cutout year_badge(int year, int times);   // It is drawn anew for every year, and has other stones each time it is earned.
 Cutout light_shafts();                    // Of kLight: shafts of light from the middle,
 Cutout light_streak();                    // the streak that a bright light leaves in a film camera,

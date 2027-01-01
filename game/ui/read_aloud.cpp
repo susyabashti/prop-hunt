@@ -169,7 +169,7 @@ std::string Interface::words_for_place() const {
             if (hud_) add_words(out, spoken_time(hud_->seconds_left) + " left");
             break;
         case Screen::kRewards: add_words(out, words_for_rewards()); break;
-        case Screen::kBarrel: add_words(out, box_.asked >= 0 ? "One moment" : box_.hunter >= 0 ? "A new Hunter is in it. Pop it to see who it is" : "Three smaller barrels are in it. Pop them, and keep one of the skins"); break;
+        case Screen::kBarrel: add_words(out, words_for_barrel()); break;
         case Screen::kYear: add_words(out, words_about_year()); break;
         case Screen::kInventory: add_words(out, words_for_inventory()); break;
         case Screen::kMatch: return hud_ ? words_for_stage(*hud_) : "";
@@ -280,7 +280,7 @@ std::string Interface::words_for_pay() const {
 std::string Interface::words_for_rewards() const {
     if (rewards_page_ == RewardsPage::kMastery) return "Mastery";
     if (rewards_page_ == RewardsPage::kWanted) return "Wanted posters. A new one comes every day, and a big one every week";
-    if (rewards_page_ == RewardsPage::kWall) return "Badges. You have " + std::to_string(std::count_if(progress.badge_days.begin(), progress.badge_days.end(), [](int day) { return day > 0; })) + " of " + std::to_string(kBadges) + ". Choose up to three for your name card";
+    if (const std::vector<Badge> wall = all_badges(); rewards_page_ == RewardsPage::kWall) return "Badges. You have " + std::to_string(std::count_if(wall.begin(), wall.end(), [&](Badge b) { return progress.has(b); })) + " of " + std::to_string(wall.size()) + ". Choose up to three for your name card";
     std::string out = "Level " + std::to_string(progress.level);
     if (progress.level < kTopLevel) add_words(out, grouped(xp_to_next(progress.level) - progress.xp) + " XP to level " + std::to_string(progress.level + 1));
     const int left = progress.doubled_left(menu_.today);

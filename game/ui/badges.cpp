@@ -58,7 +58,7 @@ void Interface::show_rewards(RewardsPage page) {
 
 void Interface::to_rewards(RewardsPage page) {
     rewards_page_ = page;
-    track_ = {}, carry_ = {};
+    track_ = {}, carry_ = {}, wall_ = {};
     ui_.forget_focus();
     if (page == RewardsPage::kWanted) open_posters(), ui_.set_focus(Ui::id("poster", 0));
     else if (page == RewardsPage::kWall) ui_.set_focus(Ui::id("badge", 0));
@@ -104,8 +104,9 @@ void Interface::name_card(Rect r) {
     }
     for (int i = 0; i < Honours::kWorn; ++i) {
         const Badge b = progress.worn[size_t(i)];
-        const Cutout badge = b < Badge::kCount ? earned_badge(b) : Cutout();
-        place(Ui::id("card-badge", i), 78, b < Badge::kCount ? &badge : nullptr, b < Badge::kCount ? badge_kind(b).name : "Choose a badge");
+        const bool there = progress.has(b);
+        const Cutout badge = there ? earned_badge(b) : Cutout();
+        place(Ui::id("card-badge", i), 78, there ? &badge : nullptr, there ? badge_kind(b).name : "Choose a badge");
     }
     if (chosen) then_ = [this] {
         ui_.cue(Cue::kTab);
@@ -125,10 +126,16 @@ std::string Interface::words_about_badge(Badge b) const {
 void Interface::badge_wall() {
     Painter& p = ui_.paint;
     std::string words = "Choose up to three for your name card";
-    for (int i = 0; i < kBadges; ++i) {
-        const Badge b = Badge(i);
+    const std::vector<Badge> all = all_badges();
+    std::vector<WidgetId> ids;
+    for (size_t i = 0; i < all.size(); ++i) ids.push_back(Ui::id("badge", int(i)));
+    constexpr Rect kWall{92, 112, 976, 720};
+    const std::vector<Rect> places = scrolled_rows(wall_, Ui::id("wall-scroll"), ids, -1, kWall, kAcross, {224, 208}, 14);
+    p.push_clip(kWall);
+    for (int i = 0; i < int(all.size()); ++i) {
+        const Badge b = all[size_t(i)];
         const bool has = progress.has(b), worn = std::find(progress.worn.begin(), progress.worn.end(), b) != progress.worn.end();
-        const float2 middle{212 + 240 * float(i % kAcross), 228 + 220 * float(i / kAcross)};
+        const float2 middle = places[size_t(i)].centre();
         const WidgetId id = Ui::id("badge", i);
         const Press press = ui_.press(id, around(middle, 196, 204));
         ui_.focus_ring(around(middle, 196, 204), 36, press.focus);
@@ -143,9 +150,11 @@ void Interface::badge_wall() {
         if (press.clicked && has) {
             ui_.cue(worn ? Cue::kOff : Cue::kOn);
             progress.wear(b);
-            order(std::string("wear ") + badge_kind(b).id);
+            order("wear " + badge_kind(b).id);
         }
     }
+
+    p.pop();
 
     // The badge of the year has a place of its own.
     const Rect panel{1084, 128, 290, 620};
@@ -228,11 +237,6 @@ std::vector<Interface::News> Interface::news_of_match() const {
     const MatchPay& pay = progress.match;
     std::vector<News> all;
     for (Badge b : pay.badges) all.push_back({.name = badge_kind(b).name, .what = "New badge", .badge = earned_badge(b)});
-    for (int l : pay.reached)                      // Nobody knows who a new Hunter is until their barrel is open.
-        if (progress.brings_stranger(l)) {
-            const int who = hunter_at(l);
-            all.push_back({.name = who < 0 ? "Who is it?" : hunter_kinds[size_t(who)].name, .what = "New Hunter", .hunter = true, .who = who});
-        }
     for (const PropGift& g : pay.gifts) all.push_back({.name = prop_parts(g.part)[size_t(g.which)].name, .what = "New, " + gift_words(g), .gift = g});
     // Posters that are done, and last those that came closer.
     std::vector<News> closer;

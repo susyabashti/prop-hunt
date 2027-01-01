@@ -79,7 +79,6 @@ public:
     void show_pay(bool finished);                 // From the scores of a match to what it paid. `finished` skips the counting.
     void show_rise(float age);                    // There, so many seconds into the first new level that the match brought.
     void show_barrel(int popped, int keep = -1);  // On its screen: so many of the three are open, and one may be kept already.
-    void show_stranger(bool met);                 // On the same screen: the barrel with a new Hunter in it, or them.
     void show_rewards(RewardsPage page);
     void show_inventory(const Wanted& wanted, int look = -1);  // And one of what it lists, large.
     void open_friends(bool join, std::string_view code = {});
@@ -250,7 +249,6 @@ private:
     void rarity_marks(Rarity r, float x, float y, Align align, bool scene = false);
     void tick(float2 at);                         // Yellow, at the corner of something that is chosen or done.
     void hunter_face(int hunter, Rect r, float radius);  // -1 for one that nobody knows yet.
-    int hunter_at(int level) const;               // The Hunter who came with it, a place in `hunter_kinds`. -1 while nobody knows, or if none does.
     bool barrel_button(Rect r, bool main = true);
     void level_card();                            // In the main menu.
     struct PayLine {
@@ -269,18 +267,31 @@ private:
     void to_rewards(RewardsPage page);
     void level_page();
     void level_track();
+    // --- barrels.cpp ---
     void open_box();
-    bool find_stranger();
-    std::string opens() const;                    // The order for a barrel, with what the player carries.
+    void take_surprise();
+    void take_barrel(int barrel);
+    void make_ready();
     void wait_for_barrel();
     void next_box();
     void barrel();
-    bool closed_barrel(WidgetId id, Rect r, float later);
-    void stranger();
-    void meet_stranger();
+    void choose_barrel();
+    void show_inside(int barrel);
+    std::vector<Item> inside(int barrel) const;
+    void offered();
+    bool closed_barrel(WidgetId id, Rect r, float later, const Cutout& look);
     void pop_barrel(int which);
     void keep_prize(int which);
     void kept_prize(const Item& item);
+    void new_hunter();
+    bool met_one() const { return box_.comes >= 0 && box_.kept && box_.kept->weapon == kHunterFound; }
+    void about_barrel(float2 at, Align align);
+    void barrel_done(float2 middle);
+    int hunter_with(std::string_view id) const;   // A place in `hunter_kinds`, or -1.
+    std::string title_of(const Item& item) const;  // "MP5 | Emerald", "Hunter | The Lookout".
+    void item_picture(const Item& item, Rect room);
+    std::string words_about_found(int barrel) const;
+    std::string words_for_barrel() const;
     void put_on(int weapon, int look, float wear);  // A skin, and the weapon with it. Below 0 they are gloves.
     void wear(const Item& item);
     void flying_pieces(float2 from, float age, int which);
@@ -531,6 +542,7 @@ private:
         uint32_t kept = 0;                        // What was picked before "Any map".
         Scrolled scrolled;
     } maps_;
+    Scrolled wall_;                               // The badges.
     Scrolled history_;                            // The matches of an account.
     int slot_ = 0;
     struct Carry {                                // The rest of the Loadout.
@@ -588,14 +600,18 @@ private:
         std::vector<int> fresh;                   // Kinds of those that get their stamp now.
     } wall_;
     struct Box {                                  // An opened barrel, and the three smaller ones in it.
+        int barrel = -1;                          // A place in barrel_kinds(). -1 for the skin of a weapon level.
+        std::string surprise{};                   // The weapon that this one is for.
         std::array<float, 3> age = {-1, -1, -1};  // Seconds since each was popped.
         float all = -1;                           // Since the last of them, while they pop by themselves.
         float clock = 0, kept_age = 0;
-        int kept = -1;                            // A place in progress.items.
-        int hunter = -1;                          // Or somebody is in it: a place in `hunter_kinds`. The first `age` is theirs.
+        std::optional<Item> kept{};
+        bool complete = false;                    // That was the last of what is in this barrel.
+        int comes = -1;                           // A Hunter is among the three: a place in `hunter_kinds`.
         float asked = -1;                         // Seconds since our servers were asked what is in it, or below 0.
-        bool again = false;                       // For the second time.
+        WidgetId focus = 0;                       // While they pick a barrel.
     } box_;
+    int looked_at_ = -1;                          // The barrel that they looked at last.
     std::unordered_map<WidgetId, Hop> hops_;      // Of the things on the left.
     float last_chance_ = 0, last_chance_to_ = 0;  // How far the row of weapons is scrolled while Hunters wait, and will be.
     int last_chance_held_ = -1;                   // The weapon it last scrolled to.

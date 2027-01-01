@@ -39,7 +39,7 @@ std::string rest_of(const Belonging& b) { return b.worn_out() ? wear_text(b.wear
 
 void Interface::open_inventory() {
     things_ = {};
-    carry_ = {.open = true};                      // From the top.
+    carry_ = {.scrolled = {.open = true}};        // From the top.
     sort_things();
 }
 
@@ -59,7 +59,7 @@ void Interface::sort_things() {
     if (has != t.has) t.all = belongings_of(progress, hunter_kinds), t.has = has, t.made = false, t.look = -1;
     if (t.made && t.made_for == t.wanted) return;
     if (t.wanted.type != kAllTypes && std::none_of(t.all.begin(), t.all.end(), [&](const Belonging& b) { return b.type == t.wanted.type; })) t.wanted.type = kAllTypes;
-    if (t.made) carry_ = {.open = true};
+    if (t.made) carry_ = {.scrolled = {.open = true}};
     t.shown = pick_out(t.all, t.wanted);
     t.made = true, t.made_for = t.wanted;
 }

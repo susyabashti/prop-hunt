@@ -2,8 +2,8 @@
 // The numbers are explained in docs/architecture/levels-and-barrels.md.
 //
 //   progress.add(deeds, today);                       // After every round, see sim/deeds.h.
-//   if (progress.barrels) progress.open_barrel(...);  // Three skins to choose from.
-//   progress.keep(1);                                 // The rest are gone.
+//   if (progress.can_open("deep")) progress.open_barrel("deep", carried, chance);  // Three things to choose from.
+//   progress.keep(1, today);                          // The rest are gone.
 //
 // Nothing here knows what time it is or makes up a number by itself, so all of it can be tested, and a server of ours
 // can do the same one day. Until then it is kept on the player's own computer.
@@ -27,8 +27,6 @@ namespace ph {
 constexpr int kTopLevel = 40;
 int xp_to_next(int level);           // From this level to the one after it. Each takes more than the one before.
 bool barrel_at(int level);           // Whether reaching this level pays a barrel.
-constexpr int kFirstStranger = 10, kLastStranger = 25, kStrangerEvery = 5;
-constexpr bool stranger_at(int level) { return level >= kFirstStranger && level <= kLastStranger && level % kStrangerEvery == 0; }  // And whether a new Hunter comes with it.
 
 // A small gift for the player's Prop comes at level 3 and every fifth one after it, other ones on every climb until all have
 // been given.
@@ -52,19 +50,20 @@ struct Week {
     static constexpr int kDouble = 5000, kLimit = 25000, kRest = 4;
 };
 
-// A Hunter who can turn up, and how rare that is.
-struct Stranger {
-    std::string id;
-    Rarity rarity = Rarity::kCommon;
-};
+// What a barrel that waits may be opened as. Only how many wait of each is saved, and the player chooses when they open one.
+constexpr std::string_view kFromLevel = "level";       // Any barrel.
+constexpr std::string_view kFromPosters = "series";    // Any but the mixed ones.
+constexpr std::string_view kFromHiding = "mixed";      // Only those.
+constexpr std::string_view kHunterFound = "hunter";         // Stands in the place of a weapon's id for a Hunter on offer.
 
 // One skin, of which no other is quite the same.
 struct Item {
-    std::string weapon;              // Its id. Empty for gloves.
+    std::string weapon;              // Its id. Empty for gloves. Never `kHunterFound` once it is kept: see Progress::hunters.
     std::string look;                // The id of the finish or of the pair.
     float wear = 0;                  // Four digits after the point.
     int pattern = 0;                 // 0 to 999. Kept for later: today every skin is painted with the same one.
     int day = 0;                     // When it was earned, in days since 1970.
+    std::string from{};              // The id of the barrel it came out of. Empty for a weapon level, and from before there were different ones.
     bool operator==(const Item&) const = default;
 };
 
@@ -90,8 +89,7 @@ public:
     int level = 1, xp = 0;                             // `xp` counts from the level the player is at.
     int week = 0, week_xp = 0;                         // Which one, and what was earned in it before anything was doubled.
     int matches = 0;                                   // Played to the end.
-    int barrels = 0;                                   // Waiting to be opened.
-    int golden = 0;                                    // The same, with nothing but Rare and Legendary skins in them.
+    std::map<std::string, int, std::less<>> barrels;   // Waiting to be opened, by what they may be opened as.
     int since_legendary = 0;                           // Barrels opened without one.
     struct Mastery {
         int xp = 0;
@@ -106,12 +104,11 @@ public:
     std::map<int, int> years;                          // Badges of the year: how often it was earned in each.
     Posters posters;
     std::vector<Item> items;                           // In the order they were earned.
-    std::vector<std::string> picks;                    // Barrels that a weapon level brought: a weapon's id for three skins for it, or `kHidingSkill`.
-    std::vector<Item> offer;                           // The three of an opened barrel, until one is kept. They survive leaving the game.
+    std::vector<std::string> surprises;                // Ids of weapons that reached a level with a skin for them. It waits as well.
+    std::vector<Item> offer;                           // The three of an opened barrel, or the one surprise, until one is kept. They survive leaving the game.
+    std::map<std::string, int, std::less<>> finished;  // Barrels of which the player has had everything, and since which day. More may have come into them since.
     std::vector<std::string> hunters;                  // The ones that the player met, in that order. A few more are there for everybody, see play/hunters.h.
     std::map<std::string, int, std::less<>> hunter_days;  // When, in days since 1970. Not known for those from before this was kept.
-    int strangers = 0;                                 // Waiting in a barrel. Nobody knows who it is before it is opened.
-    std::string stranger;                              // Who it will be, once somebody stands in front of that barrel.
     MatchPay match;                                    // Not saved.
     bool everything = false;                           // Every skin and Hunter can be used. For trying them out, and never saved.
 
@@ -122,24 +119,29 @@ public:
     int doubled_left(int today) const;                 // XP that will still count double this week.
     float part() const { return level >= kTopLevel ? 1 : float(xp) / float(xp_to_next(level)); }  // Of the way to the next level.
 
-    // Takes a barrel and fills `offer`. One skin is for a weapon in `carried`, one is Fine or better, and none is one the
-    // player already has in as good a condition. `chance` has to be hard to guess.
-    void open_barrel(const std::vector<std::string>& carried, uint64_t chance);
-    // Keeps one of the three. Returns its place in `items`, or -1.
-    int keep(int which, int today);
-    int waiting() const { return barrels + golden + strangers + int(picks.size()) + (offer.empty() ? 0 : 1); }
-
-    // Decides who is in the next barrel with a Hunter in it, from those that the player has not met. The rarer they are,
-    // the later they tend to come. When there are none left, there are skins in it instead, and `stranger` stays empty.
-    void choose_stranger(const std::vector<Stranger>& all, uint64_t chance);
-    // The barrel is open, and they are the player's. Returns who it was.
-    std::string meet_stranger(int today = 0);
+    // --- opening.cpp ---
+    bool can_open(std::string_view barrel) const;      // One waits that may be opened as this.
+    // Takes a barrel and fills `offer`. A mixed one has a skin for each weapon in `carried`, and any other three things that are
+    // in it. What the player lacks comes before what they have. `chance` has to be hard to guess. False if none waits.
+    bool open_barrel(std::string_view barrel, const std::vector<std::string>& carried, uint64_t chance);
+    bool open_surprise(uint64_t chance);               // The first of `surprises`. There is only one skin in it.
+    // Keeps one of those on offer, and returns it. Nothing if there is no such one.
+    std::optional<Item> keep(int which, int today);
+    int barrels_waiting() const;
+    int waiting() const { return barrels_waiting() + int(surprises.size()) + !offer.empty(); }
+    struct Collected {
+        int has = 0, of = 0;
+        bool all() const { return of > 0 && has == of; }
+    };
+    Collected collected(std::string_view barrel) const;  // How much of what is in it the player has, in any condition.
+    bool has(std::string_view weapon, std::string_view look) const;  // In any condition. A Hunter too.
     bool met(std::string_view id) const;
 
     MasteryLevel mastery_of(std::string_view weapon) const;
     int mastery_xp(std::string_view weapon) const;     // All of them, with every level.
     static int mastery_for_catches(int weapon, int catches, bool alone);  // What a weapon gets for so many. Less is counted for a match `alone` with computer players.
-    bool has(Badge b) const { return b < Badge::kCount && badge_days[size_t(b)] > 0; }
+    bool has(Badge b) const { return day_of(b) > 0; }
+    int day_of(Badge b) const;                         // When it was earned. 0 for one that is still to come.
     int count_for(Badge b) const { return b == Badge::kBounty ? catches : b == Badge::kFox ? decoys : has(b); }
     // Puts it beside the player's name, or takes it away. With three there already, the oldest of them goes.
     void wear(Badge b);
@@ -149,9 +151,8 @@ public:
     // at the top count for the next climb. Returns how many times it is in that year, or 0 when they are not at the top.
     int start_again(int today);
     int climbs() const;                                // How often they have done that.
-    // What reaching a level brings to this player: a Hunter and the barrel of level 2 come only the first time.
+    // What reaching a level brings to this player: the barrel of level 2 comes only the first time.
     bool brings_barrel(int at) const { return barrel_at(at) && (at != 2 || !climbs()); }
-    bool brings_stranger(int at) const { return stranger_at(at) && !climbs(); }
     std::optional<PropGift> brings_gift(int at) const { return prop_gift(at, climbs()); }
     // Everybody has the first of each part. The rest follows from the levels that were reached, so it is not saved.
     bool owns(PropPart part, int which) const;
@@ -161,12 +162,12 @@ public:
 private:
     void gain(int more);
     void earn(Badge b, int today);
-    void open_pick(const std::vector<std::string>& carried, uint64_t chance);
-    void pay_mastery(const std::string& what, int today);
+    void put_on(Badge b);                              // Beside the name, while there is room.
+    void pay_mastery(const std::string& what);
 };
 
 std::string to_text(const Progress& p);
-// Reads what to_text wrote. Lines it does not know are skipped, and numbers are kept within limits. Until 2027 any skin could
+// Reads what to_text wrote, now or years ago. Lines it does not know are skipped, and numbers are kept within limits. Until 2027 any skin could
 // be on any weapon. One that is on the wrong one moves to its own, or turns into a barrel if the player has as good a one there.
 void read_text(std::string_view text, Progress& p);
 

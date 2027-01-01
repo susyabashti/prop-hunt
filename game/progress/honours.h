@@ -1,17 +1,20 @@
 // The badges that go with a name, and the levels of the weapons. See docs/architecture/levels-and-barrels.md.
 #pragma once
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "sim/honours.h"
 
 namespace ph {
 
 struct BadgeKind {
-    const char *id, *name;
-    const char* how;                                   // "Catch three Props in ten seconds"
+    std::string id, name;
+    std::string how;                                   // "Catch three Props in ten seconds"
     int times = 1;                                     // It has to be done this often.
 };
-const BadgeKind& badge_kind(Badge b);
+const BadgeKind& badge_kind(Badge b);                  // Those of barrels too, "barrel-deep".
+std::vector<Badge> all_badges();                       // That can be earned, in the order to show them.
 Badge find_badge(std::string_view id);                 // kCount if there is none.
 
 // --- The badge of the year ---
@@ -34,7 +37,8 @@ struct MasteryLevel {
 };
 MasteryLevel mastery_at(int xp);
 constexpr int kHidingBurst = 5, kHidingSmoke = 15;  // The levels of hiding that bring gold coins and gold dust for the Prop.
-// What a level brings, in words: "Maestro, Factory New". Empty if it brings nothing but its badge.
+constexpr bool skin_at(bool hiding, int level) { return level == 10 || level == 20 || (level == 15 && !hiding); }  // A skin for that weapon, and for hiding a barrel with one for each weapon.
+// What a level brings, in words: "a skin for it". Empty if it brings nothing but its badge.
 const char* mastery_gift(bool hiding, int level);
 
 }  // namespace ph

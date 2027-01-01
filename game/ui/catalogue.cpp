@@ -6,7 +6,7 @@
 #include <string>
 #include <unordered_map>
 
-#include "progress/skins.h"
+#include "progress/barrels.h"
 
 namespace ph {
 namespace {
@@ -334,13 +334,15 @@ const Condition kConditions[kConditionCount] = {
 
 int condition_of(float wear) { return wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear < 0.45f ? 2 : 3; }
 
+static int barrel_rows() { return (int(barrel_kinds().size()) + 3) / 4; }  // Of four, as in art/barrels/make.py.
 static const float2 kPosterSheet = {2512, 2104};  // As in art/posters/pack.py, like the places below.
 
 std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
         std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725}, {kLogoParts, "logo-parts.webp", 2512, 725},
                                         {kLevelBadges, "level-badges.webp", 2560, 1600}, {kBarrelPicture, "barrel.webp", 720, 720},
-                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}, {kSmokeFilm, "smoke-film.webp", 2400, 1600}, {kBarrelSpin, "barrel-spin.webp", 1600, 1600}, {kWantedPosters, "posters.webp", kPosterSheet.x, kPosterSheet.y}, {kLight, "light.webp", 1024, 1280}, {kLevelSeat, "level-seat.webp", 1800, 900}};
+                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}, {kSmokeFilm, "smoke-film.webp", 2400, 1600}, {kBarrelSpin, "barrel-spin.webp", 1600, 1600}, {kWantedPosters, "posters.webp", kPosterSheet.x, kPosterSheet.y}, {kLight, "light.webp", 1024, 1280}, {kLevelSeat, "level-seat.webp", 1800, 900},
+                                        {kBarrels, "barrels.webp", 2560, 640 * float(barrel_rows())}, {kBarrelBadges, "barrel-badges.webp", 1760, 440 * float(barrel_rows())}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
         const float2 skins = kSkinCell * float2(float(skin_columns()), float(weapon_table().size()));
         out.push_back({kSkinPicture, "weapon-skins.webp", skins.x, skins.y});
@@ -395,7 +397,8 @@ static Cutout one_of(PictureId picture, int i, int across, int down) {
 Cutout level_badge(int level) { return one_of(kLevelBadges, level - 1, 8, 5); }
 Cutout level_large(int level) { return PictureId(kLargeLevels + level % 2); }
 Cutout mastery_badge(int level) { return one_of(kWeaponBadges, level - 1, 5, 4); }
-Cutout earned_badge(Badge badge) { return one_of(kEarnedBadges, int(badge), 4, 3); }
+Cutout earned_badge(Badge badge) { return barrel_of(badge) < 0 ? one_of(kEarnedBadges, int(badge), 4, 3) : one_of(kBarrelBadges, barrel_of(badge), 4, barrel_rows()); }
+Cutout barrel_look(int barrel) { return barrel < 0 ? Cutout(kBarrelPicture) : one_of(kBarrels, barrel, 4, barrel_rows()); }
 Cutout year_badge(int, int times) { return one_of(kYearBadges, times - 1, 5, 1); }  // 2027 is the only one so far.
 Cutout light_shafts() { return {kLight, {0, 0, 1, 0.8f}, 1}; }  // As in art/badges/light.py.
 Cutout light_streak() { return {kLight, {0, 0.8f, 1, 0.9f}, 8}; }
