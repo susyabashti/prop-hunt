@@ -280,6 +280,7 @@ void hunters_do_feats() {
         while (r.match.round().round_ends - r.match.now() > 3 * kStepsPerSecond) r.step();
         r.shoot(5);
         CHECK(r.deeds.round_ended() && !r.did(0, Badge::kQuickDraw) && r.did(0, Badge::kPosse) && !r.did(0, Badge::kBullseye) && r.did(0, Badge::kLastSecond), "late: %d", r.deeds.deeds(0).feats);
+        CHECK(r.deeds.deeds(0).late_catches == 1, "%d in the frenzy", r.deeds.deeds(0).late_catches);
     }
     {
         Range r;                                       // One of the Props stays, and only just.
@@ -521,7 +522,7 @@ void a_round_pays_by_what_was_done() {
     Progress g;
     g.week = 1, g.week_xp = Week::kDouble;
     g.add(great, kMonday);
-    CHECK(g.match.total == Pay::kMostInRound && g.match.xp[MatchPay::kRoundLimit] < 0 && sum(g.match) == g.match.total, "%d XP in one round", g.match.total);
+    CHECK(g.match.total - g.match.xp[MatchPay::kPosters] == Pay::kMostInRound && g.match.xp[MatchPay::kRoundLimit] < 0 && sum(g.match) == g.match.total, "%d XP in one round", g.match.total);
 }
 
 void the_first_match_reaches_level_2() {
@@ -702,12 +703,82 @@ void keeping_one() {
     CHECK(none.offer.empty() && none.barrels == 0, "a skin out of nowhere");
 }
 
+// --- Wanted posters ---
+
+void posters_come_by_the_day() {
+    Posters w;
+    const int day = kMonday + 7 * 100;
+    CHECK(w.hang(day) && w.small.size() == 1 && w.big.kind >= kSmallPosters && !w.hang(day) && !w.hang(day - 3), "the first day brings one of each, once");
+    const Poster big = w.big;
+    CHECK(w.hang(day + 1) && w.small.size() == 2 && w.hang(day + 30) && w.small.size() == 3 && w.big == big, "up to three wait, and the big one stays");
+    for (int d = day + 31; d < day + 400; ++d) {       // Whatever is done, no two are the same, and never all of a kind.
+        w.small[size_t(d) % w.small.size()].at = 1000000;
+        const size_t left = size_t(std::count_if(w.small.begin(), w.small.end(), [](const Poster& p) { return !p.done(); }));
+        w.hang(d);
+        CHECK(w.small.size() == std::min<size_t>(left + 1, 3), "%zu after %zu", w.small.size(), left);
+        for (size_t i = 0; i < w.small.size(); ++i)
+            for (size_t k = 0; k < i; ++k) CHECK(w.small[i].kind != w.small[k].kind, "the same poster twice");
+    }
+    // A big one that is done makes room on Monday.
+    w.big.at = 1000000;
+    const int done = w.big.kind, monday = (week_of(day + 400) + 1) * 7 - 3;
+    w.week = week_of(monday - 1);
+    CHECK((w.hang(monday - 1), w.big.kind == done) && w.hang(monday) && w.big.kind != done && !w.big.at, "no new big one on Monday");
+    // One may be swapped a day.
+    std::erase_if(w.small, [](const Poster& p) { return p.done(); });
+    const int first = w.small[0].kind;
+    w.small[0].at = 0;
+    w.swap(0, monday);
+    CHECK(w.small[0].kind != first && !w.small[0].at && !w.can_swap(0, monday) && w.can_swap(0, monday + 1), "it was not swapped");
+    std::vector<bool> seen(poster_table().size());
+    for (int d = 0; d < 7 * 20; ++d) {
+        Posters one;
+        one.hang(day + d);
+        seen[size_t(one.small[0].kind)] = seen[size_t(one.big.kind)] = true;
+    }
+    CHECK(std::count(seen.begin(), seen.end(), true) == std::ssize(seen), "some never come");
+    for (size_t i = 0; i < poster_table().size(); ++i) CHECK(poster_table()[i].big == (int(i) >= kSmallPosters) && find_poster(poster_table()[i].id) == int(i), "poster %zu is out of place", i);
+}
+
+// One after the other, by a round that does everything there is once.
+void every_poster_can_be_done() {
+    RoundDeeds d = nothing_special();
+    d.won = d.survived = d.tiny = d.hid = d.match_over = d.match_won = true;
+    d.seconds_hidden = 61, d.escapes = d.decoys_shot = d.late_catches = 1;
+    d.weapons = {{rifle(), 1, 1, 0}, {uint8_t(find_weapon("glock-18")), 1, 0, 0}, {uint8_t(find_weapon("karambit")), 1, 0, 0}};
+    for (int kind = 0; kind < int(poster_table().size()); ++kind) {
+        const PosterKind& k = poster_table()[size_t(kind)];
+        const bool any = std::string_view(k.id).ends_with("catch");
+        Progress p, without;
+        p.posters.day = without.posters.day = p.posters.week = without.posters.week = 1000000;
+        (k.big ? p.posters.big : p.posters.small.emplace_back()) = {.kind = kind};
+        p.posters.big_done = 3;
+        for (int round = 1, needed = any ? (k.of + 2) / 3 : k.of; round <= needed; ++round) {
+            const Poster& now = k.big ? p.posters.big : p.posters.small[0];
+            CHECK(!now.done(), "%s was done after %d", k.task, round - 1);
+            p.add(d, kMonday), without.add(d, kMonday);
+            CHECK(now.reached() == std::min(round * (any ? 3 : 1), k.of) && now.done() == (round == needed), "%s: %d after %d", k.task, now.reached(), round);
+            CHECK(p.match.posters.size() == 1 && p.match.posters[0].kind == kind && sum(p.match) == p.match.total, "%s is not in the news", k.task);
+        }
+        CHECK(p.match.total - without.match.total == (k.big ? 0 : Posters::kPay) && p.week_xp == without.week_xp, "%s paid %d", k.task, p.match.total - without.match.total);
+        CHECK(p.barrels == without.barrels + k.big && p.posters.big_done == (k.big ? 0 : 3), "%s: the barrel", k.task);
+        p.add(d, kMonday);
+        CHECK(p.match.posters.empty() && p.posters.big_done == (k.big ? 0 : 3), "%s was done twice", k.task);
+    }
+    // Who does nothing moves none of them.
+    Progress p;
+    d.took_part = false;
+    p.add(d, kMonday);
+    CHECK(p.match.posters.empty() && !p.posters.small[0].at && !p.posters.big.at, "doing nothing was enough");
+}
+
 void it_is_all_saved() {
     Progress p;
     RoundDeeds d = nothing_special();
     d.match_over = true, d.weapons = {{rifle(), 5, 1, 2}};
     d.feats = 1 << int(Badge::kPosse) | 1 << int(Badge::kNerves), d.decoys_shot = 1;
     for (int i = 0; i < 40; ++i) p.add(d, kMonday + i);
+    p.posters.small[0].stamped = true, p.posters.swapped = kMonday + 20, p.posters.big_done = 2;
     p.years = {{2027, 3}, {2028, 1}}, p.picks = {"ak-47", "hiding"};
     for (int i = 0; i < 3; ++i) p.barrels += 1, p.open_barrel(kCarried, uint64_t(i) + 77), p.keep(i, 20000 + i);
     p.barrels += 1, p.open_barrel(kCarried, 5);
@@ -717,11 +788,13 @@ void it_is_all_saved() {
     read_text(to_text(p), q);
     CHECK(q.level == p.level && q.xp == p.xp && q.week == p.week && q.week_xp == p.week_xp && q.matches == p.matches && q.barrels == p.barrels && q.golden == 1 && q.since_legendary == p.since_legendary && q.catches == p.catches && q.catches == 200 && q.decoys == p.decoys && q.badge_days == p.badge_days && q.worn == p.worn && q.years == p.years && q.picks == p.picks, "numbers differ");
     CHECK(q.mastery == p.mastery && !q.mastery.empty() && q.items == p.items && q.items.size() == 3 && q.offer == p.offer && q.offer.size() == 3 && q.everything, "skins differ");
+    CHECK(q.posters.small == p.posters.small && !q.posters.small.empty() && q.posters.big == p.posters.big && q.posters.day == p.posters.day && q.posters.week == p.posters.week && q.posters.swapped == p.posters.swapped && q.posters.big_done == 2, "posters differ");
     CHECK(to_text(q) == to_text(p), "it is written differently");
 
     // Nonsense does no harm, and skins from a newer version stay.
-    read_text("level 900\nxp -5\nbarrels x\nweek-xp 99999999999999\nitem\nitem ak-47\nitem ../x ruby 0.1 5 5\nitem railgun moonlight 7 4000 -3\nweapon-xp A 5\nhello\n\nlevel", q);
+    read_text("level 900\nxp -5\nbarrels x\nweek-xp 99999999999999\nitem\nitem ak-47\nitem ../x ruby 0.1 5 5\nitem railgun moonlight 7 4000 -3\nweapon-xp A 5\nposter moon 3 1\nposter\nposter hide -7 9\nposters-for-barrel 80\nhello\n\nlevel", q);
     CHECK(q.level == 1 && q.xp == 0 && q.barrels == 0 && q.items.size() == 1 && q.items[0].weapon == "railgun" && q.items[0].wear == 1 && q.items[0].pattern == 999 && q.mastery.empty(), "level %d, %zu skins", q.level, q.items.size());
+    CHECK(q.posters.small.size() == 1 && q.posters.small[0].at == 0 && q.posters.big.kind < 0 && q.posters.big_done == 3, "a strange poster");
     read_text("", q);
     CHECK(q.level == 1 && q.items.empty(), "nothing is not a new player");
 }
@@ -747,6 +820,8 @@ int main() {
     every_look_has_its_place();
     barrels_hold_what_they_should();
     keeping_one();
+    posters_come_by_the_day();
+    every_poster_can_be_done();
     it_is_all_saved();
     return report();
 }

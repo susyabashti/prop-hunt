@@ -89,8 +89,6 @@ std::string roll_hunter(const std::vector<Stranger>& all, const std::vector<std:
     return id;
 }
 
-int week_of(int day) { return (day + 3) / 7; }         // 1 January 1970 was a Thursday.
-
 std::string_view next(std::string_view& text, char until) {
     const size_t end = text.find(until);
     std::string_view part = text.substr(0, end);
@@ -224,6 +222,15 @@ void Progress::add(const RoundDeeds& d, int today) {
     int total = paid + twice - (late - late / Week::kRest);
     match.xp[MatchPay::kDouble] += twice;
     match.xp[MatchPay::kLongWeek] -= late - late / Week::kRest;
+    posters.hang(today);                               // One that came today counts, seen or not.
+    if (d.took_part) {
+        for (const Poster& before : posters.count(d)) {
+            if (std::none_of(match.posters.begin(), match.posters.end(), [&](const Poster& p) { return p.kind == before.kind; })) match.posters.push_back(before);
+            const auto done = [&](const Poster& p) { return p.kind == before.kind && p.done(); };
+            if (std::any_of(posters.small.begin(), posters.small.end(), done)) ++match.count[MatchPay::kPosters], match.xp[MatchPay::kPosters] += Posters::kPay, total += Posters::kPay;
+            if (done(posters.big) && ++posters.big_done >= Posters::kForBarrel) posters.big_done = 0, ++barrels;
+        }
+    }
     // The first match always reaches level 2, and with it the first barrel.
     if (match.over && match.rounds) {
         if (const int missing = xp_to_next(1) - xp - total; matches == 0 && level == 1 && missing > 0) match.count[MatchPay::kFirstMatch] = 1, match.xp[MatchPay::kFirstMatch] = missing, total += missing;
@@ -416,6 +423,13 @@ std::string to_text(const Progress& p) {
     for (Badge b : p.worn)
         if (b < Badge::kCount) out += std::string("worn ") + badge_kind(b).id + "\n";
     for (const auto& [year, times] : p.years) std::snprintf(line, sizeof line, "year %d %d\n", year, times), out += line;
+    const Posters& w = p.posters;
+    number("poster-day", w.day), number("poster-week", w.week), number("poster-swapped", w.swapped), number("posters-for-barrel", w.big_done);
+    const auto poster = [&](const Poster& one) {
+        if (one.kind >= 0) std::snprintf(line, sizeof line, "poster %s %d %d\n", poster_table()[size_t(one.kind)].id, one.at, one.stamped), out += line;
+    };
+    for (const Poster& one : w.small) poster(one);
+    poster(w.big);
     for (const std::string& pick : p.picks) out += "pick " + pick + "\n";
     const auto skin = [&](const char* name, const Item& i) {
         std::snprintf(line, sizeof line, "%s %s %s %.4f %d %d\n", name, i.weapon.empty() ? "gloves" : i.weapon.c_str(), i.look.c_str(), double(i.wear), i.pattern, i.day), out += line;
@@ -460,6 +474,15 @@ void read_text(std::string_view text, Progress& p) {
         } else if (name == "year") {
             const int year = number(2000, 2100);
             p.years[year] = number(1, 1000);
+        } else if (name == "poster-day") p.posters.day = number(0, kMany);
+        else if (name == "poster-week") p.posters.week = number(0, kMany);
+        else if (name == "poster-swapped") p.posters.swapped = number(0, kMany);
+        else if (name == "posters-for-barrel") p.posters.big_done = number(0, Posters::kForBarrel - 1);
+        else if (name == "poster") {
+            Poster one{.kind = find_poster(next(line, ' '))};
+            one.at = number(0, kMany), one.stamped = number(0, 1);
+            if (one.kind >= kSmallPosters) p.posters.big = one;
+            else if (one.kind >= 0 && p.posters.small.size() < size_t(Posters::kMost)) p.posters.small.push_back(one);
         } else if (name == "pick") {
             if (const std::string_view what = next(line, ' '); what == kHidingSkill || find_weapon(std::string(what).c_str()) >= 0) p.picks.emplace_back(what);
         }

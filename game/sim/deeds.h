@@ -28,10 +28,12 @@ struct RoundDeeds {
     // As a Prop.
     bool hid = false;                // This was a round of hiding for them.
     bool survived = false;
+    bool tiny = false;               // As something tiny, at the end.
     uint16_t seconds_hidden = 0;
     uint8_t escapes = 0;             // Hit, and then either not found for a while or there until the end.
     uint8_t decoys_shot = 0;
     // As a Hunter. Only weapons with something to count.
+    uint8_t late_catches = 0;        // In the Final Frenzy.
     std::vector<WeaponDeeds> weapons;
     bool did(Badge b) const { return feats >> int(b) & 1; }
     bool operator==(const RoundDeeds&) const = default;
@@ -80,6 +82,7 @@ private:
 
     std::array<Watched, kMaxPlayers> all_;
     bool counting_ = false, ended_ = false;
+    bool late_ = false;              // The Final Frenzy has begun.
 };
 
 }  // namespace ph

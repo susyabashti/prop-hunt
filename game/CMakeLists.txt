@@ -67,6 +67,7 @@ add_library(game STATIC
   play/weapon_stage.cpp
   play/weapon_view.cpp
   progress/honours.cpp
+  progress/posters.cpp
   progress/progress.cpp
   render/arrange.cpp
   render/billow.cpp
@@ -120,6 +121,7 @@ add_library(game STATIC
   ui/replay.cpp
   ui/results.cpp
   ui/badges.cpp
+  ui/posters.cpp
   ui/prop_bench.cpp
   ui/rewards.cpp
   ui/sample_match.cpp

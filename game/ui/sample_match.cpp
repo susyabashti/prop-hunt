@@ -37,6 +37,10 @@ Progress sample_progress(std::string_view scene) {
     p.badge_days[size_t(Badge::kGhost)] = p.badge_days[size_t(Badge::kCloseCall)] = kToday - 9;
     p.worn = {Badge::kGhost, Badge::kCloseCall, kNoBadge};
     p.catches = 94, p.decoys = 27;
+    Posters& wanted = p.posters;
+    wanted.day = kToday, wanted.week = week_of(kToday), wanted.big_done = 2;
+    wanted.small = {{find_poster("pistol"), 2}, {find_poster("hide"), 140}, {find_poster("escape"), 1}}, wanted.big = {find_poster("big-rounds"), 9};
+    if (scene == "rewards-wanted-done") wanted.small = {{find_poster("pistol"), 3}, {find_poster("tiny"), 0}, {find_poster("help"), 1}}, wanted.big.at = 12, wanted.big_done = 3;
     if (scene == "hunter-weapon-level" || scene == "hunter-catch") {
         int all = 0;
         for (int l = 1; l < 10; ++l) all += mastery_to_next(l);
@@ -424,7 +428,7 @@ const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
         "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "hunter-weapon-level", "hunter-catch", "scoreboard",
-        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
+        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
     return all;
 }
 
@@ -459,6 +463,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
 
     if (is("main") || is("finding") || is("opening")) return open(Screen::kMain);
     if (is("rewards")) return open(Screen::kRewards);
+    if (name.starts_with("rewards-wanted")) return open(Screen::kRewards), ui.show_rewards(RewardsPage::kWanted), true;
     if (is("rewards-badges")) return open(Screen::kRewards), ui.show_rewards(RewardsPage::kWall), true;
     if (is("rewards-mastery")) return open(Screen::kRewards), ui.show_rewards(RewardsPage::kMastery), true;
     if (is("year")) return open(Screen::kYear);

@@ -302,7 +302,7 @@ Bytes write_deeds(const RoundDeeds& d) {
     BitWriter out = begin(FromServer::kDeeds);
     out.bits(d.round, 8), out.bits(d.people, 4);
     out.flag(d.took_part), out.flag(d.won), out.flag(d.match_over), out.flag(d.match_won), out.flag(d.survived);
-    out.flag(d.hid), out.bits(d.feats, kBadges);
+    out.flag(d.hid), out.flag(d.tiny), out.bits(d.feats, kBadges), out.bits(d.late_catches, 8);
     out.bits(d.seconds_hidden, 16), out.bits(d.escapes, 8), out.bits(d.decoys_shot, 8);
     const size_t weapons = std::min<size_t>(d.weapons.size(), 31);
     out.bits(uint32_t(weapons), 5);
@@ -315,7 +315,7 @@ Bytes write_deeds(const RoundDeeds& d) {
 bool read_deeds(BitReader& in, RoundDeeds& d) {
     d.round = uint8_t(in.bits(8)), d.people = uint8_t(in.bits(4));
     d.took_part = in.flag(), d.won = in.flag(), d.match_over = in.flag(), d.match_won = in.flag(), d.survived = in.flag();
-    d.hid = in.flag(), d.feats = uint16_t(in.bits(kBadges));
+    d.hid = in.flag(), d.tiny = in.flag(), d.feats = uint16_t(in.bits(kBadges)), d.late_catches = uint8_t(in.bits(8));
     d.seconds_hidden = uint16_t(in.bits(16)), d.escapes = uint8_t(in.bits(8)), d.decoys_shot = uint8_t(in.bits(8));
     d.weapons.resize(in.bits(5));
     for (WeaponDeeds& w : d.weapons) {

@@ -305,11 +305,13 @@ const Condition kConditions[kConditionCount] = {
 
 int condition_of(float wear) { return wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear < 0.45f ? 2 : 3; }
 
+static const float2 kPosterSheet = {2512, 2104};  // As in art/posters/pack.py, like the places below.
+
 std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
         std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725}, {kLogoParts, "logo-parts.webp", 2512, 725},
                                         {kLevelBadges, "level-badges.webp", 2560, 1600}, {kBarrelPicture, "barrel.webp", 720, 720},
-                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}, {kSmokeFilm, "smoke-film.webp", 2400, 1600}, {kBarrelSpin, "barrel-spin.webp", 1600, 1600}, {kLight, "light.webp", 1024, 1280}, {kLevelSeat, "level-seat.webp", 1800, 900}};
+                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}, {kSmokeFilm, "smoke-film.webp", 2400, 1600}, {kBarrelSpin, "barrel-spin.webp", 1600, 1600}, {kWantedPosters, "posters.webp", kPosterSheet.x, kPosterSheet.y}, {kLight, "light.webp", 1024, 1280}, {kLevelSeat, "level-seat.webp", 1800, 900}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
         const float2 skins = kSkinCell * float2(float(1 + std::size(kFinishes)), float(weapon_table().size()));
         out.push_back({kSkinPicture, "weapon-skins.webp", skins.x, skins.y});
@@ -374,6 +376,12 @@ Cutout seat_collar() { return one_of(kLevelSeat, 1, 2, 1); }
 Cutout burst_look(int burst) { return one_of(kPropGifts, burst - 1, 8, 4); }  // Two rows, as in the table without the confetti.
 Cutout smoke_moment(int which) { return one_of(kSmokeFilm, which, 6, 4); }
 Cutout barrel_turned(float turns) { return one_of(kBarrelSpin, int((turns - std::floor(turns)) * 16 + 0.5f) % 16, 4, 4); }
+static Cutout of_posters(float x, float y, float wide, float high) { return {kWantedPosters, {x / kPosterSheet.x, y / kPosterSheet.y, (x + wide) / kPosterSheet.x, (y + high) / kPosterSheet.y}, wide / high}; }
+Cutout poster_paper(int which) { return which < 0 ? of_posters(1776, 0, 736, 1192) : of_posters(592 * float(which % 3), 0, 592, 876); }
+Cutout poster_portrait(int kind) {
+    return kind < 4 ? of_posters(408 * float(kind), 878, 408, 312) : kind < 10 ? of_posters(408 * float(kind - 4), 1194, 408, 312) : of_posters(500 * float(kind - 10), 1508, 500, 382);
+}
+Cutout poster_stamp() { return of_posters(0, 1894, 460, 200); }
 Cutout trial_barrel() { return {kPropGifts, {0, 0.5f, 0.25f, 1}, 1}; }
 Cutout weapon_look(int weapon, int finish) {
     const float2 size = size_of(weapon_picture(weapon)), room = kSkinCell - 2 * kSkinEdge;

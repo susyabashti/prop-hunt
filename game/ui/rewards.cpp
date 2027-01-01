@@ -162,6 +162,7 @@ std::array<Interface::PayCard, 3> Interface::pay_cards() const {
     line(2, MatchPay::kRounds, count_of(n[MatchPay::kRounds], "round played", "rounds played"));
     line(2, MatchPay::kRoundsWon, count_of(n[MatchPay::kRoundsWon], "round won", "rounds won"));
     line(2, MatchPay::kMatchWon, "Match won");
+    line(2, MatchPay::kPosters, count_of(n[MatchPay::kPosters], "wanted poster", "wanted posters"));
     line(2, MatchPay::kFirstMatch, "First match");
     line(2, MatchPay::kDouble, "Double this week");
     line(2, MatchPay::kRoundLimit, "Most in one round");
@@ -212,7 +213,7 @@ void Interface::match_pay(const HudState& hud) {
             p.text("Nothing this time", r.x + 24, r.y + 66, body(16, quiet));
             continue;
         }
-        const float apart = min(28.f, 140.f / float(card.lines.size()));
+        const float apart = min(28.f, 136.f / float(card.lines.size()));
         const TextStyle row = body(min(16.f, apart * 0.66f), quiet);
         float y = r.y + 58 + (apart - 16) * 0.5f;
         for (const PayLine& line : card.lines) {
@@ -281,9 +282,10 @@ int Interface::hunter_at(int level) const {
 
 void Interface::rewards() {
     if (ui_.icon_button(Ui::id("back"), {40, 38, 52, 52}, "arrow-left", "Back") || ui_.back()) then_ = [this] { back(); };
-    if (const int next = top_tabs("rewards", {"Level", "Badges", "Mastery"}, int(rewards_page_)); next >= 0)
+    if (const int next = top_tabs("rewards", {"Level", "Wanted", "Badges", "Mastery"}, int(rewards_page_)); next >= 0)
         then_ = [this, next] { ui_.cue(Cue::kTab), to_rewards(RewardsPage(next)); };
     switch (rewards_page_) {
+        case RewardsPage::kWanted: return wanted_page();
         case RewardsPage::kWall: return badge_wall();
         case RewardsPage::kMastery: return mastery_page();
         case RewardsPage::kLevel:

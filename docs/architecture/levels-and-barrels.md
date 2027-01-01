@@ -10,9 +10,11 @@ way it all looks were approved on 2026-12-30.
 | `game/net` | The server tells every player their own deeds once the round is over, and nobody else's. So nobody learns from them where somebody hides |
 | `game/progress` | Turns deeds into XP, levels and barrels, opens barrels, and writes and reads it all as text |
 | `game/progress/honours` | The twelve badges, the levels of the weapons and the badge of the year: names, numbers and what they bring |
+| `game/progress/posters` | The wanted posters: what they ask for, when they come and what they count |
 | `game/ui/owned` | What a player may put on: earned skins, the first Hunters, and those they met |
 | `game/ui/rewards.cpp` | The screens: XP after a match, all levels, opening a barrel |
 | `game/ui/level_up.cpp` | The moment a level is reached: the new badge after a match, and the sign for a weapon during one |
+| `game/ui/posters.cpp` | The posters on their wall |
 | `game/ui/badges.cpp` | The rest of them: the wall of badges, the name card, the levels of the weapons, the badge of the year |
 
 `game/progress` never asks for the time or makes up a number. The app hands it the day and something that is hard to
@@ -32,6 +34,7 @@ guess, so the tests can play through years, and a server can run the same code.
 - One round pays 600 at most, and winning the match comes on top.
 - Matches with nobody but computer players pay half.
 - The first 5,000 XP of a week count double. Above 25,000 they count a quarter. A week begins on Monday.
+- A wanted poster pays 400. It is never doubled, halved or cut.
 - The first match always reaches level 2, and with it the first barrel.
 
 There are 40 levels. The first takes 1,000 XP and each one more than the last, up to 46,600: 700,200 in all, about 36
@@ -56,6 +59,27 @@ tends to come late, and whoever has one early was lucky.
 
 The rarity is in `content/characters/hunters.json`. A Hunter without one is there for everybody from the start. When a new
 one comes, `kLastStranger` in `game/progress/progress.h` has to grow by five levels.
+
+## Wanted posters
+
+Small things to do. They are there to give a match a purpose of its own, not to make anybody play on a day they don't want to:
+**none of them runs out, and nothing is lost by staying away.** So there are no clocks and no days in a row.
+
+| | Comes | Waits | Pays |
+| :--- | :--- | :--- | :--- |
+| Small | One each day, up to three after a few days away | Until it is done | 400 XP |
+| Big | One each week, on Monday | Until it is done | A quarter of a barrel |
+
+Which one comes follows from the day alone, so everybody starts with the same one on the same day. Once a day a small one can be
+swapped for another. What is done gets a stamp and hangs there until the next one comes.
+
+Computer players take one to three matches for a small one and four to six for a big one. Two small ones depend on what somebody
+carries, a pistol or a melee weapon, and computer players hardly use those. The numbers have to be looked at again with
+real players.
+
+Like everything else that pays, they are counted from what the server tells once a round is over, so a poster never gives away who
+is still hiding. A match with nobody but computer players counts as well. A new poster is a line in `kPosters` in
+`game/progress/posters.cpp` and a portrait in `art/posters`.
 
 ## Barrels
 

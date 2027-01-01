@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "progress/honours.h"
+#include "progress/posters.h"
 #include "sim/deeds.h"
 #include "sim/prop_looks.h"
 
@@ -73,13 +74,14 @@ struct Item {
 
 // What the match being played, or the last one, has paid so far. The lines add up to `total`.
 struct MatchPay {
-    enum Line : uint8_t { kCatches, kHelped, kClean, kHidden, kSurvived, kEscapes, kDecoys, kRounds, kRoundsWon, kMatchWon, kFirstMatch, kDouble, kRoundLimit, kLongWeek, kLines };
+    enum Line : uint8_t { kCatches, kHelped, kClean, kHidden, kSurvived, kEscapes, kDecoys, kRounds, kRoundsWon, kMatchWon, kPosters, kFirstMatch, kDouble, kRoundLimit, kLongWeek, kLines };
     std::array<int, kLines> count = {}, xp = {};       // `count` of kHidden is in seconds.
     int total = 0;
     int level_before = 1, xp_before = 0;
     std::vector<int> reached;                          // Levels.
     std::vector<Badge> badges;                         // New ones.
     std::vector<PropGift> gifts;
+    std::vector<Poster> posters;                       // The wanted posters that it moved, as they were before it.
     std::map<std::string, int> mastery_before;         // The levels of weapons that were used, and of hiding.
     std::map<std::string, int> with;                   // Catches with each weapon.
     int hid = 0, unseen = 0;                           // Rounds of hiding, and those of them without a scratch.
@@ -106,6 +108,7 @@ public:
     std::array<Badge, Honours::kWorn> worn = {Badge::kCount, Badge::kCount, Badge::kCount};  // Beside their name.
     int catches = 0, decoys = 0;                       // Of all time: Props caught, own decoys that were shot.
     std::map<int, int> years;                          // Badges of the year: how often it was earned in each.
+    Posters posters;
     std::vector<Item> items;                           // In the order they were earned.
     std::vector<std::string> picks;                    // Barrels that a weapon level brought: a weapon's id for three skins for it, or `kHidingSkill`.
     std::vector<Item> offer;                           // The three of an opened barrel, until one is kept. They survive leaving the game.

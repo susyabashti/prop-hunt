@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "sim/forms.h"
+
 namespace ph {
 namespace {
 
@@ -23,7 +25,7 @@ void DeedWatcher::begin(const Match& match) {
         all_[size_t(i)].deeds.round = uint8_t(match.round().round);
         all_[size_t(i)].hidden_before = match.players()[size_t(i)].score.ticks_survived;
     }
-    counting_ = true;
+    counting_ = true, late_ = false;
 }
 
 void DeedWatcher::caught(const Match& match, int prop, int by) {
@@ -38,6 +40,7 @@ void DeedWatcher::caught(const Match& match, int prop, int by) {
     WeaponDeeds& best = with(hunter, weapon_in_hand(match.players()[size_t(by)].actor));
     best.catches = one_more(best.catches);
     hunter.catches.push_back(now);
+    if (late_) hunter.deeds.late_catches = one_more(hunter.deeds.late_catches);
     // A weapon without shots, such as a mallet, is always clean.
     if (recent(hunter.landed) * 2 >= recent(hunter.fired)) best.clean = one_more(best.clean);
     for (int i = 0; i < kMaxPlayers; ++i) {
@@ -89,6 +92,7 @@ void DeedWatcher::end(const Match& match, int people) {
         d.match_won = p.present && d.match_over && round.match_winner == p.side;
         d.seconds_hidden = uint16_t(clamp(float(p.score.ticks_survived - w.hidden_before) / kStepsPerSecond, 0, 65535));
         d.survived = p.present && p.actor.alive && p.actor.team == Team::kProps;
+        d.tiny = d.survived && p.actor.form >= 0 && form_table()[size_t(p.actor.form)].tier == 3;
         d.hid = p.present && p.actor.team == Team::kProps;
         if (w.hurt && d.survived) d.escapes = one_more(d.escapes);
         if (p.present) d.feats = feats(match, i);
@@ -106,6 +110,7 @@ void DeedWatcher::watch(const Match& match, const std::array<Input, kMaxPlayers>
         if (e.what == What::kStageBegan) {
             const Stage stage = Stage(e.detail);
             if (stage == Stage::kHiding) begin(match);
+            late_ = late_ || stage == Stage::kFrenzy;
             if (stage == Stage::kHunt)
                 for (int i = 0; i < kMaxPlayers; ++i) {
                     const Actor& a = match.players()[size_t(i)].actor;
