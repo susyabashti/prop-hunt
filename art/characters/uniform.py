@@ -126,7 +126,29 @@ def raised(x, F, k, high):
     return x + c.normals(c.relax(x, F, 6, 0.6), F) * (high * k)[:, None]
 
 
-def shirt_pieces(q, B, rig, paint, edge, count=4200, pocket=None, over=(0.0, 0.0), hide=True):
+def over_gloves(x, F, near, gloves, gap, close, most=0.0062):
+    """The ends of the sleeves lie round the gloves, not in them. near = 0 to 1, where to look; close = 0 to 1, where the cuff is buttoned and stands off by no more than `most`."""
+    t, k = c.bvh(gloves["x"], gloves["F"]), near > 0
+    A = c.neighbours(F, len(x))
+    A = A.multiply(1 / np.maximum(np.asarray(A.sum(1)), 1)).tocsr()
+    x = np.array(x, float)
+    for i in range(12):
+        d = np.zeros_like(x)
+        d[k] = c.clear(x[k], t, gap) - x[k]
+        for j in np.flatnonzero(close > 0):
+            q, n = t.find_nearest(x[j])[:2]
+            h = (x[j] - np.array(q)) @ np.array(n)
+            if h > most:
+                d[j] -= np.array(n) * ((h - most) * close[j])
+        for _ in range(8):  # what is pushed takes its surroundings along, the edge too
+            d = 0.4 * d + 0.6 * (A @ d)
+        x += 1.6 * d * near[:, None]
+        if i in (5, 9):
+            x += (c.hem(x, F, 12) - x) * near[:, None]
+    return x
+
+
+def shirt_pieces(q, B, rig, paint, edge, count=4200, pocket=None, over=(0.0, 0.0), hide=True, gloves=None):
     """The shirt as one piece with flat sleeves. What the plates cover for good is left out. pocket(down, round) = where pockets stand off the sleeves."""
     names = skel.weights()[1]
     x, F, arm = q["x"].copy(), q["F"], q["arm"]
@@ -134,6 +156,8 @@ def shirt_pieces(q, B, rig, paint, edge, count=4200, pocket=None, over=(0.0, 0.0
     down, round_, elbow, wrist = on_arm(q["rest"], B)
     if pocket is not None:
         x = raised(x, F, pocket(down, round_) * (arm > 0.45), 0.0040)
+    if gloves is not None:
+        x = c.untie(over_gloves(x, F, step(wrist - 0.100, wrist - 0.080, down) * (arm > 0.5), gloves, 0.0036, step(wrist - 0.062, wrist - 0.044, down) * (arm > 0.5)), F, 30)
     W = np.array(q["W"], float)
     W0 = tailor.without_legs(W, names, x[:, 2], hips[2])
     W = W0 * step(0.60, 0.40, arm)[:, None] + W * (1 - step(0.60, 0.40, arm))[:, None]
@@ -158,6 +182,10 @@ def shirt_pieces(q, B, rig, paint, edge, count=4200, pocket=None, over=(0.0, 0.0
     h = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G), arm=arm, down=down, round=round_)
     y, T = a.lighter(x, G, count)
     y = c.untie(y, T, 30)
+    if gloves is not None:
+        ya, yd = sew.nearest(x, y, arm, down)
+        low = (yd > wrist - 0.085) & (ya > 0.5)
+        y[low] = c.clear(y[low], c.bvh(gloves["x"], gloves["F"]), 0.0022)
     m = y[T].mean(1)
     ra, rr, rd = sew.nearest(x, m, arm, round_, down)
     lab = (m[:, 1] > neck[1] + 0.010).astype(int)
