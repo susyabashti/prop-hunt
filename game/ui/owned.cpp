@@ -36,9 +36,9 @@ std::vector<OwnedSkin> earned(const Progress& progress, std::string_view weapon)
 std::vector<OwnedSkin> skins_for(const Progress& progress, int weapon) {
     if (!progress.everything) return earned(progress, weapon_table()[size_t(weapon)].id);
     std::vector<OwnedSkin> out{{}};
-    for (bool own : {true, false})                // Those made with it in mind come first.
+    for (bool own : {true, false})                // Those that every weapon has come last.
         for (size_t i = 0; i < finish_table().size(); ++i)
-            if ((find_weapon(finish_table()[i].weapon) == weapon) == own) out.push_back({int(i), kConditions[0].wear});
+            if (const Finish& f = finish_table()[i]; fits(weapon_table()[size_t(weapon)].id, f.id) && (rarity_of(f.id) != Rarity::kCount) == own) out.push_back({int(i), kConditions[0].wear});
     return out;
 }
 
@@ -52,8 +52,10 @@ std::vector<OwnedSkin> gloves_for(const Progress& progress) {
 bool can_be(const Progress& progress, const HunterKind& hunter) { return hunter.for_all() || progress.met(hunter.id); }
 
 bool take_off_unowned(Profile& p, const Progress& progress, const std::vector<HunterKind>& hunters) {
-    if (progress.everything) return false;
     bool any = false;
+    for (size_t w = 0; w < weapon_table().size() && w < std::size(p.finish); ++w)
+        if (p.finish[w] >= 0 && !fits(weapon_table()[w].id, finish_table()[size_t(p.finish[w])].id)) p.finish[w] = -1, p.wear[w] = 0, any = true;
+    if (progress.everything) return any;
     for (size_t w = 0; w < weapon_table().size() && w < std::size(p.finish); ++w)
         if (p.finish[w] >= 0 && !progress.owns(weapon_table()[w].id, finish_table()[size_t(p.finish[w])].id, p.wear[w])) p.finish[w] = -1, p.wear[w] = 0, any = true;
     if (p.gloves >= 0 && !progress.owns("", glove_table()[size_t(p.gloves)].id, p.glove_wear)) p.gloves = -1, p.glove_wear = 0, any = true;

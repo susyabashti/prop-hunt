@@ -26,8 +26,8 @@ Progress sample_progress(std::string_view scene) {
     Progress p;
     p.week = (kToday + 3) / 7;
     p.matches = 52;
-    p.items = {{"ak-47", "sundown-fade", 0.2131f}, {"ak-47", "krakens-toll", 0.5124f}, {"ak-47", "plaza-tile", 0.0312f}, {"mp5", "ruby", 0.0942f}, {"mp5", "nautilus", 0.2874f}, {"mp5", "halftone-dusk", 0.1803f},
-               {"mp5", "ruby", 0.4418f}, {"m4a1-s", "shard", 0.1312f}, {"glock-18", "halftone-dusk", 0.2904f}, {"karambit", "sea-opal", 0.5126f}, {"", "scarab-gloves", 0.0781f}};
+    p.items = {{"ak-47", "emerald", 0.2131f}, {"ak-47", "krakens-toll", 0.5124f}, {"ak-47", "scarab", 0.0312f}, {"mp5", "ruby", 0.0942f}, {"mp5", "nautilus", 0.2874f}, {"mp5", "halftone-dusk", 0.1803f},
+               {"mp5", "ruby", 0.4418f}, {"m4a1-s", "shard", 0.1312f}, {"glock-18", "gelato", 0.2904f}, {"karambit", "forge-glow", 0.5126f}, {"", "scarab-gloves", 0.0781f}};
     const auto skill = [&](const char* id, int level, float part) {
         Progress::Mastery& m = p.mastery[id];
         for (int l = 1; l < level; ++l) m.xp += mastery_to_next(l);
@@ -75,7 +75,7 @@ Progress sample_progress(std::string_view scene) {
     if (scene == "inventory-empty") p = {};
     if (scene.starts_with("year")) p.level = kTopLevel, p.xp = 1800, p.years = {{2027, 1}}, p.barrels = 0;
     if (scene.starts_with("stranger")) p.hunters.pop_back(), p.strangers = 1, p.stranger = "detective";
-    if (scene.starts_with("barrel")) p.barrels = 0, p.offer = {{"ak-47", "plaza-tile", 0.0943f}, {"mallet", "sundown-fade", 0.4612f}, {"ak-47", "ruby", 0.1187f}};
+    if (scene.starts_with("barrel")) p.barrels = 0, p.offer = {{"ak-47", "scarab", 0.0943f}, {"mallet", "high-striker", 0.4612f}, {"radian-model-1", "thunderhead", 0.1187f}};
     p.begin_match();
     return p;
 }

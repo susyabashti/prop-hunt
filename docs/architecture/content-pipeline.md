@@ -274,8 +274,8 @@ Paint no lighting into base colour. Keep it between about 0.04 and 0.85 so bounc
 ### Painted surfaces
 
 Weapons and gloves come without colours. When one is loaded, the game paints it from the bare material, the finish,
-how worn it is and its pattern number. So every finish fits every weapon in every condition, with no pictures stored
-for each. The rules are in `game/render/paint.h`, and the review page in `art/weapons/page/finish.js` follows the
+how worn it is and its pattern number. So a skin works in every condition, with no pictures stored
+for each. Which weapon a skin is for is a rule of the game, in `game/progress/skins.cpp`. The rules are in `game/render/paint.h`, and the review page in `art/weapons/page/finish.js` follows the
 same ones: change both together.
 
 | Picture | Channels, all linear |

@@ -464,7 +464,7 @@ void the_top_leads_back_to_the_start() {
     CHECK(year_of(0) == 1970 && year_of(20817) == 2026 && year_of(20818) == 2026 && year_of(20819) == 2027 && badge_year(20817) == kFirstYear && badge_year(90000) == kLastYear, "years");
     Progress p;
     CHECK(p.start_again(21000) == 0 && p.years.empty(), "from level 1");
-    p.level = kTopLevel, p.xp = 0, p.hunters = {"a", "b", "c", "d"}, p.items = {{"ak-47", "ruby", 0.1f}}, p.matches = 1;
+    p.level = kTopLevel, p.xp = 0, p.hunters = {"a", "b", "c", "d"}, p.items = {{"ak-47", "emerald", 0.1f}}, p.matches = 1;
     RoundDeeds d = nothing_special();
     p.week_xp = Week::kDouble, p.week = 3000;
     for (int i = 0; i < 25; ++i) p.add(d, 20900);
@@ -626,9 +626,17 @@ void every_look_has_its_place() {
         const Rarity r = rarity_of(f.id);
         ++counts[int(r)];
         CHECK((r == Rarity::kCount) == later.contains(f.id), "%s is %s", f.id, r == Rarity::kCount ? "in no barrel" : rarity_name(r));
+        for (const Weapon& w : weapon_table()) CHECK(fits(w.id, f.id) == (later.contains(f.id) || std::string_view(w.id) == f.weapon), "%s on %s", f.id, w.id);
+        CHECK(!fits("", f.id), "%s on gloves", f.id);
+    }
+    CHECK(skin_kinds().size() == finish_table().size(), "%zu skins, and words for %zu", skin_kinds().size(), finish_table().size());
+    for (const Weapon& w : weapon_table()) {
+        const auto own = std::count_if(skin_kinds().begin(), skin_kinds().end(), [&](const SkinKind& s) { return s.weapon == w.id; });
+        CHECK(own >= 3, "%s has only %d skins of its own", w.id, int(own));
     }
     for (const Glove& g : glove_table()) CHECK(rarity_of(g.id) == Rarity::kLegendary, "%s", g.id);
-    CHECK(counts[0] == 6 && counts[1] == 6 && counts[2] == 4 && counts[3] == 2 && rarity_of("gloves") == Rarity::kCount && rarity_of("") == Rarity::kCount, "%d, %d, %d, %d", counts[0], counts[1], counts[2], counts[3]);
+    CHECK(glove_kinds().size() == glove_table().size() && fits("", "kraken-gloves") && !fits("mp5", "kraken-gloves"), "the gloves");
+    CHECK(counts[0] == 10 && counts[1] == 10 && counts[2] == 8 && counts[3] == 2 && rarity_of("gloves") == Rarity::kCount && rarity_of("") == Rarity::kCount, "%d, %d, %d, %d", counts[0], counts[1], counts[2], counts[3]);
 }
 
 void barrels_hold_what_they_should() {
@@ -642,7 +650,7 @@ void barrels_hold_what_they_should() {
         int fine = 0, carried = 0, legendary = 0;
         for (const Item& i : p.offer) {
             const Rarity r = rarity_of(i.look);
-            CHECK(r != Rarity::kCount && (i.weapon.empty() ? find_glove(i.look) >= 0 : find_weapon(i.weapon.c_str()) >= 0 && find_finish(i.look) >= 0), "%s on %s", i.look.c_str(), i.weapon.c_str());
+            CHECK(r != Rarity::kCount && fits(i.weapon, i.look) && (i.weapon.empty() ? find_glove(i.look) >= 0 : find_weapon(i.weapon.c_str()) >= 0 && find_finish(i.look) >= 0), "%s on %s", i.look.c_str(), i.weapon.c_str());
             CHECK(i.wear >= 0 && i.wear < 1 && i.pattern >= 0 && i.pattern < 1000, "wear %f, pattern %d", double(i.wear), i.pattern);
             different.insert(i.weapon + " " + i.look);
             fine += r >= Rarity::kFine, legendary += r == Rarity::kLegendary;
@@ -684,13 +692,24 @@ void keeping_one() {
     CHECK(p.owns(offer[1].weapon, offer[1].look, offer[1].wear) && !p.owns(offer[0].weapon, offer[0].look, offer[0].wear) && !p.owns(offer[1].weapon, offer[1].look, offer[1].wear + 0.01f), "owns the wrong ones");
     // Never one that is no better than what the player has.
     Progress rich;
-    for (int n = 0; n < 600; ++n) {
+    for (int n = 0; n < 100; ++n) {             // About three years of them.
         rich.barrels = 1;
         rich.open_barrel(kCarried, uint64_t(n) * 31 + 7);
         for (const Item& o : rich.offer)
             for (const Item& i : rich.items) CHECK(i.weapon != o.weapon || i.look != o.look || o.wear < i.wear, "%s on %s again, %.4f after %.4f", o.look.c_str(), o.weapon.c_str(), double(o.wear), double(i.wear));
         rich.keep(n % 3, n);
     }
+    // Nor does a barrel hold more of the rarest for somebody who has all the usual ones of what they carry.
+    Progress usual;
+    for (const SkinKind& s : skin_kinds())
+        if (s.rarity < Rarity::kLegendary && std::find(kCarried.begin(), kCarried.end(), s.weapon) != kCarried.end()) usual.items.push_back({std::string(s.weapon), std::string(s.look), 0});
+    int rarest = 0;
+    for (int n = 0; n < 3000; ++n) {
+        Progress p = usual;
+        p.barrels = 1, p.open_barrel(kCarried, uint64_t(n) * 131 + 3);
+        for (const Item& i : p.offer) rarest += rarity_of(i.look) == Rarity::kLegendary;
+    }
+    CHECK(rarest > 270 && rarest < 500, "%d of 9000 are Legendary", rarest);  // 380: see barrels_hold_what_they_should.
     // And somebody who has everything still gets three.
     Progress full;
     for (const Weapon& w : weapon_table())
@@ -774,6 +793,26 @@ void every_poster_can_be_done() {
     CHECK(p.match.posters.empty() && !p.posters.small[0].at && !p.posters.big.at, "doing nothing was enough");
 }
 
+// Before each weapon had its own skins, any skin could be on any weapon.
+void older_skins_move_to_their_weapon() {
+    Progress p;
+    read_text("item glock-18 ruby 0.3 5 20000\nitem mp5 ruby 0.1 6 20001\nitem karambit ruby 0.05 7 20002\nitem ak-47 maestro 0.2 8 20003\nitem mallet shard 0.4 9 20004\nitem gloves sapphire-gloves 0.5 1 20005\nbarrels 1\n", p);
+    const auto count = [&](const char* weapon, const char* look) { return std::count_if(p.items.begin(), p.items.end(), [&](const Item& i) { return i.weapon == weapon && i.look == look; }); };
+    CHECK(count("mp5", "ruby") == 2 && p.owns("mp5", "ruby", 0.05f) && !p.owns("mp5", "ruby", 0.3f), "the better Ruby moves over, in the condition it was in");
+    CHECK(p.barrels == 2, "the one that is no better than what was there becomes a barrel, not %d", p.barrels);
+    CHECK(count("m4a1-s", "shard") == 1 && count("mallet", "shard") == 0 && count("ak-47", "maestro") == 1, "the others");
+    for (const Item& i : p.items) CHECK(fits(i.weapon, i.look), "%s on %s", i.look.c_str(), i.weapon.c_str());
+    // Once. Saved and read again, nothing more happens.
+    Progress q;
+    read_text(to_text(p), q);
+    CHECK(q.items == p.items && q.barrels == 2, "it happened twice");
+    // A barrel that is open, with something in it that no longer fits, is closed again.
+    Progress open;
+    open.offer = {{"mp5", "ruby", 0.1f}, {"glock-18", "emerald", 0.1f}, {"", "sapphire-gloves", 0.1f}};
+    read_text(to_text(open), q);
+    CHECK(q.offer.empty() && q.barrels == 1, "%zu skins on offer, %d barrels", q.offer.size(), q.barrels);
+}
+
 void it_is_all_saved() {
     Progress p;
     RoundDeeds d = nothing_special();
@@ -824,6 +863,7 @@ int main() {
     keeping_one();
     posters_come_by_the_day();
     every_poster_can_be_done();
+    older_skins_move_to_their_weapon();
     it_is_all_saved();
     return report();
 }

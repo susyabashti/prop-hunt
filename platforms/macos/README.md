@@ -48,8 +48,8 @@ The tests that need one open it behind what is on the screen, and only `--displa
 | `--effects-pictures folder` | Saves a few moments of every effect: smoke, debris, splashes and the rest. With `--film form-change` it saves that scene alone, 60 pictures for each second |
 | `--effects-benchmark` | Times the effects at their busiest, lists the slowest moments, and fails if they are over their budget. `--without clouds`, `puffs`, `marks` or `sparks` leaves those out, to see what they cost |
 | `--hunters-check` | Draws the screen for choosing a Hunter with each of them on it, and checks that they are there. Add `--screenshots folder` to keep the pictures |
-| `--skins-check` | The same for the closer look in the Loadout: every weapon in three skins, and in the player's hands |
-| `--weapon ak-47 --finish ruby` | Puts a finished weapon in your hands, in the window or with `--screenshot`. `--gloves`, `--wear`, `--pattern` and `--hunter-is` choose the rest |
+| `--skins-check` | The same for the closer look in the Loadout: every weapon in each of its skins, and in the player's hands |
+| `--weapon ak-47 --finish emerald` | Puts a finished weapon in your hands, in the window or with `--screenshot`. `--gloves`, `--wear`, `--pattern` and `--hunter-is` choose the rest |
 | `--lobby-service http://127.0.0.1:8080` | In the window, friends meet through this lobby service. Without it, through the one the build was given with `-DPH_LOBBY_SERVICE=`, or on the same network if there is none |
 | `--all-skins` | In the window, lets you use every skin and Hunter, not only those you have earned. What you have earned stays as it is |
 | `--quality ultra`, `--scale 0.67`, `--motion-blur` | With `--screenshot`, `--benchmark`, `--match-pictures` or `--match-benchmark`, draws as those graphics settings do. The quality is `balanced`, `high` or `ultra`, and the scale from 0.25 to 1. The approved look, `high` at full size, is what you get without them |
@@ -61,7 +61,7 @@ The tests that need one open it behind what is on the screen, and only `--displa
 | `--light-check` | Draws plain shapes at each time of day and compares their colours with the approved art book |
 | `--load budget` | Uses the dense version of the scene with any of the above |
 | `--phase hunt` | Uses the light of one phase: `hiding`, `hunt` or `frenzy` |
-| `--screen lobby` | With `--screenshot`, draws one menu or in-match screen over the picture. `all` draws every screen into a folder, and `--hunter-is nonna` chooses who you are. `--weapon ak-47 --finish ruby` gives that weapon that finish, and opens Skins there. With `--benchmark`, times one, and with `--seconds 14`, films it, both with the place behind the menus. `--keys 1:H,2.5:F,2.7:F` says which keys a player presses in the film, and when. With `--benchmark`, those before 0 come before it measures. Without either, opens the window there |
+| `--screen lobby` | With `--screenshot`, draws one menu or in-match screen over the picture. `all` draws every screen into a folder, and `--hunter-is nonna` chooses who you are. `--weapon ak-47 --finish emerald` gives that weapon that finish, and opens Skins there. With `--benchmark`, times one, and with `--seconds 14`, films it, both with the place behind the menus. `--keys 1:H,2.5:F,2.7:F` says which keys a player presses in the film, and when. With `--benchmark`, those before 0 come before it measures. Without either, opens the window there |
 | `--text-size 2`, `--solid`, `--controller` | With `--screen`, uses the largest text, panels that are not see-through, or controller hints |
 | `--light-card` | With `--screenshot`, draws the plain shapes used by `--light-check` |
 | `--from hunt --after 1.5` | With `--screenshot` and `--phase`, draws the change of light part way through |
