@@ -1,5 +1,6 @@
 // Shadows, depth, and the main pass that lights every surface.
 #include "common.h"
+#include "fabric.h"
 #include "render/cloth.h"
 #include "render/grass.h"
 #include "render/paint.h"
@@ -225,6 +226,7 @@ struct SurfaceTextures {
     texture3d<float> bounce_green [[texture(4)]];
     texture3d<float> bounce_blue [[texture(5)]];
     texturecube<float> reflection [[texture(6)]];
+    texture2d_array<float> fabrics [[texture(14)]];  // Those in between belong to effects, which are drawn in the same pass.
     sampler pictures [[sampler(0)]];  // As finely as the settings ask for.
 };
 
@@ -303,6 +305,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     // The pictures of a painted weapon or glove hold more than others do. See Painted in render/paint.h.
     const bool painted = m.image_use.w > 0;
     float coat = m.rough_coat.y, coat_roughness = m.rough_coat.z;
+    const Threads threads = m.fabric_image ? threads_at(in.uv, pictures[m.fabric_image - 1].image, t.fabrics, t.pictures) : Threads();
     if (m.colour_image) {
         float4 c = pictures[m.colour_image - 1].image.sample(t.pictures, in.uv);
         look.base *= painted && m.shift[0].w > 0 ? colour_from_here(c, m, in.world, smooth_normal, to_eye / eye_distance, f) : c.xyz;
@@ -317,6 +320,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
             look.base *= 1 - m.shift[1].w * c.w * smoothstep(0.3f, 0.8f, here / f.open_average.w);
         }
     }
+    look.base *= threads.light;
     if (m.surface_image) {
         float4 s = pictures[m.surface_image - 1].image.sample(t.pictures, in.uv);
         if (painted) coat *= s.w;
@@ -328,6 +332,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         float4 picture = pictures[m.normal_image - 1].image.sample(t.pictures, in.uv);
         if (painted) coat_roughness *= picture.w;
         float3 q = picture.xyz * 2 - 1;
+        q.xy -= threads.slope * q.z;
         // Exactly how baking tools expect it to be undone: neither direction is made unit length first.
         float3 up = cross(in.normal, in.tangent.xyz) * in.tangent.w;
         n = unit_or(in.tangent.xyz * (q.x * m.image_use.x) + up * (q.y * m.image_use.x) + in.normal * q.z, smooth_normal);

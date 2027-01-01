@@ -127,7 +127,7 @@ NSURL* light_file(NSURL* folder, const Scene& scene, const std::array<GpuFrame, 
         GpuMaterial m = scene.materials[s.material];
         all.add(picture(m.colour_image)), all.add(picture(m.glow_image));
         m.colour_image = m.surface_image = m.normal_image = m.glow_image = 0;
-        all.add(m);
+        all.add(&m, offsetof(GpuMaterial, fabric_image));  // Threads are as light as their cloth, on average.
         all.add(s.transform);
         all.add(uint32_t(s.transparent));
         all.add(shape(s.mesh));

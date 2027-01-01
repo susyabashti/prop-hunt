@@ -20,7 +20,6 @@ namespace {
 constexpr Rect kChip{40, 128, 104, 78};           // The first thing on the left. The others follow below.
 constexpr float kChipStep = 90, kLeft = 180, kRight = 1400;
 constexpr Rect kWeapons{168, 116, 1244, 720}, kSkins{1034, 116, 378, 720};  // Where tiles show, with room for what is around them.
-constexpr float kAround = 12;                     // That room.
 const Rect kThing = around({590, 372}, 820, 440), kThingClose = around({720, 400}, 1220, 560);
 constexpr Rect kHands{170, 104, 1100, 619};       // As through the Hunter's own eyes.
 
@@ -231,41 +230,54 @@ int Interface::top_tabs(std::string_view ids, const std::vector<std::string_view
 
 // --- Tiles ---
 
-// Rows of tiles in a window that scrolls when they do not fit. Returns the one that was clicked, or -1. Their pictures can
-// be drawn by `fill` instead, which gets the place of the tile, where it is, and whether it is pointed at. Without room for a
-// picture it draws everything on them.
-int Interface::loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text, const std::function<void(int, Rect, bool)>& fill) {
-    Painter& p = ui_.paint;
-    const int count = int(all.size());
+// Where each of these goes: in rows, in a window that scrolls when they do not fit. Also draws the bar beside them. There is
+// room around them in the window, for what is drawn around a tile. `on` is the one to open at, if there is one.
+std::vector<Rect> Interface::scrolled_rows(Scrolled& at, WidgetId bar, const std::vector<WidgetId>& ids, int on, Rect window, int across, float2 size, float gap) {
+    constexpr float kAround = 12;
+    const int count = int(ids.size());
     const auto top = [&](int i) { return kAround + float(i / across) * (size.y + gap); };
     const float most = max(top(count - 1) + size.y + kAround - window.h, 0.f);
     const auto showing = [&](int i, float from) {  // As little scrolling as shows this one whole, and a piece of the row before or after.
         const float peek = min(size.y * 0.3f, (window.h - size.y) * 0.5f);
         return clamp(clamp(from, top(i) + size.y + peek - window.h, top(i) - peek), 0, most);
     };
-    const auto place = [&](WidgetId id) { return int(std::find_if(all.begin(), all.end(), [&](const Tile& t) { return t.id == id; }) - all.begin()); };
-    const int on = int(std::find_if(all.begin(), all.end(), [](const Tile& t) { return t.on; }) - all.begin());
 
     // The wheel, the bar and the right stick, and along with the keys.
-    if (!carry_.open) carry_.open = true, carry_.at = carry_.to = on < count ? showing(on, 0) : 0;
-    if (const float wheel = ui_.wheel(window); wheel != 0) carry_.at = carry_.to = clamp(carry_.at - wheel, 0, most);
-    if (const WidgetId focus = ui_.focus(); focus != carry_.focus) {
-        if (const int i = place(focus); i < count) carry_.to = showing(i, carry_.to);
-        carry_.focus = focus;
+    if (!at.open) at.open = true, at.now = at.to = on >= 0 && on < count ? showing(on, 0) : 0;
+    if (const float wheel = ui_.wheel(window); wheel != 0) at.now = at.to = clamp(at.now - wheel, 0, most);
+    if (const WidgetId focus = ui_.focus(); focus != at.focus) {
+        if (const auto i = std::find(ids.begin(), ids.end(), focus); i != ids.end()) at.to = showing(int(i - ids.begin()), at.to);
+        at.focus = focus;
     }
-    const Rect track{window.right() - 6, window.y + kAround, 24, window.h - 2 * kAround};
-    const float length = max(track.h * window.h / (window.h + most), 60.f), room = track.h - length;
     if (most > 0) {
-        const WidgetId id = Ui::id("loadout-scroll");
-        const float pulled = ui_.drag(id, track).y;
-        if (ui_.dragging(id)) carry_.at = carry_.to = clamp(carry_.at + pulled * most / room, 0, most);
+        const Rect track{window.right() - 6, window.y + kAround, 24, window.h - 2 * kAround};
+        const float length = max(track.h * window.h / (window.h + most), 60.f), room = track.h - length;
+        const float pulled = ui_.drag(bar, track).y;
+        if (ui_.dragging(bar)) at.now = at.to = clamp(at.now + pulled * most / room, 0, most);
+        ui_.paint.fill({window.right() - 2, track.y + room * at.now / most, 6, length}, kPaper.with(0.85f), 3);
     }
+    std::vector<Rect> places;
+    for (int i = 0; i < count; ++i) places.push_back({window.x + kAround + float(i % across) * (size.x + gap), window.y + top(i) - at.now, size.x, size.y});
+    at.now = ui_.calm ? at.to : at.now + (at.to - at.now) * (1 - exp(-16 * ui_.seconds()));
+    return places;
+}
+
+// Rows of tiles in a window that scrolls when they do not fit. Returns the one that was clicked, or -1. Their pictures can
+// be drawn by `fill` instead, which gets the place of the tile, where it is, and whether it is pointed at. Without room for a
+// picture it draws everything on them.
+int Interface::loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text, const std::function<void(int, Rect, bool)>& fill) {
+    Painter& p = ui_.paint;
+    const int count = int(all.size());
+    const int on = int(std::find_if(all.begin(), all.end(), [](const Tile& t) { return t.on; }) - all.begin());
+    std::vector<WidgetId> ids;
+    for (const Tile& t : all) ids.push_back(t.id);
+    const std::vector<Rect> places = scrolled_rows(carry_.scrolled, Ui::id("loadout-scroll"), ids, on, window, across, size, gap);
 
     int clicked = -1;
     p.push_clip(window);
     for (int i = 0; i < count; ++i) {
         const Tile& t = all[size_t(i)];
-        const Rect r{window.x + kAround + float(i % across) * (size.x + gap), window.y + top(i) - carry_.at, size.x, size.y};
+        const Rect r = places[size_t(i)];
         const Press press = ui_.press(t.id, r);
         if (press.clicked) clicked = i;
         if (r.bottom() < window.y - 20 || r.y > window.bottom() + 20) continue;
@@ -291,8 +303,6 @@ int Interface::loadout_tiles(const std::vector<Tile>& all, Rect window, int acro
     }
     p.pop();
     if (count) ui_.focus_first(all[size_t(on < count ? on : 0)].id);
-    if (most > 0) p.fill({window.right() - 2, track.y + room * carry_.at / most, 6, length}, kPaper.with(0.85f), 3);
-    carry_.at = ui_.calm ? carry_.to : carry_.at + (carry_.to - carry_.at) * (1 - exp(-16 * ui_.seconds()));
 
     if (clicked >= 0) ui_.cue(Cue::kPress);
     for (int i = 0; i < count; ++i)

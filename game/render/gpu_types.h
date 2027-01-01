@@ -92,6 +92,8 @@ struct GpuMaterial {
     // roughness in that of `normal`, and in that of `colour` how much shifted_colour() changes it.
     float4 shift[4];        // rgb the finish's colours. The first also holds the kind, one of PH_SHIFT_ in paint.h.
                             // The second also holds how much darker its colour is under an open sky, 0 to 1.
+    uint32_t fabric_image;  // As the other images: which cloth or leather is where, see shaders/fabric.h.
+    uint32_t unused[3];
 };
 
 struct GpuLight {
