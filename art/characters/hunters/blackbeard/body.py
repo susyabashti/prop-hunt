@@ -125,7 +125,7 @@ def falling(solid, root, way, length, lay, lean, wave, seed, seg, metre=0.0065, 
     return C, O / np.maximum(np.linalg.norm(O, axis=2, keepdims=True), 1e-9), L[:, -1]
 
 
-def long_hair(H, S, solid, eyes, n=255, seg=6, width=0.0212, seed=3, brim=0.050):
+def long_hair(H, S, solid, eyes, n=300, seg=6, width=0.0212, seed=3, brim=0.050):
     """Grey-brown hair to below the shoulders, in waves, from under the hat."""
     import hair as h
     import skinpaint
@@ -141,12 +141,15 @@ def long_hair(H, S, solid, eyes, n=255, seg=6, width=0.0212, seed=3, brim=0.050)
     s = np.sign(a)
     front = step(1.75, 1.35, np.abs(a) + rng.normal(0, 0.12, n))  # this part falls in front of the shoulder
     way = np.stack([0.10 * s, 0.75 - 0.75 * front, np.full(n, -0.80)], 1) + nr * 0.3 + rng.normal(0, 0.10, (n, 3))
-    lay = 0.005 + 0.036 * rng.random(n) ** 1.1
+    lay = 0.005 + 0.030 * rng.random(n) ** 1.1
     lean = np.stack([0.02 * s, 1.0 - 2.0 * front, np.full(n, -0.3)], 1)
     length = rng.uniform(0.24, 0.40, n)
     end = eyes[2] - END + rng.uniform(-0.03, 0.075, n) + 0.02 * (1 - front)
     C, O, L = falling(solid, p + nr * 0.0005, way, length, lay, lean, rng.uniform(0.25, 0.55, n), seed, seg, end=end, slow=0.14)
     ok = (L > 0.06) & (np.abs(C[:, :, 0]).max(1) < 0.155)  # none goes over the side of a shoulder
+    way = np.diff(C, axis=1)
+    way /= np.linalg.norm(way, axis=2, keepdims=True) + 1e-9
+    ok &= ((way[:, 1:] * way[:, :-1]).sum(2).min(1) > 0.74) & (way[:, 1:, 2].max(1) < -0.30)  # none lies flat on it or bends sharply
     return C[ok], O[ok], (width * rng.uniform(0.65, 1.25, n))[ok]
 
 
