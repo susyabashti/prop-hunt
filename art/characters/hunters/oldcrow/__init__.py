@@ -15,4 +15,4 @@ WAYS = dict(first="l", shifts=(6.2, 11.6), looks=((1.4, -38, 2), (4.0, -30, -5),
 PICKED = dict(length=1.7, at=(0.45, 0.62, 0.95, 1.12), wrist=((0.205, -0.045, 0.125), (0.185, -0.055, 0.122), (0.185, -0.055, 0.122), (0.225, -0.040, 0.160)),
               points=((-0.52, 0.84, 0.06),) * 4, across=((-0.50, -0.36, 0.78),) * 4, fingers=(9, 13, 56, 62), thumb=26, nod=((0.2, 2), (0.62, -12), (0.98, -10), (1.3, 2)), face="suspicious")
 # what is taken off the finished body (balance.py)
-BALANCE = dict(band=0.10, fall=0.8, wrapped=True, tied=True, underarm=14, hard=0.050)
+BALANCE = dict(band=0.10, fall=0.8, wrapped=True, tied=True, underarm=14, hard=0.050, stiff=0.230)

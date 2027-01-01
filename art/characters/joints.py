@@ -637,6 +637,12 @@ def rework(path, out=None):
                     np.add.at(mean, piece, W)
                     small = (np.linalg.norm(high - low, axis=1) < how["hard"])[piece]
                     W[small] = (mean / np.bincount(piece)[:, None])[piece[small]]
+                    for k in np.unique(piece[~small]):  # a pocket flap: stiff enough that how it moves changes evenly across it, without a pulled corner
+                        if np.linalg.norm(high[k] - low[k]) < how.get("stiff", 0):
+                            on = piece == k
+                            at = np.column_stack([np.ones(on.sum()), v[on] - low[k]])
+                            W[on] = np.clip(at @ np.linalg.lstsq(at, W[on], rcond=None)[0], 0, None)
+                            W[on] /= W[on].sum(1, keepdims=True)
                 if "over" in how and "targets" not in p:
                     u, W = over_arm(v, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names + NAMES, *how["over"])
                     if (u != v).any():

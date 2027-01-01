@@ -109,7 +109,7 @@ def long_hair(S, solid, eyes, hat=None, n=192, seg=10, width=0.0245, seed=3, bri
     C, O, L = C[ok], O[ok], L[ok]
     # a lock that meets the collar ends there, before it would pile up on it
     d = np.diff(C, axis=1)
-    flat = d[:, :, 2] > -0.30 * np.maximum(np.linalg.norm(d, axis=2), 1e-9)
+    flat = d[:, :, 2] > -0.62 * np.maximum(np.linalg.norm(d, axis=2), 1e-9)
     flat[:, :2] = False
     last = np.where(flat.any(1), flat.argmax(1), seg)
     at = np.linspace(0, 1, seg + 1)[None] * last[:, None]
