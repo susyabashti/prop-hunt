@@ -309,7 +309,7 @@ def pieces():
     # ---- a crimson sash, as the cloth fell (clothes.sash), and the belt over it
     fixed = lambda v: np.repeat(pelvis[None], len(v), 0)
     x, F, C0 = silk["x"], silk["F"], silk["C"]
-    h = a.hi(x, F, ridge=sew.ridges(x, F, 3), v=silk["v"].astype(np.float32), th=np.stack([np.cos(silk["th"]), np.sin(silk["th"])], 1).astype(np.float32))
+    h = a.hi(x, F, by_facing=0.012, ridge=sew.ridges(x, F, 8), v=silk["v"].astype(np.float32), th=np.stack([np.cos(silk["th"]), np.sin(silk["th"])], 1).astype(np.float32))
     y, T = a.lighter(c.relax(x, F, 12, 0.5), F, 1000)  # smoother than the cloth itself, or its folds would cross
     m = y[T].mean(1)
     lab = np.clip(((np.arctan2(m[:, 0], m[:, 1] - C0[1]) + np.pi) / (2 * np.pi / 3)).astype(int), 0, 2)
@@ -321,7 +321,7 @@ def pieces():
         k = (np.abs((sash_a - t + np.pi) % (2 * np.pi) - np.pi) < 0.05) & (np.abs(sash_x[:, 2] - w - up) < 0.008)
         r = sash_r[k].max() + lift
         return np.array([r * np.sin(t), C0[1] - r * np.cos(t), w + up])
-    at = o.belt(x[np.abs(x[:, 2] - w) < 0.021], w - 0.002, p_belt, wide=0.054, thick=0.0050, n=36, name="belt", W=fixed)
+    at = o.belt(x[np.abs(x[:, 2] - w) < 0.021], w - 0.002, lambda t: p_belt(t, w - 0.002), wide=0.054, thick=0.0050, n=36, name="belt", W=fixed)
     v, f = field.prongs(0.074, 0.080, 1)
     o.on("buckle", v, f, p_pewter, at(0.0, 0.0006), (0, -1, 0))
     o.out[-1].W, o.out[-1].bone = None, "pelvis"
@@ -695,7 +695,7 @@ def p_sash_end(t):
     C = stripes(C, 0.5 - np.abs(u), ((0.040, 0.007),))
     for at, wide in ((0.80, 0.010), (0.835, 0.018), (0.87, 0.010)):
         C = st.mix(C, "#a5864a", 0.75 * step(wide, wide * 0.7, np.abs(v - at)))
-    cord = 0.5 + 0.5 * np.sin(u * 2 * np.pi * 26)  # the fringe: twisted cords with dark between them
+    cord = 0.5 + 0.5 * np.sin(u * 2 * np.pi * 15)  # the fringe: twisted cords with dark between them
     fr = step(0.915, 0.925, v)
     C = st.mix(C, "#a5864a", 0.55 * fr)
     C = st.shade(C, 1 - fr * 0.80 * step(0.45, 0.10, cord))
@@ -712,7 +712,21 @@ def p_glove(t):
     return dict(d, cloth=[("leather", 1.0), (None, d.get("metal", 0))])
 
 
-def p_belt(t):
+class Level:
+    """Spots on a belt that lies level, with their height on it measured and not looked up, so that its seams run straight."""
+
+    def __init__(self, t, z, w):
+        self.t, self.h = t, (t.P[:, 2] - z) / w
+
+    def __getattr__(self, k):
+        return getattr(self.t, k)
+
+    def get(self, k):
+        return self.h.astype(np.float32) if k == "h" else self.t.get(k)
+
+
+def p_belt(t, z):
+    t = Level(t, z, 0.054)
     d = field.belt_leather(t, "#241a14", "#7a5b40", "#8d744f", holes=1, seed=322)
     return dict(d, cloth=[("leather", 1.0), (None, d["metal"])])
 
@@ -761,11 +775,13 @@ def p_brass(t):
 
 def p_steel(t):
     """Iron that was filed smooth by hand and has seen salt: fine scratches, brown pits, bright edges."""
-    d = st.metal(t, "#7c7c7e", "#39322c", 0.36, 2, 0.60)
+    d = st.metal(t, "#7c7c7e", "#39322c", 0.20, 2, 0.50)
     line = st.n_(t.P * (1, 0.06, 1), 1300, 61, 2)
     pit = step(0.8, 1.6, st.n_(t.P, 420, 62, 3))
     C = st.mix(st.shade(d["color"], 1 + 0.07 * line), "#4a3020", 0.60 * pit)
-    C = st.mix(C, "#a9a9a8", 0.45 * step(0.0016, 0.0003, t.edge))
+    if len(getattr(t.piece, "rims", ())):
+        bright = step(0.0011, 0.0002, cKDTree(t.piece.rims).query(t.P, workers=4)[0]) * step(-1.2, 0.6, st.n_(t.P, 260, 63, 2))
+        C = st.mix(C, "#b4b4b2", 0.75 * bright)
     return dict(d, color=C, rough=(d["rough"] + 0.05 * line + 0.25 * pit).astype(np.float32), metal=(d["metal"] * (1 - 0.6 * pit)).astype(np.float32), height=0.00002 * line - 0.00012 * pit)
 
 
@@ -812,5 +828,12 @@ def build(res):
     H, B, body, hand = pieces()
     hung = ("sash", "belt", "buckle", "sling", "wood", "steel", "brass", "pistol", "loop", "glass", "frame", "cockade", "hat", "button", "collar", "ring", "ribbon", "fuse", "match")
     gear = [p for p in body if p.name.startswith(hung) and not p.name.startswith("collar")]  # a sheet of its own, so that both are sharp up close
-    print("gear:", [p.name for p in gear], "body:", [p.name for p in body if p not in gear])
+    for p in body:
+        if p.name.startswith(("pistol", "belt pistol", "buckle", "sand frame", "star", "button", "cuff button", "cockade button")):
+            p.own["N"], p.rims = a.crisp(p.x, p.F), a.rims(p.x, p.F)
+            p.scale *= 1.7 if "pistol" in p.name else 1.2
+        elif p.name in ("sash", "sling0", "sling1"):
+            p.hi = a.finer(p.hi)
+            if p.name == "sash":
+                p.own["v"] = a.on_corners(p, "v")
     return H, B, a.sheets(body=([p for p in body if p not in gear], res), gear=(gear, res), gloves=(hand, res // 2))
