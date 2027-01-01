@@ -76,7 +76,7 @@ void Interface::trial(float2 middle, float size) {
     const float age = trial_.age, part = saturate(age / kTrialLasts);
     const bool on = age < 3;
     Rect r = around(middle, size, size);
-    float opacity = 1, lean = 0, wide = 1, tall = 1, high = 0;
+    float opacity = 1, lean = 0, turns = 0, wide = 1, tall = 1, high = 0;
     if (on && what.part == PropPart::kBurst && age < kTrialLasts) {
         opacity = age < 0.06f ? 1 - age / 0.06f : saturate((part - 0.72f) / 0.12f);
         wide = tall = age < 0.06f ? 1.12f : 0.8f + 0.2f * spring_out(saturate((part - 0.72f) / 0.28f));
@@ -88,13 +88,12 @@ void Interface::trial(float2 middle, float size) {
             const float hop = part * 3 - std::floor(part * 3);
             high = 4 * hop * (1 - hop) * 84 * (1 - 0.3f * part);
         }
-        if (what.part == PropPart::kLaugh && what.which == kLaughSpin) wide = std::cos(4 * kPi * smoothstep(0, 1, part)), high = 30 * sin(part * kPi);
+        if (what.part == PropPart::kLaugh && what.which == kLaughSpin) turns = 2 * smoothstep(0, 1, part), high = 30 * sin(part * kPi);
         if (what.part == PropPart::kLaugh && what.which == kLaughWobble) lean = 13 * sin(part * 8 * kPi) * (1 - part);
     }
     // A pool of shade that stays on the ground.
     p.shadow({middle.x - size * 0.26f, r.bottom() - 22 - 5000, size * 0.52f, 26}, 13, {5000, 40, kInk.with(0.6f * opacity)});
-    Cutout look = trial_barrel();
-    if (wide < 0) std::swap(look.part.x, look.part.z), wide = -wide;
+    const Cutout look = turns > 0 ? barrel_turned(turns) : trial_barrel();
     const float foot = r.bottom() - 6;
     r = {middle.x - size * wide * 0.5f, foot - (size - 6) * tall - high, size * wide, size * tall};
     p.push_turn({middle.x, foot}, lean);

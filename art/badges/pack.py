@@ -53,6 +53,23 @@ def gifts(folder: Path) -> None:
     print("prop-gifts", whole.size)
 
 
+def spin(folder: Path) -> None:
+    """The barrel once around its own axis, in sixteen steps."""
+    files = [folder / f"gifts-barrel@{step}.png" for step in range(16)]
+    if not all(f.exists() for f in files):
+        return
+    cell, whole, rim = 400, Image.new("RGBA", (1600, 1600)), []
+    for i, f in enumerate(files):
+        picture = Image.open(f).convert("RGBA").resize((cell, cell), Image.LANCZOS)
+        # The tap moves the middle of the model away from the barrel's own, so the rim says where that is.
+        left, _, right, _ = picture.crop((0, 0, cell, cell // 4)).getchannel("A").point(lambda a: 255 * (a > 128)).getbbox()
+        rim.append((left + right) / 2)
+        still = picture.transform(picture.size, Image.AFFINE, (1, 0, rim[i] - rim[0], 0, 1, 0), Image.BICUBIC)
+        whole.paste(still, (i % 4 * cell, i // 4 * cell))
+    whole.save(TO / "barrel-spin.webp", quality=86, method=6)
+    print("barrel-spin", whole.size)
+
+
 def large(folder: Path) -> None:
     """The badges of the levels again, each in a file of its own: a new one fills half the screen when it is reached."""
     for f in folder.glob("levels-*.png"):
@@ -85,6 +102,7 @@ if __name__ == "__main__":
         for name in SHEETS:
             sheet(name, Path(folder))
         gifts(Path(folder))
+        spin(Path(folder))
         large(Path(folder))
         seat(Path(folder))
     barrel()

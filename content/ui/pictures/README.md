@@ -31,7 +31,7 @@ in it (`game/play/menu_scene.h`).
 `earned-badges.webp` has the twelve for great rounds, `weapon-badges.webp` the twenty for the levels of the weapons, and
 `year-badges-2027.webp` the badge of that year, once for each kind of stone.
 `smoke-film.webp` is the cloud of a new disguise on that barrel, white, 30 pictures for each second, and a small one for lists. [`tools/smoke_film.cpp`](../../../tools/smoke_film.cpp) draws it with the game's own smoke.
-`prop-gifts.webp` has the things that can fly out of a decoy, and the barrel that tries them out. `level-seat.webp` is what the badge of a new level is locked into, `light.webp` the light around it. [`art/badges`](../../../art/badges/) makes them all.
+`prop-gifts.webp` has the things that can fly out of a decoy, and the barrel that tries them out, `barrel-spin.webp` that barrel once around its axis. `level-seat.webp` is what the badge of a new level is locked into, `light.webp` the light around it. [`art/badges`](../../../art/badges/) makes them all.
 
 `logo.webp` is the logo on the main menu. `python make.py` in [`art/logo`](../../../art/logo/) makes it.
 

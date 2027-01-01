@@ -24,6 +24,7 @@ python run.py earned 440 96 out quick-draw posse bullseye close-shave old-school
 python run.py year 960 128 out 2027-1 2027-2 2027-3 2027-4 2027-5   # About a minute each.
 python run.py seat 1000 96 out seat collar
 python run.py gifts 640 96 out lemon button gull-feather toy-block small-cog apple marble seashell gold-leaf pencil cork clay-cup vine-leaf wood-shaving tin-mug gold-coin barrel
+python run.py gifts 400 48 out $(seq -f barrel@%g 0 15)   # The barrel once around.
 python pack.py out                            # Whatever is complete goes to content/ui/pictures.
 ```
 
