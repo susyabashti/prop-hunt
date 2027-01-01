@@ -6,6 +6,7 @@
 
 #include "play/hud_state.h"
 #include "sim/forms.h"
+#include "ui/account_state.h"
 
 namespace ph {
 
@@ -17,6 +18,7 @@ struct MenuPlayer {
     bool bot = false;             // Played by the computer.
     int number = -1;              // Their place in the match, for Request::What::kMute.
     bool can_mute = false, muted = false;
+    bool can_report = false;
 };
 
 struct MenuState {
@@ -41,6 +43,8 @@ struct MenuState {
     std::string invite_code;          // For friends to join this match. Empty when they cannot.
     std::string invite_link;          // The same as a link, for a match on our servers. Then the code is a short one.
     bool online = false;              // The game knows our servers, so friends can join from any home.
+    bool official = false;            // This match pays XP. It runs on our servers.
+    AccountState account;
     std::string problem;              // Why a match ended or never began. Shown until the next one starts.
 
     int displays_hz = 120;            // How often this display refreshes.
@@ -55,11 +59,12 @@ struct MenuState {
 struct Request {
     enum class What : uint8_t {
         kFindMatch,       // On the maps and team size in the profile.
-        kHostMatch,       // The same, for friends only.
+        kHostMatch,       // The same, for friends only. `value` is 1 for one that is just for fun.
         kStopFinding,
         kReady,           // `value` is 1 for ready and 0 for not.
         kSwapTeam,
         kMute,            // Stop hearing player number `value`, or hear them again.
+        kReport,          // `value` is the player's number * 16 + a Remark.
         kLeaveMatch,
         kPlayAgain,       // `value` is 1 for yes.
         kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on, 3 for gloves, 0 for either taken off and 4 for another Hunter.
@@ -68,7 +73,9 @@ struct Request {
         kPaste,           // Hand the text on the clipboard to Interface::enter_text().
         kJoinMatch,       // `text` is the code a friend gave, as typed.
         kSettingsChanged,
-        kProgressChanged, // A barrel was opened, or something in it was kept.
+        kProgressChanged, // A barrel was opened, or something in it was kept. Only without an account.
+        kOrder,           // The same with an account, whose service does it: `text` is such as "keep 1".
+        kAccount,         // `value` is an AccountWish, and `text` what belongs to it.
         kTestWhistle,
         kQuit,
     };

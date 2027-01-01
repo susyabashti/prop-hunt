@@ -290,7 +290,7 @@ Bytes write_roster(const Roster& roster) {
     for (const RosterRow& r : roster) {
         out.flag(r.present);
         if (!r.present) continue;
-        out.flag(r.bot), out.flag(r.connected), out.flag(r.alive), out.flag(r.ready), out.flag(r.rematch), out.flag(r.talking);
+        out.flag(r.bot), out.flag(r.connected), out.flag(r.alive), out.flag(r.ready), out.flag(r.rematch), out.flag(r.talking), out.flag(r.known);
         out.text(r.name);
         out.bits(r.side, 1);
         out.bits(r.colour, 4);
@@ -304,7 +304,7 @@ bool read_roster(BitReader& in, Roster& roster) {
         r = {};
         r.present = in.flag();
         if (!r.present) continue;
-        r.bot = in.flag(), r.connected = in.flag(), r.alive = in.flag(), r.ready = in.flag(), r.rematch = in.flag(), r.talking = in.flag();
+        r.bot = in.flag(), r.connected = in.flag(), r.alive = in.flag(), r.ready = in.flag(), r.rematch = in.flag(), r.talking = in.flag(), r.known = in.flag();
         r.name = clean_name(in.text());
         r.side = uint8_t(in.bits(1));
         r.colour = uint8_t(in.bits(4));

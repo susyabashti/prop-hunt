@@ -100,6 +100,7 @@ add_library(game STATIC
   sim/walker.cpp
   sim/slide.cpp
   sim/weapons.cpp
+  ui/account_state.cpp
   ui/arrival.cpp
   ui/atlas.cpp
   ui/catalogue.cpp

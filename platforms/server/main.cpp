@@ -8,6 +8,7 @@
 // server runs. They are read by services/lobby/results.go:
 //   round ACCOUNT MATCH VERSION DEEDS round=3 people=6 ...
 //   said BY ABOUT MATCH WHAT round=3 catches=5 ...
+// --hurry makes rounds of a few seconds, for tests.
 // --rewards does not play at all. It carries out one order for an account: see game/progress/ledger.h.
 // Usage: prop-server [--content FOLDER] [--map village] [--address a.b.c.d] [--port n] [--team 4..6] [--no-bots] [--code CODE] [--watched] [--results FILE] [--version]
 //        prop-server --rewards [--content FOLDER]
@@ -159,7 +160,7 @@ int main(int argc, char** argv) {
     std::string content;
     MapId map = MapId::kVillage;
     options.seed = new_secret();
-    bool watched = false, rewards = false;
+    bool watched = false, rewards = false, hurry = false;
     std::string results;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -173,6 +174,7 @@ int main(int argc, char** argv) {
         if (arg == "--version") return std::printf("%u\n", kProtocol), 0;
         if (arg == "--no-bots") options.bots = false;
         else if (arg == "--watched") watched = true;
+        else if (arg == "--hurry") hurry = true;
         else if (arg == "--rewards") rewards = true;
         else if (arg == "--results" && value) results = value, ++i;
         else if (arg == "--content" && value) content = value, ++i;
@@ -195,6 +197,7 @@ int main(int argc, char** argv) {
     }
     options.map = std::move(file.rules);
     if (options.map.hunt_seconds > 0) options.rules.hunt_seconds = options.map.hunt_seconds;
+    if (hurry) options.rules.waiting_seconds = 1, options.rules.hiding_seconds = 2, options.rules.hunt_seconds = 6, options.rules.frenzy_seconds = 2, options.rules.round_over_seconds = 2;
     std::array<uint8_t, 32> key;
     if (!watched) key = invite.key();
     else if (!read_key(key)) return std::fprintf(stderr, "There is no key on the standard input.\n"), 2;

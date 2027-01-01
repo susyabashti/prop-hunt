@@ -68,7 +68,7 @@ func main() {
 	}
 	go accounts.backUpEveryDay(context.Background(), *backups)
 	paid := &results{folder: filepath.Join(*data, "results"), store: accounts, logf: log.Printf}
-	ls := newLobbies(l, &localStarter{*program, *content, address, log.Printf}, accounts, paid, version, maps, log.Printf)
+	ls := newLobbies(l, &localStarter{program: *program, content: *content, public: address, logf: log.Printf}, accounts, paid, version, maps, log.Printf)
 	ls.strangers = *strangers
 	if err := paid.catchUp(); err != nil {
 		log.Fatal(err)

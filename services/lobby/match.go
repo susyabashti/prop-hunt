@@ -59,6 +59,7 @@ type localStarter struct {
 	content string
 	public  netip.Addr // Where players find this machine.
 	logf    func(format string, args ...any)
+	hurry   bool // Rounds of a few seconds, for tests.
 }
 
 type localMatch struct {
@@ -105,6 +106,9 @@ func (s *localStarter) start(ctx context.Context, w wanted, port uint16) (match,
 	m := &localMatch{at: netip.AddrPortFrom(s.public, port), secret: newMatchKey(), ended: make(chan struct{}), told: w.told}
 	args := []string{"--watched", "--content", s.content, "--map", w.Map,
 		"--team", strconv.Itoa(w.TeamSize), "--address", s.public.String(), "--port", strconv.Itoa(int(port)), "--results", w.results}
+	if s.hurry {
+		args = append(args, "--hurry")
+	}
 	m.cmd = exec.Command(s.program, args...)
 	m.cmd.Stderr = os.Stderr
 	m.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // So that Ctrl-C here does not end the matches at once.

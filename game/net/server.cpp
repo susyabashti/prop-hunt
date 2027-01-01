@@ -367,6 +367,7 @@ Roster Server::roster_for(int viewer) const {
         r.colour = p.colour;
         const Seat& s = seats_[size_t(i)];
         r.honours = s.honours;
+        r.known = s.account != 0;
         r.ping_ms = uint16_t(s.here ? clamp(float(link_.ping_ms(s.peer) + 5) / 10, 0, 999) * 10 : 0);
         r.pops = uint16_t(p.score.pops);
         r.prop_hits = uint16_t(p.score.prop_hits);

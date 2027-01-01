@@ -65,6 +65,7 @@ struct Say {
 struct RosterRow {
     bool present = false, bot = false, connected = true, alive = false;
     bool ready = false, rematch = false, talking = false;
+    bool known = false;                 // They have an account, so remarks about them reach somebody.
     std::string name;
     uint8_t side = 0, colour = 0;
     Honours honours;
