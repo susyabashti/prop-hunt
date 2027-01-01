@@ -154,8 +154,11 @@ gloves are "Gloves | Scarab" and Hunters, in the inventory, "Hunter | The Lookou
 - It has its own row in the main menu, because what somebody owns is not the same question as what they carry.
 - It lists only what was earned, the newest first: whoever comes here has most often just got something. Nothing is locked or
   missing, so it never looks like a shop (Zeigarnik Effect, left out on purpose).
-- A tile has a picture, one line with the name in its colour, and a band of the same colour along the bottom. The band
-  lets the eye find the rare ones in a full page (Von Restorff Effect). Yellow with a check is what the player has on.
+- A tile has a picture, a line in the colour of the rarity, and the name in the same colour below it, as players know it from
+  Counter-Strike (Jakob's Law). The line lets the eye find the rare ones in a full page (Von Restorff Effect). Yellow with a
+  check is what the player has on.
+- Hunters are cut out from the chest up and stand behind that line, lit from one side, as the agents there are. The pictures
+  are made by `art/characters/tools/cards.py`, all in one file. Run it after adding or changing a Hunter.
 - The tabs are those of the Loadout, and work the same way, with Hunters and All added (Jakob's Law). Only those with something
   in them show.
 - Three ways to narrow it down stand in one row: search, rarity and order. The switches for the rarity are the only place that

@@ -18,7 +18,7 @@ constexpr Rect kField{kLeft, kRowAt, 262, kRowHigh}, kTilesAt{28, 162, 1384, 674
 constexpr int kAcross = 5;
 constexpr float kApart = 16;
 const float2 kTile{(kTilesAt.w - 24 - kApart * (kAcross - 1)) / kAcross, 176};
-constexpr float kBand = 7;                        // The edge of a tile in the colour of its rarity.
+constexpr float kBand = 6, kBelow = 46;          // The line across a tile in the colour of its rarity, and how much it and the name below take.
 constexpr size_t kMostTyped = 24;                 // Letters.
 constexpr Rect kLarge{290, 90, 860, 470};         // The one that is looked at.
 
@@ -259,24 +259,28 @@ void Interface::inventory() {
 
 void Interface::thing_tile(const Belonging& b, Rect r, bool on) {
     Painter& p = ui_.paint;
-    if (b.paint != NameColour::kPlain) {
-        p.push_clip({r.x, r.bottom() - kBand, r.w, kBand + 1});
-        p.fill(r, on_scene(b.paint), 22);   // Nobody has to read it, so it may shine.
-        p.pop();
-    }
+    const Rect shelf{r.x, r.y, r.w, r.h - kBelow};
+    p.push_clip(shelf);
+    p.box(r, {.fill = kPaper, .fill_low = rgb(0xdcc39a), .radius = 22});
+    p.pop();
     const float middle = r.centre().x;
-    const Rect room = around({middle, r.y + 71}, 218, 104);
-    if (b.type == kHunterType) hunter_face(b.hunter, around(room.centre(), 120, 104), 16);
-    else if (b.type == kPropType) gift_picture(b.gift, around(room.centre(), 84, 84));
-    else {
+    if (b.type == kHunterType) {
+        const Cutout who = hunter_bust(b.hunter);
+        const float high = shelf.h - 4;
+        if (who.picture != kNoPicture) p.picture(who.picture, {middle - high * who.shape * 0.5f, shelf.bottom() - high, high * who.shape, high}, 1, 0, who.part);
+        else hunter_face(b.hunter, around(shelf.centre(), 120, 104), 16);
+    } else if (b.type == kPropType) {
+        gift_picture(b.gift, around(shelf.centre(), 88, 88));
+    } else {
         const Cutout look = b.type == kGloveType ? Cutout(glove_picture(b.look, profile.hunter)) : weapon_look(b.weapon, b.look);
-        if (look.picture != kNoPicture) p.picture(look.picture, fit(look, room), 1, 0, look.part);
+        if (look.picture != kNoPicture) p.picture(look.picture, fit(look, around(shelf.centre(), 222, 108)), 1, 0, look.part);
     }
-    const float wide = r.w - 20;
+    // The line in the colour of its rarity is also what a Hunter stands behind. Nobody has to read it, so it may shine.
+    p.fill({r.x, shelf.bottom(), r.w, kBand}, b.paint == NameColour::kPlain ? rgb(0xc9ad80) : on_scene(b.paint));
     const std::string name = b.whole();
-    const TextStyle t = ui_.fitted(name, wide, display(18, on_paper(b.paint)));
-    p.text(name, middle, r.y + 147 - p.line_height(t) * 0.5f, t.at(Align::kCentre));
-    if (on) tick({r.right() - 6, r.y + 6});
+    const TextStyle t = ui_.fitted(name, r.w - 20, display(18, on_paper(b.paint)));
+    p.text(name, middle, r.bottom() - (kBelow - kBand) * 0.5f - p.line_height(t) * 0.5f, t.at(Align::kCentre));
+    if (on) p.box(r.grown(3), {.radius = 25, .line = 6, .line_colour = kSun}), tick({r.right() - 6, r.y + 6});
 }
 
 // Before anything was earned, or when nothing is what the player asked for.

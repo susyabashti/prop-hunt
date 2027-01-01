@@ -72,6 +72,7 @@ Progress sample_progress(std::string_view scene) {
         p.items.push_back({"", "scarab-gloves", 0.0781f, 0, kToday - 20}), p.items.push_back({"ak-47", "krakens-toll", 0.0312f, 0, kToday - 1});
         p.hunter_days = {{"strongman", kToday - 90}, {"detective", kToday - 12}};
     }
+    if (scene == "inventory-hunters") p.hunters = {"strongman", "lookout", "detective", "gatecrasher"};
     if (scene == "inventory-empty") p = {};
     if (scene.starts_with("year")) p.level = kTopLevel, p.xp = 1800, p.years = {{2027, 1}}, p.barrels = 0;
     if (scene.starts_with("stranger")) p.hunters.pop_back(), p.strangers = 1, p.stranger = "detective";
@@ -439,7 +440,7 @@ const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
         "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "hunter-weapon-level", "hunter-catch", "scoreboard",
-        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met", "inventory", "inventory-rarity", "inventory-search", "inventory-nothing", "inventory-empty", "inventory-skin", "inventory-gloves", "inventory-prop"};
+        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met", "inventory", "inventory-rarity", "inventory-search", "inventory-nothing", "inventory-empty", "inventory-skin", "inventory-gloves", "inventory-hunters", "inventory-prop"};
     return all;
 }
 
@@ -484,6 +485,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         if (is("inventory-search") || is("inventory-skin")) wanted.words = is("inventory-skin") ? "kraken ak" : "ak";
         if (is("inventory-nothing")) wanted.words = "banana";
         if (is("inventory-gloves")) wanted.type = kGloveType;
+        if (is("inventory-hunters")) wanted.type = kHunterType;
         if (is("inventory-prop")) wanted.type = kPropType;
         if (is("inventory-empty")) ui.progress.everything = false;
         open(Screen::kInventory);

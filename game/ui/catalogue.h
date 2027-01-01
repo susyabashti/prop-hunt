@@ -42,7 +42,8 @@ constexpr PictureId kLogoParts = PH_UI_PICTURE_SLOTS - 17;       // The logo in 
 constexpr PictureId kSmokeFilm = PH_UI_PICTURE_SLOTS - 18;       // A cloud of the game's own smoke, one moment after another. Made by art/effects.
 constexpr PictureId kBarrelSpin = PH_UI_PICTURE_SLOTS - 19;      // That barrel, turning. Made by art/badges.
 constexpr PictureId kWantedPosters = PH_UI_PICTURE_SLOTS - 20;   // Their papers, portraits and stamp. Made by art/posters.
-constexpr PictureId kLastFreePicture = kWantedPosters - 1;
+constexpr PictureId kHunterCards = PH_UI_PICTURE_SLOTS - 23;     // Each Hunter from the waist up, cut out. Made by art/characters/tools/cards.py.
+constexpr PictureId kLastFreePicture = kHunterCards - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
@@ -80,6 +81,7 @@ Cutout weapon_look(int weapon, int finish);  // From the side, in a finish that 
 // -1 is this Hunter's own pair. See pictures_of_hunter: not every Hunter has a picture of it, or of any pair in their hands.
 PictureId glove_picture(int glove, std::string_view hunter);
 PictureId glove_picture_in_hand(int glove, std::string_view hunter);  // The same pair around a weapon, cut off at the right and at the bottom.
+Cutout hunter_bust(int hunter);            // In the order of hunters.json. Ends at the bottom, for something to stand behind. Empty for one who has none yet.
 // The largest rectangle with the picture's proportions inside `room`.
 constexpr Rect kLogoRoom = {41.5f, 31.5f, 529, 220};             // On the main menu. The picture has room for its shadow, so the barrel starts at 56, 46.
 Rect fit(PictureId picture, Rect room);

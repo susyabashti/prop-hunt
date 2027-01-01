@@ -109,6 +109,10 @@ void every_prop_has_a_picture() {
     }
 }
 
+void every_hunter_has_a_card() {
+    for (size_t i = 0; i < hunter_kinds.size(); ++i) CHECK(hunter_bust(int(i)).picture != kNoPicture, "run art/characters/tools/cards.py for %s", hunter_kinds[i].id.c_str());
+}
+
 // The menus fit a picture into its place by the size the catalogue gives, so a wrong one would stretch it.
 void pictures_have_the_size_the_catalogue_gives() {
     std::vector<PictureFile> all(picture_files().begin(), picture_files().end());
@@ -2253,6 +2257,7 @@ int main() {
     CHECK(!hunter_kinds.empty(), "%s", error.c_str());
     every_letter_is_there();
     every_prop_has_a_picture();
+    every_hunter_has_a_card();
     pictures_have_the_size_the_catalogue_gives();
     gloves_keep_their_ids();
     every_screen_draws();
