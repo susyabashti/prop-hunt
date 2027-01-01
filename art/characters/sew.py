@@ -377,3 +377,9 @@ def scarf(mid, neck, chest, soft, rigid, paint, cloth, drop=0.030, fat=1.0, tail
         f = np.concatenate([np.stack([q, q + 9, q + 10, q + 1], 1), np.stack([q + 9, q + 18, q + 19, q + 10], 1)])[:, ::-1]
         out.append(a.Piece(f"tail{i}", v, f, a.hi(v, f), np.zeros(len(a.tris(f)), int), cloth, 1.0, W=soft(v, 0.05)))
     return out
+
+
+def mirror_weights(W, names):
+    """The weights of the same points on the other side of the body."""
+    other = [names.index(k[:-2] + {"_l": "_r", "_r": "_l"}[k[-2:]]) if k[-2:] in ("_l", "_r") else i for i, k in enumerate(names)]
+    return W[:, other]

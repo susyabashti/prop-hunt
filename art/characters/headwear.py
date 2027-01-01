@@ -174,6 +174,14 @@ def helmet(H, pal, style="gun"):
         out.append(hard("battery box", flat, mt.box(0.088, 0.064, 0.010, 3), [(0, -0.030), (0, 0.0200), (0.0045, 0.0265)], p_box, walls=1))
         for s in (-1, 1):
             out.append(hard(f"box arm {s}", flat, mt.box(0.016, 0.022, 0.003, 2, (s * 0.050, 0.004)), [(0, -0.036), (0, 0.004), (0.002, 0.0065)], p_dark))
+    else:
+        def p_pouch(t):
+            k = Ink(t, pal)
+            top = t.h > 0.008
+            k.sew(np.where(top, t.e, 9), t.u + t.v, 0.0035).cut(np.where(top, t.v - 0.012, 9), 0.0012, 0.0010, 0.45).sew(np.where(top, np.abs(t.v - 0.012), 9), t.u, 0.0026)
+            k.patch(np.where(top, slab(t.u, t.v, 0.062, 0.022, 0.003, (0, -0.008)), 9), 0.0010, "velcro", sewn=0)
+            return k.worn(t.e, 0.25, 0.0025).done()
+        out.append(hard("weight pouch", ball((0, 1, 0.10)), mt.box(0.112, 0.056, 0.009, 3), [(0, -0.004), (0, 0.0090), (0.0040, 0.0130)], p_pouch, grid=0.028))
     return S, out
 
 
