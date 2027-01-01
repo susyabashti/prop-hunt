@@ -86,11 +86,14 @@ void a_match_plays_to_the_end() {
     Rules rules = quick();
     rules.hiding_seconds = 6;
     rules.hunt_seconds = 40;
+    rules.round_over_seconds = 5, rules.last_catch_seconds = 1;
     rules.whistle_every_min = 6;
     rules.whistle_every_max = 8;
     BotMatch game(rules, 5);
     Stage last = Stage::kWaiting;
-    int rounds = 0, hunting = -1, wrong_order = 0, outside = 0, uneven_whistles = 0;
+    int rounds = 0, hunting = -1, wrong_order = 0, outside = 0, uneven_whistles = 0, wrong_looks = 0;
+    std::array<int, kMaxPlayers> laughs = {};
+    for (int i = 0; i < kMaxPlayers; ++i) game.match.players()[size_t(i)].look.which = {0, uint8_t(1 + i % 5), uint8_t(i % 9)};
     std::array<int, 2> wins = {0, 0};
     for (int t = 0; t < 60 * 60 * 10 && last != Stage::kMatchOver; ++t) {
         game.step();
@@ -113,7 +116,20 @@ void a_match_plays_to_the_end() {
             last = r.stage;
         }
         int whistles = 0;
-        for (const Event& e : game.match.events()) whistles += e.what == What::kWhistle;
+        for (const Event& e : game.match.events()) {
+            whistles += e.what == What::kWhistle;
+            if (e.what == What::kDecoyPopped) wrong_looks += e.amount != 1 + e.player % 5;
+            if (e.what != What::kLaugh) continue;
+            const Player& p = game.match.players()[e.player];
+            wrong_looks += e.detail != e.player % 9 || !p.actor.alive || p.actor.team != Team::kProps || r.winner != Team::kProps;
+            ++laughs[e.player];
+        }
+        if (r.stage == Stage::kHiding || r.stage == Stage::kHunt) laughs = {};
+        if (r.stage == Stage::kRoundOver && r.stage_ends == game.match.now() + 1)
+            for (int i = 0; i < kMaxPlayers; ++i) {
+                const Player& p = game.match.players()[size_t(i)];
+                wrong_looks += laughs[size_t(i)] != int(p.present && p.actor.alive && p.actor.team == Team::kProps);
+            }
         if (whistles && whistles != game.match.living_props()) ++uneven_whistles;
         for (const Player& p : game.match.players()) {
             if (!p.present || !p.actor.alive) continue;
@@ -124,6 +140,7 @@ void a_match_plays_to_the_end() {
     }
     CHECK(last == Stage::kMatchOver && (wins[0] == 4 || wins[1] == 4), "ended %d to %d", wins[0], wins[1]);
     CHECK(rounds == wins[0] + wins[1] && rounds >= 4 && rounds <= 7, "%d rounds", rounds);
+    CHECK(wrong_looks == 0, "%d decoys or laughs were not as their Prop wished", wrong_looks);
     CHECK(wrong_order == 0 && outside == 0 && uneven_whistles == 0, "%d stages out of order, %d steps outside the map, %d uneven whistles", wrong_order, outside, uneven_whistles);
 }
 
@@ -782,7 +799,7 @@ void form_changes_cost_charges_and_keep_damage() {
         d.step(40);
     }
     CHECK(d.count(What::kFormChange) == 3 && d.p().changes == 0, "%d changes", d.count(What::kFormChange));
-    CHECK(numbers.size() == 4, "an object kept its number through a change");
+    CHECK(numbers.size() == 1, "a Prop that changes becomes another object, so nobody sees the smoke");
     const float share = float(d.p().health) / float(form_table()[size_t(d.p().form)].health);
     CHECK(share > 0.48f && share < 0.55f, "changing form moved health to %.2f", share);
     for (int i = 0; i < 5; ++i) {

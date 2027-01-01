@@ -22,11 +22,15 @@ std::string_view name_of(Cue cue) {
         case Cue::kLevelUp: return "level-up";
         case Cue::kWeaponLevel: return "weapon-level";
         case Cue::kPop: return "moments/prop-popped";
-        case Cue::kJump: return "moments/change";
+        case Cue::kJump:
+        case Cue::kDisguise: return "moments/change";
         case Cue::kPeek: return "whistles/fweeoo-whit";
+        case Cue::kDecoy: return "moments/decoy-popped";
         default: break;
     }
     if (cue >= Cue::kXp && cue <= Cue::kLastXp) return "xp";
+    static constexpr std::string_view whistles[] = {"whistles/fweet-fweet", "whistles/yoo-hoo", "whistles/over-here", "whistles/our-tune", "whistles/fweeoo-whit", "whistles/fwip-hoo-fweeoo"};
+    if (cue >= Cue::kWhistle && cue <= Cue::kLastWhistle) return whistles[size_t(cue) - size_t(Cue::kWhistle)];
     return {};
 }
 

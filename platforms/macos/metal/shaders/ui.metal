@@ -140,6 +140,7 @@ fragment float4 ui_fragment(UiVertex in [[stage_in]], const device UiShape* shap
             const float2 uv = mix(s.extra.xy, s.extra.zw, p / half_size * 0.5f + 0.5f);
             float4 c = pictures[s.picture & 0xFF].sample(smooth, uv);  // Stored premultiplied.
             if (s.picture >> 31) c = ink(s.fill, c.w);
+            else if (s.picture >> 30) c *= float4(unpack_unorm4x8_to_float(s.fill).xyz, 1) * unpack_unorm4x8_to_float(s.fill).w;
             else c *= unpack_unorm4x8_to_float(s.fill).w;
             out = c * inside(rounded_box(p, half_size, s.form));
             break;

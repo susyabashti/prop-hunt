@@ -28,6 +28,8 @@ namespace ph {
 // follows, and otherwise all of it. Props, decoys and ordinary objects are all judged alike. `object` is the number
 // of the thing on show.
 float share_on_show(const Session::Camera& camera, uint16_t object, int form, const Pose& pose);
+// Loads the small things that can burst out of a decoy.
+bool learn_bursts(const std::string& content, Effects& effects, Scene& scene, std::string& error);
 
 class MatchScene {
 public:
@@ -76,6 +78,8 @@ private:
         Bounce bounce;
         float shaken = 0;                      // Seconds of rattling left.
         float struck = 0;                      // Glows from 1 down to 0 after a hit.
+        int laugh = -1;                        // Which one, see PropPart::kLaugh.
+        float laughed = 0;                     // Seconds of it so far.
         float there = 1;                       // Below 1 it is see-through, and at 0 it is gone.
         Footing footing;
         ClothBrushes::Trail trail;
@@ -83,7 +87,8 @@ private:
 
     explicit MatchScene(MapFile map) : map_(std::move(map)) {}
     void show_objects(Scene& scene, const Session& session, float seconds);
-    void show(Scene& scene, const Session& session, uint16_t id, int form, const Pose& pose, float seconds);
+    void show(Scene& scene, const Session& session, uint16_t id, int form, int smoke, const Pose& pose, float seconds);
+    Body* body_at(float3 at, float close);
     void show_barrels(const Session& session, float seconds);
     bool touch_water(const Session& session, Footing& f, float3 foot, float3 before, float radius, float weight, float tall, float seconds);
     void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float tall, float seconds, bool slides = false);

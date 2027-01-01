@@ -641,19 +641,13 @@ void Effects::pop(float3 middle, int form, float3 push, float floor) {
     }
 }
 
-void Effects::pop_decoy(float3 middle, int form, float floor) {
-    const float3 half = form >= 0 && size_t(form) < form_table().size() ? form_table()[size_t(form)].size * 0.5f : float3(0.3f);
-    const float mean = clamp((half.x + half.y + half.z) / 3, 0.14f, 0.7f);
-    SmokeBurst smoke;
-    smoke.middle = middle;
-    smoke.half = max(half * 0.7f, float3(mean * 0.4f));
-    smoke.colour = hex(0xF4EADB);
-    smoke.room = 0.2f + mean;
-    smoke.force = 1.4f + 3.2f * mean;
-    smoke.swells = 1.4f;
-    smoke.thick = 9;
-    smoke.thins_from = 0.03f, smoke.gone_at = 0.52f;
-    bursts_.push_back(smoke);
+void Effects::learn(int burst, const Burst& what) {
+    if (burst <= 0) return;
+    if (size_t(burst) >= fillings_.size()) fillings_.resize(size_t(burst) + 1);
+    fillings_[size_t(burst)] = what;
+}
+
+void Effects::confetti(float3 middle, float3 half, float mean, float floor) {
     for (int i = 0; i < 84; ++i) {
         const float3 way = random_direction();
         Bit b;
@@ -674,9 +668,59 @@ void Effects::pop_decoy(float3 middle, int form, float floor) {
         b.floor = floor;
         add(b);
     }
+}
+
+// Fewer than of confetti, because each is a thing of its own that the eye can follow.
+void Effects::burst_of(const Burst& what, float3 middle, float3 half, float mean, float floor) {
+    const bool light = what.kind == Burst::kLight;
+    const int count = light ? 38 : 26;
+    // Small things are made larger, so that a coin is seen across a square as well as a lemon.
+    const float grown = clamp(0.21f / max(what.size.x, max(what.size.y, what.size.z)), 1.25f, 2.5f);
+    for (int i = 0; i < count; ++i) {
+        const float3 way = random_direction();
+        Bit b;
+        b.mesh = what.mesh;
+        b.material = what.material;
+        b.at = middle + way * half * 0.4f;
+        b.velocity = float3(way.x, abs(way.y) + 0.85f, way.z) * (random(1.5f, light ? 5.2f : 3.5f) * (0.75f + 0.5f * mean));
+        b.axis = random_direction();
+        b.turn = around(random_direction(), random(0, 6));
+        b.spin = random(-11, 11);
+        b.size = random(0.75f, 1.05f) * (0.8f + 0.45f * mean) * grown;
+        b.drag = light ? 3.0f : 0.35f;
+        b.bounce = light ? 0 : 0.42f;
+        b.paper = light;
+        b.middle = what.size.y * 0.5f;
+        b.rest = what.kind == Burst::kRound ? Bit::kTumbles : what.kind == Burst::kLong ? Bit::kOnItsSide : Bit::kOnItsFoot;
+        b.thick = what.kind == Burst::kLong ? min(what.size.x, what.size.z) * 0.5f : what.size.y * 0.5f;
+        b.life = random(2.2f, 3.4f);
+        b.floor = floor;
+        b.at.y = max(b.at.y, floor + b.thick * b.size + 0.01f);
+        add(b);
+    }
+}
+
+void Effects::pop_decoy(float3 middle, int form, float floor, int burst) {
+    const float3 half = form >= 0 && size_t(form) < form_table().size() ? form_table()[size_t(form)].size * 0.5f : float3(0.3f);
+    const float mean = clamp((half.x + half.y + half.z) / 3, 0.14f, 0.7f);
+    SmokeBurst smoke;
+    smoke.middle = middle;
+    smoke.half = max(half * 0.7f, float3(mean * 0.4f));
+    smoke.colour = hex(0xF4EADB);
+    smoke.room = 0.2f + mean;
+    smoke.force = 1.4f + 3.2f * mean;
+    smoke.swells = 1.4f;
+    smoke.thick = 9;
+    smoke.thins_from = 0.03f, smoke.gone_at = 0.52f;
+    bursts_.push_back(smoke);
+    const bool earned = burst > 0 && size_t(burst) < fillings_.size() && fillings_[size_t(burst)].size.x > 0;
+    if (earned) burst_of(fillings_[size_t(burst)], middle, half, mean, floor);
+    else confetti(middle, half, mean, floor);
     const float turn = random(0, 2 * kPi);
-    for (int i = 0; i < 7; ++i) {
-        const float a = turn + 2 * kPi * float(i) / 7;
+    // Fewer stars where something else is there to be looked at.
+    const int stars = earned ? 3 : 7;
+    for (int i = 0; i < stars; ++i) {
+        const float a = turn + 2 * kPi * float(i) / float(stars);
         Bit b;
         b.mesh = shapes_.mesh(PieceShape::kStar, 0);
         b.material = shapes_.star;
@@ -936,7 +980,9 @@ void Effects::move(Bit& b, float seconds, const Ground& ground) {
     const float3 before = b.at;
     b.at += b.velocity * seconds;
     float3 normal(0, 1, 0), touch = b.at;
-    const float thick = b.size * 0.012f;
+    // A long thing that comes down on its end reaches further than one that lies.
+    const float upright = b.rest == Bit::kOnItsSide && b.middle > b.thick ? abs(rotate(b.turn, float3(0, 1, 0)).y) : 0;
+    const float thick = b.size * mix(b.thick, b.middle, upright);
     bool lands = false;
     if (ground && length(b.at - before) > 1e-5f) lands = ground(before, b.at + normalize(b.at - before) * thick, touch, normal);
     if (!lands && b.at.y < b.floor + thick && b.velocity.y < 0) lands = true, touch = float3(b.at.x, b.floor, b.at.z);
@@ -951,8 +997,8 @@ void Effects::move(Bit& b, float seconds, const Ground& ground) {
             b.still = b.rest == Bit::kTumbles;
             // Lies down over the next moment.
             b.spin = 0;
-            const float3 thin = rotate(b.turn, b.rest == Bit::kOnItsSide ? float3(0, 1, 0) : float3(0, 0, 1));
-            if (b.rest == Bit::kOnItsFace) {
+            const float3 thin = rotate(b.turn, b.rest == Bit::kOnItsSide || b.rest == Bit::kOnItsFoot ? float3(0, 1, 0) : float3(0, 0, 1));
+            if (b.rest == Bit::kOnItsFace || b.rest == Bit::kOnItsFoot) {
                 const float side = dot(thin, normal) < 0 ? -1.f : 1.f;
                 b.turn = blend(b.turn, between(thin, normal * side) * b.turn, 1 - ph::exp(-22 * seconds));
                 b.still = abs(dot(thin, normal)) > 0.9995f;
@@ -1118,7 +1164,7 @@ void Effects::update(Scene& scene, float seconds, const Ground& ground, const Wa
             const float in = b.age / b.pops_in;
             size *= in * (1 + 1.1f * (1 - in) * in * 2);
         }
-        float4x4 place = to_matrix(b.turn, b.at);
+        float4x4 place = to_matrix(b.turn, b.at - rotate(b.turn, {0, b.middle * size, 0}));
         for (int c = 0; c < 3; ++c) place.c[c] = place.c[c] * max(size, 1e-3f);
         slots_.add(scene, b.mesh, b.material, place);
         if (b.with >= 0) slots_.add(scene, uint32_t(b.with), b.with_material, place);

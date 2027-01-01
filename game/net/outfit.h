@@ -1,10 +1,11 @@
-// How a player looks to everyone: which Hunter they are, their gloves, and what is on their weapons.
+// How a player looks to everyone: which Hunter they are, their gloves, what is on their weapons, and what their Prop does.
 // It changes nothing about how they play, so the rules never see it.
 #pragma once
 #include <array>
 #include <string>
 
 #include "assets/skin.h"
+#include "sim/prop_looks.h"
 #include "sim/weapons.h"
 
 namespace ph {
@@ -16,6 +17,7 @@ struct Outfit {
     std::string hunter;                 // Only ever looked up, never made into a file name.
     SkinChoice gloves;
     std::array<SkinChoice, kMostWeapons> weapons;  // Like weapon_table(), so a weapon picked up later looks right too.
+    PropLook prop;
     bool operator==(const Outfit&) const = default;
 };
 

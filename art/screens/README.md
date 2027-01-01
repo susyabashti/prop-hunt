@@ -106,7 +106,7 @@ The numbers are in `loadout` in `ui.json`. The owner chose this version from
 
 - It opens on the weapon you carry, large, with its skins beside it. That is what most people come for, so it takes no
   click (Pareto Principle), and what you look at is the largest thing there (Von Restorff Effect).
-- On the left is all you carry: the Hunter, three weapons, gloves. Pictures only, as each is known by its shape. Yellow is
+- On the left is all you carry: the Hunter, three weapons, gloves, and your Prop. Pictures only, as each is known by its shape. Yellow is
   the open one (Selective Attention).
 - Along the top are the categories, in words: SMGs, rifles, shotguns, snipers, machine guns, pistols, melee and gloves.
   Only those with something in them show. One category at a time keeps the choice small, however many weapons come (Hick's Law).
@@ -115,9 +115,11 @@ The numbers are in `loadout` in `ui.json`. The owner chose this version from
 - Choosing a weapon also takes it along and returns to the large view. Choosing a skin puts it on. Nothing asks for a
   confirmation, and the weapon on the left hops when it changes (Doherty Threshold, Peak-End Rule).
 - The skins are those the player has earned, each in its own condition, after the plain weapon.
+- The Prop has three parts: its smoke, what is in its decoys, and its last laugh. A barrel stands where a weapon would and
+  tries out each one that is chosen, with its sound.
 - The eye opens a closer look. All else goes away: turn it, move the light, see it in your hands, inspect it.
 - What the keys do shows only to those who use them, and always in the closer look (Tesler's Law).
-- Q and E, or the lower shoulder buttons, go through the categories. 1 to 4, or the upper ones, go through what you
+- Q and E, or the lower shoulder buttons, go through the categories. 1 to 5, or the upper ones, go through what you
   carry. F or a press on the right stick looks closer. Esc goes back one step at a time.
 
 No empty places and no locks show for skins that a player does not have. The one list of skins that a player can put on is

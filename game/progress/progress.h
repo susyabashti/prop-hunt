@@ -11,12 +11,14 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "progress/honours.h"
 #include "sim/deeds.h"
+#include "sim/prop_looks.h"
 
 namespace ph {
 
@@ -25,6 +27,15 @@ int xp_to_next(int level);           // From this level to the one after it. Eac
 bool barrel_at(int level);           // Whether reaching this level pays a barrel.
 constexpr int kFirstStranger = 10, kLastStranger = 25, kStrangerEvery = 5;
 constexpr bool stranger_at(int level) { return level >= kFirstStranger && level <= kLastStranger && level % kStrangerEvery == 0; }  // And whether a new Hunter comes with it.
+
+// A small gift for the player's Prop comes at level 3 and every fifth one after it, other ones on every climb until all have
+// been given.
+struct PropGift {
+    PropPart part = PropPart::kSmoke;
+    int which = 0;                   // A place in prop_parts().
+    bool operator==(const PropGift&) const = default;
+};
+std::optional<PropGift> prop_gift(int level, int climbs);
 
 // What each thing pays, in XP. Matches with nobody but computer players pay half.
 struct Pay {
@@ -68,6 +79,7 @@ struct MatchPay {
     int level_before = 1, xp_before = 0;
     std::vector<int> reached;                          // Levels.
     std::vector<Badge> badges;                         // New ones.
+    std::vector<PropGift> gifts;
     std::map<std::string, int> mastery_before;         // The levels of weapons that were used, and of hiding.
     std::map<std::string, int> with;                   // Catches with each weapon.
     int hid = 0, unseen = 0;                           // Rounds of hiding, and those of them without a scratch.
@@ -140,6 +152,9 @@ public:
     // What reaching a level brings to this player: a Hunter and the barrel of level 2 come only the first time.
     bool brings_barrel(int at) const { return barrel_at(at) && (at != 2 || !climbs()); }
     bool brings_stranger(int at) const { return stranger_at(at) && !climbs(); }
+    std::optional<PropGift> brings_gift(int at) const { return prop_gift(at, climbs()); }
+    // Everybody has the first of each part. The rest follows from the levels that were reached, so it is not saved.
+    bool owns(PropPart part, int which) const;
 
     bool owns(std::string_view weapon, std::string_view look, float wear) const;  // This very one. An empty weapon is for gloves.
 

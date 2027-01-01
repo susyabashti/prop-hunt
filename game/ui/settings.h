@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "input/controls.h"
+#include "sim/prop_looks.h"
 #include "sim/weapons.h"
 #include "ui/theme.h"
 
@@ -59,6 +60,7 @@ struct Profile {
     int gloves = -1;                 // -1 is the Hunter's own pair.
     float glove_wear = 0;
     std::string hunter = "marshal";  // Who you are when you hunt: an id from content/characters/hunters.json.
+    PropLook prop;                   // The smoke, the decoys and the last laugh of their Prop.
     uint8_t maps = 0b11111111;       // Wanted maps, one bit each.
     int team_size = 6;
 };

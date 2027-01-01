@@ -421,6 +421,7 @@ void Match::step(const std::array<Input, kMaxPlayers>& inputs) {
     remember();
     for (const auto& [player, event] : all) handle(player, inputs[size_t(player)], event);
     if (round_.whistle_at && now_ >= round_.whistle_at) whistle();
+    if (round_.stage == Stage::kRoundOver || round_.stage == Stage::kMatchOver) laugh();
     copy_bodies();
 }
 
@@ -432,6 +433,24 @@ void Match::remember() {
         const Object* o = p.object ? object(p.object) : nullptr;
         if (o && p.actor.alive) now.props[size_t(i)] = {true, p.object, p.actor.form, as_seen(*o, now_)};
         else now.props[size_t(i)] = {};
+    }
+}
+
+// Whoever is still there when the round is over, one after the other. If the last catch is shown first, they wait for its end.
+void Match::laugh() {
+    Tick when = round_.stage_began + Tick(ticks(0.8f + (round_.found_by != kNobody ? rules_.last_catch_seconds : 0)));
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        const Player& p = players_[size_t(i)];
+        if (!p.present || !p.actor.alive || p.actor.team != Team::kProps) continue;
+        if (now_ == when) {
+            Event e;
+            e.what = What::kLaugh;
+            e.player = uint8_t(i);
+            e.detail = p.look[PropPart::kLaugh];
+            e.at = p.actor.motion.position;
+            say(e);
+        }
+        when += Tick(ticks(0.45f));
     }
 }
 
@@ -472,9 +491,13 @@ void Match::handle(int player, const Input& input, Event e) {
             const int before = form_table()[p.object ? object(p.object)->form : uint16_t(p.actor.form)].health;
             const int after = form_table()[size_t(p.actor.form)].health;
             p.actor.health = int16_t(std::max(1, (p.actor.health * after + before - 1) / before));
-            // A new number too, or the old one would tell which object to follow.
-            remove_object(p.object);
-            p.object = add_object(p.actor.form, p.actor.pose(), Object::Kind::kProp, uint8_t(player)).id;
+            // The number stays, so that whoever is looking sees a puff of smoke and not one thing gone and another there.
+            // Hunters have numbers of their own for everything, and lose this one when it changes out of their sight.
+            const uint16_t same = p.object;
+            remove_object(same);
+            Object& now = add_object(p.actor.form, p.actor.pose(), Object::Kind::kProp, uint8_t(player));
+            if (same) now.id = same;
+            p.object = now.id;
             e.object = p.object;
             if (p.actor.next_random < 0 || p.actor.next_random == p.actor.form) p.actor.next_random = int16_t(random_form(p.actor.form));
             say(e);
@@ -603,6 +626,7 @@ HitKind Match::damage_decoy(uint16_t id, int by, int damage, float3 from) {
         e.other = uint8_t(by);
         e.object = o.id;
         e.detail = int16_t(o.form);
+        e.amount = owner.look[PropPart::kBurst];
         e.at = o.pose.position + rotate(o.pose.turn, {0, form_table()[o.form].size.y * 0.5f, 0});
         e.direction = normalize(from - e.at);
         e.material = form_table()[o.form].sound;

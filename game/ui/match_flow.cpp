@@ -48,6 +48,7 @@ PlayerCard card_of(const Profile& profile, const std::string& name, const Honour
         skin.wear = profile.wear[weapon];
     }
     card.outfit.hunter = profile.hunter;
+    card.outfit.prop = profile.prop;
     card.outfit.gloves = glove_choice(profile.gloves, profile.glove_wear);
     for (size_t w = 0; w < card.outfit.weapons.size(); ++w)
         if (profile.finish[w] >= 0) card.outfit.weapons[w] = {.id = finish_table()[size_t(profile.finish[w])].id, .wear = profile.wear[w]};

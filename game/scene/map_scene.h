@@ -73,4 +73,11 @@ private:
     std::vector<Thing> things_;
 };
 
+// Adds small models to a scene without a place in it, one shape with one material each. For Slots to show.
+// Call before the renderer is made from the scene.
+struct LooseShape {
+    uint32_t mesh = 0, material = 0;
+};
+bool load_loose_shapes(const std::vector<std::string>& files, Scene& scene, std::vector<LooseShape>& out, std::string& error);
+
 }  // namespace ph
