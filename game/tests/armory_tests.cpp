@@ -27,7 +27,7 @@ using namespace ph;
 namespace {
 
 const std::string content = PH_CONTENT;
-const char* const kHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "gatecrasher", "detective", "strongman", "lookout", "blackbeard"};
+const char* const kHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "gatecrasher", "detective", "strongman", "lookout", "blackbeard", "oldcrow"};
 const char* const kGloves[] = {"", "kraken-gloves", "sapphire-gloves", "scarab-gloves", "quench-gloves", "maestro-gloves", "shard-gloves"};
 const char* const kFinishes[] = {"krakens-toll", "lantern-dragon", "plaza-tile", "clockmaker", "bonehead", "sapphire", "ruby", "emerald", "sundown-fade", "nautilus",
                                  "scarab", "sea-opal", "quench-blue", "harbor-copper", "ripple-steel", "maestro", "night-watch", "shard", "halftone-dusk", "alley-tag", "amethyst",

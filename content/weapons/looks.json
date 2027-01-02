@@ -2258,6 +2258,54 @@
      "colour": "#b38468"
     }
    }
+  },
+  {
+   "id": "oldcrow",
+   "breadth": 0.83,
+   "gloves": {
+    "name": "Worn riding gloves",
+    "model": "thin",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#4b392b"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#433328"
+     },
+     "pad": {
+      "kind": "hide",
+      "colour": "#433328"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#433328"
+     },
+     "lining": {
+      "kind": "suede",
+      "colour": "#6d5540"
+     },
+     "metal": {
+      "kind": "brass",
+      "colour": "#b08a48"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#7a6450"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#c39070"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#cb9f86"
+    }
+   }
   }
  ],
  "wear": [

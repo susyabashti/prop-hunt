@@ -48,6 +48,9 @@ HUNTERS = {
     "blackbeard": dict(wide=(69.9, 69.1, 71.1, 82.6, 100.3, 108.8, 103.8), tall=(53.0, 57.4, 64.9, 80.8, 102.4, 111.5, 111.5), hand=(97, 42.3), muscle=1.4,
                        skin="#8f5f43", bare=-62, veins=.5, hair=0, hair_color="#1d1714", freckles=.3, age=.8, red=.5, seed=61,
                        sleeve=dict(kind="coat", lip=-24, cuff=98, color="#1d1917", worn="#7a6149", thong="#a08a63", buttons=(30, 70))),
+    "oldcrow": dict(wide=(68.8, 67.4, 69.2, 79.9, 95.1, 102.3, 98.0), tall=(51.5, 55.9, 64.1, 79.5, 98.2, 105.2, 104.6), hand=(96, 41.9), muscle=1.4,
+                    skin="#b58466", bare=-58, veins=.6, hair=0, hair_color="#8d8479", freckles=.35, age=.9, red=.7, seed=71,
+                    sleeve=dict(kind="overcoat", lip=-12, color="#29292c", weft="#434143", fleck="#8d877f", dust="#665a4f")),
 }
 
 
@@ -312,6 +315,29 @@ def coat(who):
     return Tube(rows, 56, who, lift, twist, (17, push, 2.2, .55, 9))
 
 
+def overcoat(who):
+    """The sleeve of a long wool overcoat: thick and heavy, so it makes few and broad folds, and a plain hem that stands off the glove."""
+    lip = HUNTERS[who]["sleeve"]["lip"]
+    rows = [(lip - 34, 7.0), (lip - 10, 7.8), (lip - 1.3, 8.4), (lip, 9.9), (lip - 1.3, 11.4), (lip - 5, 12.0), (lip - 11, 11.9), (lip - 18, 11.9), (lip - 26, 12.0)]
+    z = lip - 26
+    for step, off in ((7, 12), *[(7, 12)] * 17, *[(10, 11.8)] * 7, (14, 11.5), (20, 11), (28, 11), (36, 11)):
+        z -= step
+        if z > -414:
+            rows.append((z, off))
+    rows.append((-420, 11))
+
+    def lift(a, sm, z):
+        """Wool this thick keeps the dents it was given, and its hem is never quite round."""
+        q = noise(around(a, 24, z * .4 + 130), 17).reshape(np.shape(a)) - .5
+        return ease(lip - 90, lip, z) * (1.2 * np.sin(2 * a + 1.9) + .8 * np.sin(3 * a + .4)) + 2.0 * q
+
+    def twist(a, sm):
+        return 2.2 * np.sin(a + .5) + 1.0 * np.sin(2 * a + 2)
+
+    push = (-lip + 26, -lip + 80, -lip + 170, 420), (1.11, 1.13, 1.08, 1.0)
+    return Tube(rows, 56, who, lift, twist, (8, push, 5.5, .8, 23))
+
+
 def turned_back(rows):
     """How far along the profile the cuff goes, with the side nobody sees."""
     return float(np.hypot(*np.diff(np.array(rows[:15], float), axis=0).T).sum())
@@ -356,7 +382,7 @@ def parts(who):
     skin = bare(who)
     if not kind:
         return [("skin", skin, _share(who, skin))]
-    cover = {"shirt": shirt, "knit": knit, "coat": coat}[kind](who)
+    cover = {"shirt": shirt, "knit": knit, "coat": coat, "overcoat": overcoat}[kind](who)
     low = STRIP if HUNTERS[who]["sleeve"].get("buttons") else 0
     cut = low + (1 - low) * skin.long[-1] / (skin.long[-1] + cover.long[-1])
     return [("skin", skin, (low + .003, cut - .004)), (kind, cover, (cut + .004, .997))]

@@ -80,7 +80,7 @@ constexpr PictureId kFirstSheet = 1 + PictureId(std::size(kPictures));
 PictureId first_form() { return PictureId(kFirstSheet + skin_sheets().all.size()); }  // The Props of one map follow, in the order of form_table().
 
 // The Hunters with pictures of their gloves, which all have the same two sizes. See pictures_of_hunter.
-const char* const kPicturedHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective", "blackbeard"};
+const char* const kPicturedHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective", "blackbeard", "oldcrow"};
 const float2 kOwnPairSize = {1400, 1120}, kInHandSize = {1848, 1002};
 bool has_pictures(std::string_view hunter) { return std::find(std::begin(kPicturedHunters), std::end(kPicturedHunters), hunter) != std::end(kPicturedHunters); }
 // After the last Prop: the own pair, then every pair in hand, beginning with the own one again.

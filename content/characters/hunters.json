@@ -251,6 +251,34 @@
    "clips": [
     "idle"
    ]
+  },
+  {
+   "id": "oldcrow",
+   "name": "Old Crow",
+   "line": "One eye on the furniture",
+   "about": "Lost the other eye at cards and has watched the room twice as hard ever since. He knows how many chairs there were last night.",
+   "says": "That chair was not there last night.",
+   "gloves": "Worn riding gloves",
+   "model": "oldcrow.glb",
+   "sizeMetres": {
+    "width": 0.879,
+    "depth": 0.574,
+    "height": 1.973
+   },
+   "triangles": 39216,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
   }
  ]
 }

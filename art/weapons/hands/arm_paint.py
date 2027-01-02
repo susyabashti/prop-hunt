@@ -461,7 +461,63 @@ def pewter(size):
     return as_bytes(*out)
 
 
-PAINT = {"shirt": shirt, "knit": knit, "coat": coat}
+def overcoat(sheet, who):
+    """Heavy charcoal wool, woven in herringbone: dark threads along the sleeve and paler ones across, which step sideways by
+    one each time and turn back after twenty-four. The same cloth as on the Hunter's model, see "herringbone" in art/fabrics."""
+    v = arm.HUNTERS[who]["sleeve"]
+    s, z = sheet.s, sheet.z
+    lip = float(sheet.tube.long[3])
+    lining = s < lip
+    # none runs perfectly straight
+    columns = 2 * round(float(sheet.round[sheet.h // 2, 0]) / 40)
+    across = sheet.t * columns * 24 + .30 * (sheet.noise(7, 72) - .5) + .9 * (sheet.noise(40, 73) - .5) * np.sin(sheet.t * math.pi) ** 2
+    along = s * 1.2 + .30 * (sheet.noise(7, 74) - .5) + 1.6 * (sheet.noise(34, 75) - .5)
+    i, j = np.floor(across).astype(int), np.floor(along).astype(int)
+    step = np.where((i // 24) % 2 == 0, i % 24, 23 - i % 24)
+    k = (j + step) % 4
+    dark = k < 2                                              # the thread along the sleeve lies on top
+    fx, fy = across - i - .5, along - j - .5
+    # where a thread comes up, it is round across its own way, and dives at both ends of the two threads that it crosses
+    ends = np.where(dark, np.where(k == 0, fy - .5, fy + .5), np.where((k == 2) ^ ((i // 24) % 2 == 1), fx - .5, fx + .5))
+    thread = np.sqrt(np.clip(1 - (np.where(dark, fx, fy) / .54) ** 2, 0, 1)) * np.clip(1 - (ends / 1.12) ** 4, 0, 1)
+    ply = np.where(dark, np.sin((along * 1.3 + fx * 1.6) * 2 * math.pi), np.sin((across * 1.3 + fy * 1.6) * 2 * math.pi))  # two strands twisted
+    fuzz = sheet.noise(.7, 76)
+    H = .28 * thread + .035 * ply * thread + .10 * (fuzz - .5)
+    big, mid, small = sheet.noise(34, 77), sheet.noise(11, 78), sheet.noise(3.2, 79)
+    # every thread has its own shade, because the wool was dyed before it was spun
+    rng = np.random.default_rng(80)
+    shade = np.where(dark, rng.normal(1, .13, 4096)[i % (columns * 24)], rng.normal(1, .13, 4096)[j % 4096])
+    col = np.where(dark[..., None], linear(v["color"]), linear(v["weft"])) * (shade * (.78 + .36 * thread) * (.84 + .32 * big))[..., None]
+    col = mix(col, linear(v["fleck"]), .24 * ease(.84, .95, sheet.grain(1.1, 2.6, 81)) * thread)
+    # fulled and brushed: short hairs lie over the weave and blur it
+    hair = sheet.strokes(np.ones(z.shape), 30000, 4.6, lambda a_, z_: np.random.default_rng(82).normal(1.4, .9, len(a_)), 83, .5, 1.1, 1)
+    col = mix(col, linear("#6f6a66"), hair * .30)
+    H += .07 * hair
+    # the seam behind the little finger, pressed open
+    off = ((sheet.t - .32 + .5) % 1 - .5) * sheet.round + 1.3 * np.sin(z / 55)
+    seam = bump(off, .8)
+    H += (.45 * ease(9, 6.5, np.abs(off)) - 1.1 * seam) * ~lining
+    col *= (1 - .45 * seam)[..., None]
+    # the hem is turned in and sewn a finger from the edge. The stitches pull the cloth down
+    e = s - lip - 11
+    sewn = stitches(sheet, e, sheet.t * sheet.round, 6.0, .55)
+    H += .55 * ease(0, -2.5, e) * ~lining - .55 * bump(e, 1.5) - .25 * bump(e, 1.2) * np.sin(sheet.t * sheet.round / 6 * 2 * math.pi) ** 2 + .15 * sewn
+    col = mix(col * (1 - .28 * bump(e, 1.4))[..., None], linear("#1d1c1e"), .75 * np.clip(sewn, 0, 1))
+    # years on a horse: thin and dusty at the edge, paler where folds rub
+    fold = sheet.fold - gaussian_filter(sheet.fold, (40, 60), mode=("nearest", "wrap"))
+    edge = ease(6, 0, np.abs(s - lip - 1)) * (.35 + .65 * small)
+    dust = np.clip(.40 * edge + .16 * ease(.6, 3.2, fold) * (.3 + .7 * mid) + .24 * ease(.58, .85, sheet.noise(23, 84)) * ease(.3, .7, small) * ease(-190, -20, z), 0, .6)
+    col = mix(col, linear(v["dust"]) * (.75 + .5 * thread)[..., None], dust)
+    col *= (1 - .18 * ease(.6, 2.8, -fold))[..., None]
+    # inside: a smooth dark lining
+    col = np.where(lining[..., None], linear("#2a2422") * (.8 + .4 * mid)[..., None], col)
+    H = np.where(lining, .04 * sheet.grain(.5, 9, 85), H)
+    ao = .80 + .20 * thread
+    ao[lining] = .22 + .45 * ease(0, lip, s)[lining]
+    return finish(sheet, col, H, np.where(lining, .6, .95 - .03 * thread), ao)
+
+
+PAINT = {"shirt": shirt, "knit": knit, "coat": coat, "overcoat": overcoat}
 
 
 def sheets(who, size=2048):
