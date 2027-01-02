@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"os"
 	"sync"
 	"time"
 )
@@ -15,6 +16,7 @@ var (
 	errBusy         = errors.New("busy")          // Every place for a match is taken, or this service is about to stop.
 	errSlowDown     = errors.New("slow_down")     // Too many tries from one home.
 	errBadRequest   = errors.New("bad_request")
+	errNotYours     = errors.New("not_yours") // Only whoever opened a lobby may open it to everyone.
 )
 
 type limits struct {
@@ -30,7 +32,14 @@ var usualLimits = limits{Matches: 5, PerHome: 3, Empty: 90 * time.Second, Start:
 type lobby struct {
 	code   string
 	match  match
+	wanted wanted
 	opener netip.Addr // Only to count how many one home has open. Never written to a log.
+	owner  int64      // The account that opened it.
+
+	// The rest is guarded by lobbies.mu.
+	everyone bool                // Quick match may send anybody here.
+	coming   map[int64]time.Time // Who was given a pass, and when.
+	people   int                 // How many were there when somebody last looked. See room.
 }
 
 // lobbies knows every match and who may join it. The lobby that players see, with its teams and who is ready, is inside
@@ -46,26 +55,35 @@ type lobbies struct {
 	opening *limiter // Opening lobbies.
 	missing *limiter // Codes that lead nowhere, so that nobody can try them all.
 
+	store     *store
+	results   *results
+	strangers bool          // Quick match brings people together who do not know each other.
+	quick     chan struct{} // One at a time, or two who look at the same moment would open a lobby each.
+
 	mu      sync.Mutex
 	open    map[string]*lobby
+	at      map[int64]*lobby // Where each account was sent last. It can only be in one match.
 	ports   map[uint16]bool
 	homes   map[netip.Addr]int
 	closing bool
 	wait    sync.WaitGroup
 }
 
-func newLobbies(l limits, s starter, version uint32, maps map[string]bool, logf func(string, ...any)) *lobbies {
+func newLobbies(l limits, s starter, accounts *store, results *results, version uint32, maps map[string]bool, logf func(string, ...any)) *lobbies {
 	now := time.Now
-	return &lobbies{
+	ls := &lobbies{
 		limits: l, starter: s, now: now, logf: logf, version: version, maps: maps,
 		opening: newLimiter(6, 20*time.Second, now),
 		missing: newLimiter(20, 3*time.Second, now),
-		open:    map[string]*lobby{}, ports: map[uint16]bool{}, homes: map[netip.Addr]int{},
+		store:   accounts, results: results, quick: make(chan struct{}, 1),
+		open: map[string]*lobby{}, at: map[int64]*lobby{}, ports: map[uint16]bool{}, homes: map[netip.Addr]int{},
 	}
+	results.paid = ls.refresh
+	return ls
 }
 
 // create opens a lobby and returns once players can connect to it.
-func (ls *lobbies) create(ctx context.Context, who netip.Addr, version uint32, w wanted) (*lobby, error) {
+func (ls *lobbies) create(ctx context.Context, who netip.Addr, owner int64, version uint32, w wanted) (*lobby, error) {
 	who = home(who)
 	if version != ls.version {
 		return nil, errOtherVersion
@@ -92,6 +110,20 @@ func (ls *lobbies) create(ctx context.Context, who netip.Addr, version uint32, w
 
 	ctx, cancel := context.WithTimeout(ctx, ls.limits.Start)
 	defer cancel()
+	news := make(chan struct{}, 1)
+	w.told = func() {
+		select {
+		case news <- struct{}{}:
+		default: // It is on its way already.
+		}
+	}
+	path, err := ls.results.begin(newLetters(12), w)
+	if err != nil {
+		ls.release(port, who)
+		ls.logf("no file for the results of a match: %v", err)
+		return nil, errBusy
+	}
+	w.results = path
 	m, err := ls.starter.start(ctx, w, port)
 	// A match from before this service was started again may still go on there.
 	for tries := 0; errors.Is(err, errPortTaken) && tries < 20; tries++ {
@@ -109,6 +141,7 @@ func (ls *lobbies) create(ctx context.Context, who netip.Addr, version uint32, w
 	}
 	if err != nil {
 		ls.release(port, who)
+		os.Remove(path)
 		if !errors.Is(err, errOtherVersion) {
 			ls.logf("no match could be started: %v", err)
 			err = errBusy
@@ -116,7 +149,7 @@ func (ls *lobbies) create(ctx context.Context, who netip.Addr, version uint32, w
 		return nil, err
 	}
 
-	l := &lobby{match: m, opener: who}
+	l := &lobby{match: m, wanted: w, opener: who, owner: owner, coming: map[int64]time.Time{}}
 	ls.mu.Lock()
 	for l.code == "" || ls.open[l.code] != nil {
 		l.code = newCode()
@@ -125,6 +158,7 @@ func (ls *lobbies) create(ctx context.Context, who netip.Addr, version uint32, w
 	count := len(ls.open)
 	ls.mu.Unlock()
 	ls.logf("opened a lobby on port %d, map %s, %d open", port, w.Map, count)
+	go ls.results.follow(path, news, m.done())
 	go ls.watch(l, port)
 	return l, nil
 }
@@ -167,6 +201,11 @@ func (ls *lobbies) watch(l *lobby, port uint16) {
 	}
 	ls.mu.Lock()
 	delete(ls.open, l.code) // First, so that nobody is sent there any more.
+	for who, where := range ls.at {
+		if where == l {
+			delete(ls.at, who)
+		}
+	}
 	count := len(ls.open)
 	ls.mu.Unlock()
 	l.match.stop()
@@ -190,11 +229,63 @@ func (ls *lobbies) find(who netip.Addr, typed string) (*lobby, error) {
 	return l, nil
 }
 
-func (ls *lobbies) pass(l *lobby, version uint32) ([]byte, error) {
+// pass lets a player into a lobby, and takes them out of any other.
+func (ls *lobbies) pass(l *lobby, version uint32, a account) ([]byte, error) {
 	if version != l.match.version() {
 		return nil, errOtherVersion
 	}
-	return newPass(l.match.address(), version, l.match.key(), ls.now())
+	ls.mu.Lock()
+	before := ls.at[a.ID]
+	ls.at[a.ID] = l
+	ls.room(l) // Whoever has arrived is not this one.
+	l.coming[a.ID] = ls.now()
+	ls.mu.Unlock()
+	if before != nil && before != l {
+		before.match.tell(wordOut(a.ID, "elsewhere"))
+	}
+	l.match.tell(wordOnPlayer(a)) // Before they can be there.
+	return newPass(l.match.address(), version, l.match.key(), a.ID, ls.now())
+}
+
+// refresh tells the match that an account is in how it looks now: after it was paid, or opened a barrel.
+func (ls *lobbies) refresh(id int64) {
+	ls.mu.Lock()
+	l := ls.at[id]
+	ls.mu.Unlock()
+	if l == nil {
+		return
+	}
+	if a, err := ls.store.byID(context.Background(), id); err == nil {
+		l.match.tell(wordOnPlayer(a))
+	}
+}
+
+// throwOut takes an account out of its match. The reason is for the player: "banned" or "elsewhere".
+func (ls *lobbies) throwOut(id int64, why string) {
+	ls.mu.Lock()
+	l := ls.at[id]
+	delete(ls.at, id)
+	ls.mu.Unlock()
+	if l != nil {
+		l.match.tell(wordOut(id, why))
+	}
+}
+
+func (ls *lobbies) count() int {
+	ls.mu.Lock()
+	defer ls.mu.Unlock()
+	return len(ls.open)
+}
+
+// playing counts everyone who is in a match right now.
+func (ls *lobbies) playing() int {
+	ls.mu.Lock()
+	defer ls.mu.Unlock()
+	n := 0
+	for _, l := range ls.open {
+		n += l.match.people()
+	}
+	return n
 }
 
 // finish opens no more lobbies, and waits until the last match is over or ctx is.

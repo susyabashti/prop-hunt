@@ -236,6 +236,7 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
         p.alive = p.you ? me.alive : row.alive;
         p.connected = row.connected;
         p.muted = in.muted.contains(i);
+        p.can_report = !p.you && row.known && c.roster()[size_t(number)].known;
         p.can_mute = !p.you && !row.bot && row.side == side;
         p.talking = row.talking && !p.muted;
         p.ready = row.ready;

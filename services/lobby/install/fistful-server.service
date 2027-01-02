@@ -1,0 +1,51 @@
+# The server of A Fistful of Props: the lobby service, and the match servers that it starts. install.sh puts this in place.
+[Unit]
+Description=A Fistful of Props server
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+# OPTIONS comes from there. /opt/fistful-server/lobby -help lists what is possible.
+EnvironmentFile=/etc/fistful-server.conf
+ExecStart=/opt/fistful-server/lobby -prop-server /opt/fistful-server/prop-server -content /opt/fistful-server/content -data /var/lib/fistful-server $OPTIONS
+Restart=on-failure
+RestartSec=5
+# Told to stop, it lets the matches end first. Nobody new comes in meanwhile.
+KillMode=mixed
+TimeoutStopSec=46min
+
+# A user of its own who exists only while it runs, and who can write nowhere else than to /var/lib/fistful-server.
+DynamicUser=yes
+StateDirectory=fistful-server
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+# It never takes the whole machine. A full match needs about a fifth of a core and 35 MB.
+CPUQuota=400%
+MemoryMax=2G
+TasksMax=512
+
+[Install]
+WantedBy=multi-user.target

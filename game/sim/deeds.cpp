@@ -144,6 +144,7 @@ void DeedWatcher::watch(const Match& match, const std::array<Input, kMaxPlayers>
         Watched& w = all_[size_t(i)];
         const Input& in = inputs[size_t(i)];
         const Actor& a = match.players()[size_t(i)].actor;
+        w.hits += int(shot & hit) >> i & 1;
         w.missed = w.missed || (shot & ~hit) >> i & 1;
         if (w.still && (a.form != w.hid_as || length(a.motion.position - w.hid_at) > kStill)) w.still = false;
         w.busy += a.alive && (in.buttons || in.right || in.forward || in.yaw != w.yaw || in.pitch != w.pitch);

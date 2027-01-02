@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports</title>
+<style>
+  :root { color-scheme: light dark; --paper: #fff4de; --card: #fffaf0; --ink: #2b1d16; --soft: #7a5f4b; --line: #e2cda4; --sun: #ffc23c; --red: #b3341f; }
+  @media (prefers-color-scheme: dark) { :root { --paper: #1d1511; --card: #2a1f19; --ink: #fbeed6; --soft: #c0a68c; --line: #4a382c; --red: #ff8f77; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 20px 64px; background: var(--paper); color: var(--ink); font: 16px/1.5 ui-rounded, system-ui, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; }
+  p { margin: 0 0 12px; }
+  .soft { color: var(--soft); }
+  section > article { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin: 0 0 14px; }
+  h3 { font-size: 18px; margin: 0; }
+  ul { list-style: none; margin: 12px 0; padding: 0; }
+  li { padding: 10px 0; border-top: 1px solid var(--line); }
+  .facts { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input[type=text] { flex: 1 1 220px; min-width: 0; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  button { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; cursor: pointer; }
+  button:hover { border-color: var(--soft); }
+  button.main { background: var(--sun); border-color: var(--sun); color: #2b1d16; }
+  button.hard { color: var(--red); }
+  :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+  code { font-size: 22px; letter-spacing: .06em; user-select: all; }
+</style>
+<main>
+  <h1>A Fistful of Props</h1>
+  <p class="soft">{{.Online}} online, {{.Playing}} of them playing in {{.Matches}} {{if eq .Matches 1}}match{{else}}matches{{end}}.</p>
+
+  {{with .Note}}<section><article><p>{{.}}</p><code>{{$.Code}}</code></article></section>{{end}}
+
+  <section>
+    <h2>Reports</h2>
+    {{range .Suspects}}
+    <article>
+      <h3>{{.FullName}}</h3>
+      <p class="soft">{{len .Reports}} {{if eq (len .Reports) 1}}report{{else}}reports{{end}} from {{.People}} {{if eq .People 1}}person{{else}}people{{end}} in {{.Matches}} {{if eq .Matches 1}}match{{else}}matches{{end}}.{{if .Before}} {{.Before}} earlier ones led to something.{{end}}</p>
+      <ul>
+        {{$now := .Name}}
+        {{range .Reports}}
+        <li>{{.Reason}}, {{.Map}}, {{day .At}}{{if ne .Name $now}}, then called {{.Name}}{{end}}
+          <div class="facts">{{range facts .Facts}}<span>{{.}}</span>{{end}}</div></li>
+        {{end}}
+      </ul>
+      {{template "decide" .}}
+    </article>
+    {{else}}
+    <p class="soft">Nothing is waiting.</p>
+    {{end}}
+  </section>
+
+  <section>
+    <h2>Find somebody</h2>
+    <form method="get" action="/">
+      <input type="text" name="name" value="{{.Asked}}" placeholder="Ada #4821" aria-label="Name and number" autocomplete="off">
+      <button>Find</button>
+    </form>
+    {{if .Asked}}
+    <br>
+    {{with .Found}}
+    <article>
+      <h3>{{.FullName}}</h3>
+      <p class="soft">Here since {{day .Made}}.</p>
+      {{template "decide" .}}
+      <br>
+      <form method="post" action="/rescue"><input type="hidden" name="account" value="{{.ID}}"><button>Make a rescue code</button> <span class="soft">For somebody who lost their Mac</span></form>
+    </article>
+    {{else}}<p>Nobody has this name and number.</p>{{end}}
+    {{end}}
+  </section>
+
+  <section>
+    <h2>Banned or silent now</h2>
+    {{range .Punished}}
+    <article>
+      <h3>{{.FullName}}</h3>
+      {{if ahead .Banned}}<p>Banned {{if eq (day .Banned) "for good"}}for good{{else}}until {{day .Banned}}{{end}}.{{with .BanReason}} They are told: “{{.}}”{{end}}</p>{{end}}
+      {{if ahead .NoVoice}}<p>No voice until {{day .NoVoice}}.</p>{{end}}
+      <form method="post" action="/decide"><input type="hidden" name="account" value="{{.ID}}"><button name="verdict" value="pardon">Take it back</button></form>
+    </article>
+    {{else}}
+    <p class="soft">Nobody.</p>
+    {{end}}
+  </section>
+</main>
+
+{{define "decide"}}
+<form method="post" action="/decide">
+  <input type="hidden" name="account" value="{{.ID}}">
+  <input type="text" name="reason" maxlength="120" placeholder="What they are told about a ban" aria-label="What they are told about a ban">
+  <button class="main" name="verdict" value="nothing">Nothing wrong</button>
+  <button name="verdict" value="rename">Take the name away</button>
+  <button name="verdict" value="no-voice">No voice, 7 days</button>
+  <button class="hard" name="verdict" value="ban-week">Ban, 7 days</button>
+  <button class="hard" name="verdict" value="ban">Ban for good</button>
+</form>
+{{end}}
+</html>

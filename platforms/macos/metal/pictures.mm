@@ -174,7 +174,7 @@ id<MTLTexture> PictureLoader::load(const ImageFile& image, NSError** error, bool
     return unpack_original(originals_, image, MTLStorageModePrivate, error);
 }
 
-id<MTLTexture> load_fabrics(id<MTLDevice> device, NSURL* file) {
+static id<MTLTexture> read_fabrics(id<MTLDevice> device, NSURL* file) {
     NSData* data = [NSData dataWithContentsOfURL:file options:NSDataReadingMappedIfSafe error:nil];
     id<MTLTexture> strip = !data ? nil : [[[MTKTextureLoader alloc] initWithDevice:device] newTextureWithData:data
         options:@{MTKTextureLoaderOptionSRGB : @NO, MTKTextureLoaderOptionTextureUsage : @(MTLTextureUsageShaderRead), MTKTextureLoaderOptionTextureStorageMode : @(MTLStorageModePrivate)}
@@ -202,6 +202,20 @@ id<MTLTexture> load_fabrics(id<MTLDevice> device, NSURL* file) {
     [blit endEncoding];
     [commands commit];
     [commands waitUntilCompleted];
+    return squares;
+}
+
+id<MTLTexture> load_fabrics(id<MTLDevice> device, NSURL* file) {
+    // The menus and every map draw with the same squares, which nothing changes. So there is one copy for as long as anyone has it.
+    static std::mutex mutex;
+    static NSMapTable<NSString*, id<MTLTexture>>* const known = [NSMapTable strongToWeakObjectsMapTable];
+    std::lock_guard lock(mutex);
+    id<MTLTexture> squares = [known objectForKey:file.path];
+    if (squares.device == device) return squares;
+    @autoreleasepool {  // The strip that the squares are cut from is as large again. It goes at once.
+        squares = read_fabrics(device, file);
+    }
+    [known setObject:squares forKey:file.path];
     return squares;
 }
 

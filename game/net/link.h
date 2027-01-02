@@ -28,6 +28,8 @@ public:
     virtual void flush() {}
     virtual void drop(PeerId peer) = 0;
     virtual int ping_ms(PeerId peer) const = 0;
+    // The account they play for, if a service of ours vouches for it. 0 when they play for nothing but fun.
+    virtual uint64_t account(PeerId) const { return 0; }
 };
 
 class ClientLink {

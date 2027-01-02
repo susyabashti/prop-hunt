@@ -18,6 +18,8 @@ namespace ph {
 struct OnlineLobby {
     std::string code, link;                     // For friends. The link opens the game with the code.
     bool unreachable = false;                   // Nobody answered.
+    bool official = false;                      // It pays. Otherwise it is for fun.
+    bool mine = false;                          // This player opened it.
 };
 struct WayOnline {
     Session::Connect connect;
@@ -33,9 +35,11 @@ struct MatchServices {
     std::function<std::unique_ptr<ServerLink>(int most_players, std::string& code)> open;
     // How to connect to a code as it was typed. Empty when it is not a code.
     std::function<Session::Connect(const std::string& code)> reach;
-    // The same on our own servers, for friends in any home. Both are empty in a game without a lobby service.
-    std::function<WayOnline(MapId map, int team_size)> open_online;
+    // The same on our own servers, for friends in any home. All three are empty in a game without a lobby service.
+    std::function<WayOnline(MapId map, int team_size, bool official)> open_online;
     std::function<WayOnline(const std::string& code)> reach_online;  // `connect` is empty when it is not such a code.
+    std::function<WayOnline(const std::vector<MapId>& maps, int team_size)> quick_online;
+    std::function<void(const std::string& code, bool everyone)> let_everyone_in;  // Quick match may fill this player's lobby, or not any more.
 };
 
 class MatchFlow {
@@ -49,6 +53,9 @@ public:
 
     std::vector<RoundDeeds> take_deeds() { return session_ ? session_->take_deeds() : std::vector<RoundDeeds>(); }  // What the player did in each round that ended.
     Honours honours;                            // The player's, for everybody to see.
+    void call_player(const std::string& name);  // Their name has changed.
+    // What a round pays is up to our servers, and only in an official match. In a game that knows no servers of ours, every match pays.
+    bool pays() const { return !services_.open_online || (online_ && online_->official); }
 
     const MenuState& menu() const { return menu_; }
     MenuState& menu() { return menu_; }         // For what the platform knows, such as the display.
@@ -74,7 +81,7 @@ public:
 
 private:
     bool playing() const;
-    enum class For { kPractice, kFriends, kFriendsNearby };
+    enum class For { kPractice, kQuick, kFriends, kFriendsForFun, kFriendsNearby };
     void begin(const Profile& profile, MapId map, For whom);
     void join(const Profile& profile, const std::string& code);
     void leave();
@@ -84,6 +91,7 @@ private:
     std::unique_ptr<Session> session_;
     std::shared_ptr<const OnlineLobby> online_;  // Null for a match that is not on our servers.
     std::optional<MapId> opening_;               // Set while a lobby of ours is being opened, to the map for it.
+    bool quick_ = false;                         // And it is for a quick match.
     std::optional<MapId> on_show_;
     MenuState menu_;
     HudState no_match_;
