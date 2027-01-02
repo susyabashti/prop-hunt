@@ -16,6 +16,7 @@ import numpy as np
 from mathutils import Matrix
 from PIL import Image
 
+import beard
 import draw
 from kit import build
 from posing import bindings, gltf, places, with_helpers
@@ -40,6 +41,7 @@ def bring(path):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     draw.dress(path)
+    beard.one_way()
     return [o for o in bpy.data.objects if o not in before]
 
 

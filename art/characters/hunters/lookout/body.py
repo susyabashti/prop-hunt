@@ -31,20 +31,21 @@ BODY_SKIN = dict(hair=(("#2a211c", 6000, 0.65), ("#5a4a40", 3000, 0.50)), veins=
 BROW = dict(arch=((0.206, 0.026), (0.191, 0.054), (0.186, 0.085), (0.195, 0.112), (0.209, 0.132)), thick=(0.0120, 0.0125, 0.0105, 0.0080, 0.0045))
 SKIN["brow"] = ("#241c18", 0.40, BROW["arch"], BROW["thick"])
 EYES = dict(dark="#1c2019", mid="#56604c", light="#8d9478", amber=0.30, white="#bbb0a4")
-HAIR = dict(dark="#1a1512", light="#40342c", grey="#9a8f85", greys=0.16, roots=0.08)
+STRANDS = dict(dark="#1f1915", light="#5f4e41", grey="#9a8f85", greys=0.13)
 WHORL = (0.012, 0.150, 0.095)  # from between the eyes
 
 
 def hair(H, P, N, mask, hat=None):
     """Every hair mesh of the Lookout: a tousled head of hair that falls over the band, a moustache and a tuft on the chin."""
+    import beard as b
     import hair as h
     S = h.Head(P, N, mask)
     import cloth
     import where
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     band = where.load("lookout", "headband")
-    return [h.ribbons("brows", *h.brows(S, n=150, length=0.0125, **BROW), h.BROW, seed=1, twist=0.5),
-            h.ribbons("beard", *h.beard(S, eyes, n=170, chin=0.019, cheek=0.010, width=0.0080, thick=0.006, area=lambda s: step(0.078, 0.060, s.w)), h.DENSE + h.THIN, seed=5, twist=0.35, puff=0.5),
-            h.ribbons("moustache", *h.moustache(S, n=190, length=0.021, half=0.070, width=0.0055, thick=0.006, droop=1.3), h.DENSE + h.THIN, seed=2, twist=0.45),
-            h.ribbons("hair", *h.tousled(S, eyes, eyes + WHORL, n=770, line=HAIRLINE, length=0.074, width=0.0180, front=0.85, volume=0.012, band=(band["x"], cloth.normals(band["x"], band["F"]))), h.DENSE[:7] + h.THIN[:1], seed=3, twist=0.22, puff=0.75),
+    return [h.ribbons("brows", *b.short(h.brows(S, n=80, length=0.0125, width=0.0042, **BROW)), b.SHORT, seed=1, twist=0.5, taper=0.1),
+            *b.ribbons("beard", b.full(S, eyes, chin=0.031, cheek=0.014, thick=0.008, n=(110, 170, 140, 90), stray=1.3, point=0.60, area=lambda s: step(0.078, 0.060, s.w)), seed=5),
+            *b.ribbons("moustache", b.moustache(S, length=0.021, half=0.070, thick=0.0045, droop=1.3, n=(110, 150, 110, 60)), seed=20),
+            h.ribbons("hair", *h.tousled(S, eyes, eyes + WHORL, n=770, line=HAIRLINE, length=0.074, width=0.0180, front=0.85, volume=0.012, band=(band["x"], cloth.normals(band["x"], band["F"]))), b.UNDER + b.LOCK, seed=3, twist=0.22, puff=0.75),
             h.ribbons("lashes", *h.lashes(H), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]

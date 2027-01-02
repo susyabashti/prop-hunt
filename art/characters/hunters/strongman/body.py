@@ -30,17 +30,17 @@ BODY_SKIN = dict(hair=(("#241a15", 9000, 0.75), ("#3a2a22", 4000, 0.55)), veins=
 BROW = dict(arch=((0.209, 0.022), (0.193, 0.052), (0.187, 0.085), (0.196, 0.112), (0.209, 0.132)), thick=(0.0135, 0.0140, 0.0115, 0.0085, 0.0045))
 SKIN["brow"] = ("#241a15", 0.45, BROW["arch"], BROW["thick"])
 EYES = dict(dark="#1e120a", mid="#4a2e18", light="#7a5530", amber=0.25, white="#bdb0a3")
-HAIR = dict(dark="#17100d", light="#3d2b21", grey="#6d5a4c", greys=0.05, roots=0.10)
+STRANDS = dict(dark="#1a120e", light="#57443a", grey="#8a7868", greys=0.05)
 
 
 def hair(H, P, N, mask, hat=None):
     """Every hair mesh of the Strongman: heavy brows, a full black beard and what shows under the cap."""
+    import beard as b
     import hair as h
     S = h.Head(P, N, mask)
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
-    return [h.ribbons("brows", *h.brows(S, n=170, length=0.0130, **BROW), h.BROW, seed=1, twist=0.5),
-            h.ribbons("beard", *h.beard(S, eyes, n=360, chin=0.052, cheek=0.022, thick=0.011, area=lambda s: step(0.185, 0.150, s.w)), h.DENSE + h.THIN[:3], seed=5, twist=0.35, puff=0.5),
-            h.ribbons("sideburns", *h.beard(S, eyes, n=300, chin=0.040, cheek=0.017, width=0.0078, thick=0.005, seed=6, area=lambda s: step(0.140, 0.180, s.w)), h.THIN, seed=6, twist=0.12, puff=0.6),
-            h.ribbons("moustache", *h.moustache(S, n=230, length=0.027, half=0.068, width=0.0070, thick=0.010), h.DENSE + h.THIN, seed=2, twist=0.45),
-            h.ribbons("hair", *h.sides(S, eyes, n=260, line=HAIRLINE, width=0.0120, length=0.034, gap=0.0050, below=eyes[2] + 0.030, hat=hat), h.DENSE + h.THIN, seed=3, twist=0.12),
+    return [h.ribbons("brows", *b.short(h.brows(S, n=84, length=0.0130, width=0.0044, **BROW)), b.SHORT, seed=1, twist=0.5, taper=0.1),
+            *b.ribbons("beard", b.full(S, eyes, chin=0.055, cheek=0.024, thick=0.014, side=0.15, n=(320, 400, 340, 240)), seed=5),
+            *b.ribbons("moustache", b.moustache(S, length=0.026, half=0.070, thick=0.007, n=(140, 180, 120, 60)), seed=20),
+            h.ribbons("hair", *h.sides(S, eyes, n=260, line=HAIRLINE, width=0.0120, length=0.034, gap=0.0050, below=eyes[2] + 0.030, hat=hat), b.UNDER + b.LOCK, seed=3, twist=0.12),
             h.ribbons("lashes", *h.lashes(H), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]
