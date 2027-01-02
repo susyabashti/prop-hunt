@@ -517,7 +517,73 @@ def overcoat(sheet, who):
     return finish(sheet, col, H, np.where(lining, .6, .95 - .03 * thread), ao)
 
 
-PAINT = {"shirt": shirt, "knit": knit, "coat": coat, "overcoat": overcoat}
+def striped(sheet, who):
+    """An old cotton shirt with fine stripes of washed-out blue and grey, which run along the sleeve and round the cuff. The cloth is gathered into the cuff, and
+    one button of pale horn closes it on the back of the wrist. The same cloth as on the Hunter's model."""
+    v = arm.HUNTERS[who]["sleeve"]
+    lip, seam = v["lip"], v["lip"] - v["cuff"]
+    z, s, g = sheet.z, sheet.s, sheet.round
+    inner, cuff = s < sheet.tube.long[3], z > seam
+    big, mid, small = sheet.noise(34, 101), sheet.noise(12, 102), sheet.noise(4, 103)
+    warp, weft, fine = sheet.grain(.55, 7, 104), sheet.grain(7, .55, 105), sheet.grain(.5, .5, 106)
+    # threads, a third of a millimetre apart, over and under
+    i, j = sheet.t * round(float(g.mean()) / .36) * math.pi, s / .36 * math.pi
+    over = np.sin(i) * np.sin(j)
+    col = np.broadcast_to(linear(v["color"]), (*z.shape, 3)) * (.82 + .16 * warp + .12 * weft + .12 * fine + .06 * over)[..., None]
+    H = .035 * over + .045 * warp + .045 * weft + .03 * fine
+    # the stripes, never quite even
+    along = sheet.t * round(float(g.mean()) / 10.5)
+    p = np.where(cuff, s / 10.5, along) + .05 * (small - .5)
+    a, b = np.abs(p % 1 - .5), np.abs((p + .31) % 1 - .5)
+    worn = .75 + .35 * mid
+    col = mix(col, linear(v["dark"]), .66 * ease(.355, .415, a) * worn * (.85 + .15 * fine))
+    col = mix(col, linear(v["pale"]), .46 * ease(.43, .47, b) * worn)
+    H += .10 * ease(.355, .40, a)                            # the dark threads are a little thicker
+    # seams: where the cuff is set on, its edge, and the long one under the arm
+    u = sheet.t * round(float(g[np.abs(z[:, 0] - lip + 20) < 15].mean()) / 2.4) * 2.4
+    sewn, cut = np.zeros(z.shape), np.zeros(z.shape)
+    below = np.where(cuff, 99, ((sheet.t - .12 + .5) % 1 - .5) * g)
+    for off, way, rows in ((z - seam, u, (2.2, 5.0)), (lip - 1.0 - z, u, (4.2,)), (below, s, (1.8, 6.0))):
+        cut = np.maximum(cut, bump(off, .55))
+        H += .30 * ease(0, .8, off) * ease(rows[-1] + 2, rows[-1] + .8, off)
+        for r in rows:
+            H -= .24 * bump(off - r, .9) * (.4 + .6 * np.cos(way / 2.4 * 2 * math.pi) ** 2)
+            sewn = np.maximum(sewn, stitches(sheet, off - r, way, 2.4))
+    H -= .55 * cut
+    # gathers: small folds that begin at the cuff and run out up the sleeve
+    k = 2 * math.pi * sheet.t
+    pleat = .5 + .5 * np.sin(19 * k + 2.2 * np.sin(2 * k + .8) + 1.3 * np.sin(5 * k))
+    near = ease(seam - 46, seam - 3, z) * ~cuff
+    H += .95 * near * pleat * (.55 + .7 * mid)
+    col *= (1 - .30 * near * (1 - pleat) ** 2)[..., None]
+    # the slit of the cuff and its button, on the back of the wrist towards the little finger
+    x, y = ((sheet.t - .40 + .5) % 1 - .5) * g, z - (lip - v["cuff"] / 2 - 2)
+    lap = bump(x + 7.5, .5) * cuff
+    H += .8 * ease(-8, -7, x) * ease(40, 20, x) * cuff - .5 * lap
+    sewn = np.maximum(sewn, stitches(sheet, x + 5.2, s, 2.4) * cuff)
+    r = np.hypot(x, y)
+    face, shade = ease(5.9, 5.4, r) * cuff, bump(np.maximum(r - 5.9, 0), 1.6) * cuff
+    holes = np.clip(sum(bump(np.hypot(x - e * 1.35, y - f * 1.35), .5) for e in (-1, 1) for f in (-1, 1)), 0, 1) * face
+    cross = np.clip(bump(np.abs(x) - 1.35, .32) * ease(1.9, 1.5, np.abs(y)), 0, 1) * face
+    slot = bump(y, .45) * ease(8.6, 8.0, np.abs(x)) * cuff * (1 - face)
+    H += face * (1.5 + .45 * ease(3.2, 4.4, r)) - .9 * holes + .35 * cross - .3 * shade - .35 * slot
+    horn = linear(v["horn"]) * (.80 + .22 * sheet.grain(4, .8, 107) + .12 * small)[..., None]
+    sewn = sewn * (1 - face)
+    col = mix(col * (1 - .42 * cut - .45 * shade * (1 - face))[..., None], linear(v["thread"]), .72 * np.clip(sewn, 0, 1))
+    col = mix(mix(mix(col, linear("#4b5058"), .6 * slot), horn * (1 - .65 * holes)[..., None], face), linear("#8e8d84"), .9 * cross)
+    H += .16 * sewn + .30 * (sheet.noise(7, 108) - .5) * (1 - face)
+    # years of washing and riding: paler on the folds, threadbare at the edge, trail dust towards the hand
+    fold = sheet.fold - gaussian_filter(sheet.fold, (40, 60), mode=("nearest", "wrap"))
+    rub = np.maximum(ease(.8, 3.0, fold) * (.35 + .65 * mid) * .26, ease(3.4, .4, np.abs(s - sheet.tube.long[3])) * (.3 + .7 * small) * .55) * (1 - face)
+    col = mix(col, linear("#b4b8b8"), rub)
+    dirt = np.clip(.30 * ease(seam - 80, lip, z) * ease(.35, .75, .6 * mid + .4 * small) + .16 * ease(.55, .85, big), 0, 1) * (1 - .7 * face)
+    col = mix(col, linear(v["dust"]), dirt)
+    ao = 1 - .22 * ease(.6, 2.8, -fold) - .25 * near * (1 - pleat) ** 2
+    ao[inner] = .30
+    return finish(sheet, col, H, mix(np.full((*z.shape, 1), .90), .45, face)[..., 0], np.clip(ao, .1, 1))
+
+
+PAINT = {"shirt": shirt, "knit": knit, "coat": coat, "overcoat": overcoat, "striped": striped}
 
 
 def sheets(who, size=2048):

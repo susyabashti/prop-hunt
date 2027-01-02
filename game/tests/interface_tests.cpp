@@ -130,7 +130,7 @@ void every_hunter_has_a_card() {
 // The menus fit a picture into its place by the size the catalogue gives, so a wrong one would stretch it.
 void pictures_have_the_size_the_catalogue_gives() {
     std::vector<PictureFile> all(picture_files().begin(), picture_files().end());
-    for (const char* hunter : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective", "blackbeard", "oldcrow"}) {
+    for (const char* hunter : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective", "blackbeard", "oldcrow", "noname"}) {
         const std::vector<PictureFile> theirs = pictures_of_hunter(hunter);
         CHECK(theirs.size() == 2 + glove_table().size(), "%s has %zu pictures", hunter, theirs.size());
         all.insert(all.end(), theirs.begin(), theirs.end());

@@ -279,6 +279,34 @@
    "clips": [
     "idle"
    ]
+  },
+  {
+   "id": "noname",
+   "name": "No Name",
+   "line": "Stranger in town",
+   "about": "Rode into town, asked nobody anything and sat down with his back to the wall. One of the walls looked nervous.",
+   "says": "One of these barrels is breathing.",
+   "gloves": "Fingerless rope gloves",
+   "model": "noname.glb",
+   "sizeMetres": {
+    "width": 0.885,
+    "depth": 0.613,
+    "height": 1.929
+   },
+   "triangles": 35318,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
   }
  ]
 }

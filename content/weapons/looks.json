@@ -2306,6 +2306,54 @@
      "colour": "#cb9f86"
     }
    }
+  },
+  {
+   "id": "noname",
+   "breadth": 0.75,
+   "gloves": {
+    "name": "Fingerless rope gloves",
+    "model": "cropped",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#5d4030"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#513729"
+     },
+     "pad": {
+      "kind": "suede",
+      "colour": "#513729"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#4a3226"
+     },
+     "lining": {
+      "kind": "suede",
+      "colour": "#6d5540"
+     },
+     "metal": {
+      "kind": "brass",
+      "colour": "#b08a48"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#b08f66"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#c48c66"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#c69a7d"
+    }
+   }
   }
  ],
  "wear": [

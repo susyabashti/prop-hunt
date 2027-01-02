@@ -113,7 +113,8 @@ named there gets none. No light goes into the colour, only the slightly darker l
 1. Copy the folder in `hunters/` that is closest: shirt, vest, trousers and boots are in `marshal`, an apron and
    rolled sleeves in `tinker`, a jumper, bib and knitted hat in `harbormaster`, a skirt and long gloves in `nonna`,
    a hard mask and long hair in `gatecrasher`, a balaclava, a hat with a brim and a load vest in `detective`, a long coat, a beard with braids, a sash and a
-   cocked hat in `blackbeard`, a closed wool overcoat, a tie, an eyepatch and riding boots in `oldcrow`. The last four are cut with `tailor.py` and `gear.py`, which fit any body.
+   cocked hat in `blackbeard`, a closed wool overcoat, a tie, an eyepatch and riding boots in `oldcrow`,
+   a draped poncho with tassels, a fleece vest, a neckerchief and a shaved beard in `noname`. The last five are cut with `tailor.py` and `gear.py`, which fit any body.
    Change the name of the folder in the imports and in every `where.load`.
 2. `body.py`: choose the age, `muscle` and `weight` (from 0 to 1), then `SIZE`, then the face. Look at the head
    alone with `tools/bust.py <id> out.png`.
