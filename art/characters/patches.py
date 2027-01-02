@@ -162,6 +162,14 @@ def il_flag(ground="#2b2622", blue="#2f62b4", pale="#3f86d8", edge="#2454a6"):
     return paint
 
 
+def evenly(mount, x, W):
+    """A stiff patch follows the sleeve as a whole: from edge to edge its weights change in a straight line, so that no corner is pulled along alone."""
+    u, v = mount.uv(x).T
+    M = np.stack([np.ones(len(u)), u, v], 1)
+    k = np.clip(M @ np.linalg.lstsq(M, W, rcond=None)[0], 0, None)
+    return (k / k.sum(1, keepdims=True)).astype(W.dtype)
+
+
 def on_sleeves(name, shirt, B, paint, size, at, turn=0.0, tilt=0.0, thick=0.0022, scale=3.6, lift=0.0006):
     """The same patch on both upper arms. shirt = its game piece, at = metres below the shoulder. Each sleeve has folds of its own, so each patch is laid by itself."""
     half, names, out = np.array(size) / 2, skel.weights()[1], []
@@ -175,7 +183,7 @@ def on_sleeves(name, shirt, B, paint, size, at, turn=0.0, tilt=0.0, thick=0.0022
         side = 1 if s > 0 else M
         x, w = shirt.x * side, shirt.W if s > 0 else sew.mirror_weights(shirt.W, names)
         m = Sleeve(c.bvh(shirt.hi["x"] * side, shirt.hi["F"]), (B["upperarm_l"][1], B["lowerarm_l"][1]), at, turn, half, tilt, lift)
-        p = mt.pad(name, m, ring, [(0.0, -0.0045), (0.0, thick * 0.55), (0.0011, thick)], painter, W=lambda v, x=x, w=w: sew.nearest(x, v, w)[0], grid=0.017, scale=scale, fine=0.0016)
+        p = mt.pad(name, m, ring, [(0.0, -0.0045), (0.0, thick * 0.55), (0.0011, thick)], painter, W=lambda v, x=x, w=w, m=m: evenly(m, v, sew.nearest(x, v, w)[0]), grid=0.017, scale=scale, fine=0.0016)
         if s < 0:
             p = mt.mirrored(p)
             p.W = sew.mirror_weights(p.W, names)
