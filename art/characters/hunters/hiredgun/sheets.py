@@ -56,7 +56,7 @@ def pieces():
     g.pack()
     g.front_zip(shirt["x"], shirt["F"], shirt["W"], uniform.collar_top(B["neck_01"][1][1] - 0.055, B["neck_01"][1], 0.074) - 0.004, B["neck_01"][1][2] - 0.130, PAL["zip"])
 
-    body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B, g), lambda t: Ink(t, PAL, "twill").done(), 4300, lambda d, r: 1.7 * step(0.0005, -0.0035, POCKET(d, r)), over=(waist - 0.006, 0))
+    body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B, g), lambda t: Ink(t, PAL, "twill").done(), 4300, lambda d, r: 1.7 * step(0.0005, -0.0035, POCKET(d, r)), over=(waist - 0.006, 0), gloves=gloves)
     W = tailor.leg_weights(trousers, B, names)
     x = tailor.legs_apart({**trousers, "W": W}, B, names)
     F = trousers["F"]

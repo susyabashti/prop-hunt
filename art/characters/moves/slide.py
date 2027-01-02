@@ -107,9 +107,25 @@ def pose(body, k):
         # Toes that push against the ground lie flat on it.
         near = np.clip((0.16 * size - body.place(P, "ball_" + s)[1]) / (0.09 * size), 0, 1) * np.clip(-F[1, 2] * 2.5, 0, 1)
         P.D["ball_" + s] = part_way(F, turn(UP, np.degrees(np.arctan2(F[0, 1], F[2, 1]) if F[1, 1] < 0.5 else np.arctan2(F[0, 2], F[2, 2]))), 0.9 * near) if near > 0 else F
-    C, head = lean(k["chest"]), lean(k["head"])
-    for n, t in (("spine_01", 0.30), ("spine_02", 0.62), ("spine_03", 1)):
-        P.D[n] = part_way(P.D["pelvis"], C, t)
+    head = lean(k["head"])
+    flat, arm = (*k["free"][3],)[0], body.length("upperarm_l", "lowerarm_l") + body.length("lowerarm_l", "hand_l")
+    palm = np.asarray(k["free"][0], float) * size + UP * flat * body.palm("l")[1]
+
+    def leaning(more):
+        """Sets the trunk, leaning over to the left by so many degrees more, and says by how many metres the left arm is too short then."""
+        C = lean(np.array(k["chest"], float) - [0, 0, more])
+        for n, t in (("spine_01", 0.30), ("spine_02", 0.62), ("spine_03", 1)):
+            P.D[n] = part_way(P.D["pelvis"], C, t)
+        P.D["clavicle_l"] = C @ turn(UP, SIDES["l"] * k["free"][3][2]) @ turn(FRONT, SIDES["l"] * k["free"][3][1])
+        return C, np.linalg.norm(palm - body.place(P, "upperarm_l")) - 0.985 * arm
+
+    # In a thick skirt one sits higher. Who cannot reach the ground from there leans over until the hand is on it.
+    low, high = 0.0, 30.0 * flat
+    if leaning(0)[1] > 0 and high > 0:
+        for _ in range(9):
+            low, high = (low, 0.5 * (low + high)) if leaning(0.5 * (low + high))[1] < 0 else (0.5 * (low + high), high)
+        low = high
+    C = leaning(low)[0]
     P.D["neck_01"], P.D["head"] = part_way(C, head, 0.5), head
     for s, n in (("l", "free"), ("r", "near")):
         at, elbow, fingers, (flat, up, aside) = (np.asarray(v, float) for v in (*k[n], (0, 3, -6))[:4])

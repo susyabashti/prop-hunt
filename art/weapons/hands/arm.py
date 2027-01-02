@@ -45,6 +45,13 @@ HUNTERS = {
     "lookout": dict(wide=(68.8, 68.7, 71.1, 84.2, 101.5, 110.0, 107.0), tall=(53.1, 57.6, 64.0, 83.7, 106.5, 117.3, 115.6), hand=(95, 41.1), muscle=1.5,
                     skin="#ae7958", bare=-420, veins=.8, hair=1700, hair_color="#2a211c", freckles=.45, age=.6, red=.75, sleeve=None, seed=47,
                     ink=dict(side="left", picture="compass", at=-173, turn=102, size=88)),
+    "hiredgun": dict(wide=(65.4, 65.8, 68.3, 77.0, 90.7, 101.0, 100.1), tall=(49.5, 54.2, 60.9, 73.3, 91.5, 103.3, 106.5), hand=(91, 39.6), muscle=1.3,
+                     skin="#b08a70", bare=-60, veins=.4, hair=0, hair_color="#5a4634", freckles=.2, age=.4, red=.4,
+                     sleeve=dict(kind="cuffed", lip=-18, cuff=40, loose=9, push=(1.20, 1.15, 1.08, 1.02), color="#5d5548", weave="twill", thread="#85795f", tab="velcro", dust="#8a7a5e", stain=.35)),
+    "team6": dict(wide=(65.6, 65.7, 67.9, 74.4, 86.1, 96.4, 98.1), tall=(49.1, 54.1, 60.9, 71.7, 87.0, 98.4, 102.6), hand=(91, 39.7), muscle=1.3,
+                  skin="#b08a70", bare=-60, veins=.4, hair=0, hair_color="#5a4634", freckles=.2, age=.4, red=.4,
+                  sleeve=dict(kind="cuffed", lip=-18, cuff=40, loose=11, push=(1.24, 1.18, 1.10, 1.03), color="#b9a898", print=("#a28e7d", "#7c6552", "#c9bcb0"), weave="ripstop", thread="#b5a486", tab="button",
+                              dust="#a8977c", stain=.25)),
 }
 
 
@@ -283,12 +290,36 @@ def knit(who):
     return Tube(rows, 60, who, lift, twist, (11, push, 5.5, .4, 4))
 
 
+def cuffed(who):
+    """A long sleeve: a flat cuff that closes round the glove, and above it the cloth that was pushed up."""
+    s = HUNTERS[who]["sleeve"]
+    lip, loose = s["lip"], s["loose"]
+    seam = lip - s["cuff"]
+    rows = [(lip - 16, 4.4), (lip - 5, 5.0), (lip - .7, 5.6), (lip, 6.3), (lip - .7, 7.0), (lip - 3, 7.4), (lip - 12, 7.2), (lip - 22, 7.0), (lip - 32, 6.9), (seam + 1.5, 6.9), (seam, 6.4), (seam - 1.5, 7.6)]
+    z = seam - 1.5
+    for step, off in ((4, loose), (5, loose + 1.5), *[(5.6, loose + 2)] * 18, *[(8, loose + 2)] * 8, *[(12, loose + 1.5)] * 6, *[(18, loose + 1)] * 5):
+        z -= step
+        if z > -412:
+            rows.append((z, off))
+    rows.append((-420, loose + 1))
+
+    def lift(a, sm, z):
+        q = noise(around(a, 23, z * .5 + 20), 14).reshape(np.shape(a)) - .5
+        return np.where(z > seam, .9, 1.6) * q
+
+    def twist(a, sm):
+        return 2.0 * np.sin(a - .4) + .8 * np.sin(2 * a + 2)
+
+    push = (-seam, -seam + 50, -seam + 130, 420), s["push"]
+    return Tube(rows, 54, who, lift, twist, (11, push, 2.4, .4, 2 + len(who)))
+
+
 def parts(who):
     """[(what it is, the tube, its share of the sheet from v0 to v1)]"""
     kind = (HUNTERS[who]["sleeve"] or {}).get("kind")
     skin = bare(who)
     if not kind:
         return [("skin", skin, _share(who, skin))]
-    cover = shirt(who) if kind == "shirt" else knit(who)
+    cover = {"shirt": shirt, "knit": knit, "cuffed": cuffed}[kind](who)
     cut = skin.long[-1] / (skin.long[-1] + cover.long[-1])
     return [("skin", skin, (.003, cut - .004)), (kind, cover, (cut + .004, .997))]
