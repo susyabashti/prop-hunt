@@ -81,7 +81,7 @@ def front_hair(S, eyes, line, cap):
     import skinpaint
     P = S.P
     dens = skinpaint.hair_area(skinpaint.Sheet(S.P, S.N, S.mask), eyes, line) * step(0.070, 0.055, np.abs(P[..., 0])) * (P[..., 1] < eyes[1] + 0.055) * (P[..., 2] > eyes[2] + 0.06)
-    u, v = h.scatter(S, dens, 120, 81)
+    u, v = h.scatter(S, dens, 92, 81)
     p, n, *_ = S.at(u, v)
     rng = np.random.default_rng(81)
     d = np.stack([0.3 * np.sign(p[:, 0]) + rng.normal(0, 0.15, len(p)), np.ones(len(p)), 0.3 + 0 * p[:, 0]], 1)

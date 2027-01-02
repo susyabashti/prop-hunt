@@ -13,6 +13,7 @@ from PIL import Image
 
 import assemble
 import bare
+import beard
 import face
 import hair
 import head as game
@@ -51,13 +52,14 @@ wet = rig.material("eyes", eye, relief, rough=np.full(eye.shape[:2], 0.25, np.fl
 for s in "lr":
     game.eyeball(H, s).data.materials.append(wet)
 if not a.bald:
-    mat = rig.material("hair", hair.atlas(1024, **look.HAIR), hair=True, value=getattr(look, "HAIR_ROUGH", 0.42), one_sided=getattr(look, "HAIR_ONE_SIDED", False))
+    mat = rig.material("hair", *beard.painted(look), hair=True, value=getattr(look, "HAIR_ROUGH", 0.42), one_sided=getattr(look, "HAIR_ONE_SIDED", False))
     for q in look.hair(H, m["P"], m["N"], m["mask"]):
         q.data.materials.append(mat)
         print(q.name, sum(len(f.vertices) - 2 for f in q.data.polygons), "triangles")
 if a.wear:
     o, _, m = assemble.sheets(hat=(importlib.import_module(f"hunters.{a.who}.headgear").pieces(H), a.size))["hat"]
     o.data.materials.append(rig.material("hat", m["color"], m["normal"], m["rough"], m.get("metal")))
+beard.one_way()
 build.stage(sc)
 sc.cycles.transparent_max_bounces = 48  # many layers of hair
 c = (H.joint("l-eye") + H.joint("r-eye")) / 2

@@ -14,6 +14,7 @@ import bpy
 import numpy as np
 from scipy.spatial import cKDTree
 
+import beard
 import cloth
 import face
 import hair
@@ -125,7 +126,7 @@ def build(who, size=2048, fast=False):
     rig.expressions(head, {k: np.concatenate([q[k] for q in move]) for k in D})
 
     # hair moves with the skin it grows from
-    mat = rig.material(f"{who}-hair", hair.atlas(1024, **look.HAIR), hair=True, value=getattr(look, "HAIR_ROUGH", 0.42), one_sided=getattr(look, "HAIR_ONE_SIDED", False))
+    mat = rig.material(f"{who}-hair", *beard.painted(look), hair=True, value=getattr(look, "HAIR_ROUGH", 0.42), one_sided=getattr(look, "HAIR_ONE_SIDED", False))
     parts, move = [], []
     for q in look.hair(H, m["P"], m["N"], m["mask"], hat=(hat["x"], cloth.normals(hat["x"], hat["F"])) if hat else None):
         q.data.materials.append(mat)

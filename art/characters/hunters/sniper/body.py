@@ -28,8 +28,9 @@ def person():
 LINE = ((0, 0.085), (16, 0.085), (30, 0.090), (40, 0.088), (50, 0.076), (62, 0.045), (70, 0.012), (76, -0.036), (86, -0.040), (90, 0.018), (112, 0.016), (117, -0.020), (128, -0.066), (180, -0.080))
 SKIN = dict(hairline=LINE, arms=(0.70, 1.02), base="#b98868", age=0.72, red=0.34, sun=0.8, freckles=0.35, stubble=0, white="#4a3729", lips="#99604f", scar=False, frown=0.9,
             scalp="#3a2a1e", scalp_hair=(("#241810", 30000, 0.85), ("#4f3a29", 16000, 0.70), ("#7a6350", 3000, 0.5)))
+SKIN["brow"] = ("#3a291e", 0.40, ((0.207, 0.026), (0.190, 0.055), (0.186, 0.085), (0.196, 0.112), (0.208, 0.130)), (0.0125, 0.0125, 0.010, 0.0075, 0.004))
 EYES = dict(dark="#2a3a44", mid="#587284", light="#9db4bd", amber=0.15)
-HAIR = dict(dark="#2b1d13", light="#7a5c41", grey="#a89580", greys=0.13, roots=0.38, tips=0.35)
+STRANDS = dict(dark="#3a291e", light="#997b5d", grey="#a89580", greys=0.10)
 
 
 def short(q):
@@ -39,16 +40,16 @@ def short(q):
 
 
 def hair(H, P, N, mask, hat=None):
-    """Every hair mesh: short hair under the cap, and a trimmed beard of three centimetres that joins it in front of the ears."""
+    """Every hair mesh: short hair under the cap, and a trimmed beard of three to four centimetres that joins it in front of the ears."""
+    import beard as b
     import hair as h
     from hunters.sniper import headgear
     S = h.Head(P, N, mask)
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     cap = headgear.Cap(H).shade()
-    return [h.ribbons("brows", *short(h.brows(S, n=90, length=0.0125)), h.BROW, seed=1, twist=0.55),
-            h.ribbons("beard", *short(h.beard(S, eyes, n=620, chin=0.028, cheek=0.024, width=0.0074, thick=0.0085, wave=0.20, area=lambda s: step(0.165, 0.130, s.w))), h.DENSE + h.THIN, seed=5, twist=0.22, puff=0.95),
-            h.ribbons("sideburns", *short(h.beard(S, eyes, n=420, chin=0.026, cheek=0.022, width=0.0100, thick=0.005, wave=0.14, seed=6, area=lambda s: step(0.115, 0.150, s.w))), h.DENSE[:4] + h.THIN, seed=6, twist=0.12, puff=0.95),
-            h.ribbons("moustache", *short(h.moustache(S, n=290, length=0.019, half=0.066, width=0.0046, thick=0.0028, low=0.460)), h.DENSE + h.THIN, seed=2, twist=0.20, puff=0.95),
-            h.ribbons("hair", *short(h.sides(S, eyes, n=330, line=LINE, width=0.0105, length=0.028, gap=0.0045, below=eyes[2] + 0.050, hat=cap)), h.DENSE + h.THIN, seed=3, twist=0.07, puff=0.95),
-            h.ribbons("front hair", *headgear.front_hair(S, eyes, LINE, cap), h.DENSE + h.THIN, seed=8, twist=0.07, puff=0.95),
-            h.ribbons("lashes", *h.lashes(H, n=10), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]
+    return [h.ribbons("brows", *short(h.brows(S, n=76, length=0.0125, width=0.0048)), b.SHORT, seed=1, twist=0.55, taper=0.1),
+            *b.ribbons("beard", b.full(S, eyes), seed=5),
+            *b.ribbons("moustache", b.moustache(S), seed=20),
+            h.ribbons("hair", *short(h.sides(S, eyes, n=300, line=LINE, width=0.0105, length=0.028, gap=0.0045, below=eyes[2] + 0.050, hat=cap)), b.UNDER + b.LOCK, seed=3, twist=0.07, puff=0.95, taper=0.2),
+            h.ribbons("front hair", *headgear.front_hair(S, eyes, LINE, cap), b.LOCK + b.WISP, seed=8, twist=0.07, puff=0.95, taper=0.2),
+            h.ribbons("lashes", *h.lashes(H, n=5), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]

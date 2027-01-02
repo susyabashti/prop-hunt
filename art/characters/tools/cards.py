@@ -6,11 +6,15 @@ import argparse
 import json
 import math
 import os
+import sys
 import tempfile
 
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 from mathutils import Euler, Vector
 from PIL import Image
+
+import beard
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 CONTENT = os.path.join(ROOT, "content")
@@ -83,6 +87,7 @@ def draw(who, out, samples):
     r.resolution_x, r.resolution_y, r.resolution_percentage = *SIZE, 100
     r.image_settings.file_format, r.image_settings.color_mode = "PNG", "RGBA"
     scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.seed = samples, True, 1
+    beard.one_way()
     scene.cycles.transparent_max_bounces = 48    # Many layers of hair.
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Punchy"

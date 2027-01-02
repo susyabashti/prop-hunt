@@ -145,8 +145,8 @@ fragment float4 stage_fragment(StageVertex in [[stage_in]], bool front [[front_f
 fragment float4 stage_hole_fragment(StageVertex in [[stage_in]], bool front [[front_facing]], constant GpuMaterial& m [[buffer(0)]], constant GpuStage& g [[buffer(1)]],
                                     StageTextures t) {
     const float opacity = stage_opacity(in.uv, m, t.colour);
-    const float covered = saturate((opacity - m.image_use.z) / max(fwidth(opacity), 1e-4f) + 0.5f);
-    if (covered <= 0 || (!front && m.pattern.w > 0)) discard_fragment();  // As in a match: some hair is only there from its front.
+    const float covered = m.colour_image ? hair_cover(opacity, m.image_use.z, in.uv * t.colour.get_width()) : hole_cover(opacity, m.image_use.z);
+    if (covered <= 0.02f || (!front && m.pattern.w > 0)) discard_fragment();  // As in a match: some hair is only there from its front.
     return float4(stage_seen(in, front, m, g, t), covered);
 }
 
