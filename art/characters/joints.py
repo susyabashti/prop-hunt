@@ -93,11 +93,14 @@ def hinge(v, at, before, after, bends_to, near=0.05, corner=0.011, wide=0.026):
     return 1 - ramp(t, -middle, width), ramp(t, middle, width)
 
 
-def hanging(v, n, W, faces, names, P0, band=0.0, fall=0.0):
+def hanging(v, n, W, faces, names, P0, band=0.0, fall=0.0, tied=False, hung=(), follow=None):
     """Skirts and aprons: pieces that reach down to a knee but do not go round the shin. For each point, whether that is so on the left and on
     the right. And W again, where such a piece goes with the trousers it lies on, without steps from one point to the next. And how far each
     point should come away from what is under it, because cloth on cloth shows through when both move; that begins `band` metres above the hips. fall: how much of what is
-    below a knee goes with the shin, or a long skirt stands straight out from the thigh when its wearer sits."""
+    below a knee goes with the shin, or a long skirt stands straight out from the thigh when its wearer sits.
+    tied: the hem and what hangs on such a skirt by a shared point, like the ends of a sash, are lifted together with it. hung: x, y, z and
+    radius of hard things that hang in front of it and keep their shape. follow takes their points, the three points of the skirt they go
+    with and how much of each."""
     _, spot = np.unique(np.round(v * 2000).astype(int), axis=0, return_inverse=True)  # Seams of the texture do not part a piece.
     spot, many = spot.ravel(), spot.max() + 1
     e = np.concatenate([faces[:, :2], faces[:, 1:]])
@@ -143,12 +146,34 @@ def hanging(v, n, W, faces, names, P0, band=0.0, fall=0.0):
             close = far < 0.03
             if close.any() and np.mean(np.sum((v[on] - v[others][near]) * n[on], 1)[close] > 0) > 0.6:
                 lift[on] = 0.006 * ramp(P0["thigh_l"][1] - v[on, 1], -band, 0.12)[:, None] * n[on]
+        if tied:  # The hem looks another way than the cloth it ends, so each would be lifted its own way and a gap open between them.
+            L = np.zeros((len(p), 3))
+            np.add.at(L, back.ravel(), lift[loose])
+            L /= np.bincount(back.ravel())[:, None]
+            for _ in range(2):
+                L = L[near_by[:, :9]].mean(1)
+            lift[loose] = L[back.ravel()]
         # Pockets and what is in them go with the cloth they are on.
         far, near = cKDTree(v[loose]).query(v)
         for k in np.unique(piece[~loose & (far < 0.012)]):
             on = piece == k
             if np.quantile(far[on], 0.9) < 0.03:
                 W[on], lift[on] = W[loose][near[on]], lift[loose][near[on]]
+        if hung:
+            from mathutils.bvhtree import BVHTree
+            main = np.bincount(piece[loose]).argmax()
+            cloth = faces[piece[faces[:, 0]] == main]
+            skirt = BVHTree.FromPolygons(v.tolist(), cloth.tolist())
+            for *at, r in hung:
+                hit, _, f, _ = skirt.find_nearest(at)
+                share = np.maximum(np.linalg.lstsq(v[cloth[f]].T, np.array(hit), rcond=None)[0], 0)
+                share /= share.sum()
+                out_there = np.zeros(many)
+                np.maximum.at(out_there, piece, np.linalg.norm(v - at, axis=1))
+                on = np.nonzero((out_there < r)[piece])[0]  # whole pieces only, not the belt beside it
+                print(len(on), "points hang in front of the skirt")
+                lift[on] = share @ lift[cloth[f]]
+                follow.append((on, cloth[f], share))
     return out, W, lift
 
 
@@ -583,7 +608,7 @@ def rework(path, out=None):
                     np.add.at(W, (np.arange(len(v)), j[:, k].astype(int)), w[:, k])
                 W /= W.sum(1, keepdims=True)
                 n = gltf.numbers(g, blob, a["NORMAL"]).astype(float)
-                hang, W, lift = hanging(v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0, how.get("band", 0.0), how.get("fall", 0.0))
+                hang, W, lift = hanging(v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0, how.get("band", 0.0), how.get("fall", 0.0), "tied" in how, how.get("hung", ()), follow := [])
                 if how or lift.any():
                     u, n = balance.move(v + lift, n, W, names, P0, how)
                     if "relax" in how and "targets" not in p:
@@ -597,6 +622,29 @@ def rework(path, out=None):
                 W = weigh(v, W, names, P0, hang, short_sleeves(v, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0) & ("targets" not in p))
                 if "gusset" in how:
                     W = gusset(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, P0, how["gusset"])
+                if "held" in how:  # the top of a skirt that a sash or a belt holds: the height above the hips from which it goes with them, and over how much it changes
+                    k = ramp(v[:, 1] - P0["thigh_l"][1], *how["held"])[:, None] * hang.any(1)[:, None]
+                    W = W * (1 - k)
+                    W[:, names.index("pelvis")] += k[:, 0]
+                for on, three, share in follow:
+                    W[on] = share @ W[three]
+                if "hard" in how and "targets" not in p:  # buttons: whatever is smaller than this many metres keeps its shape
+                    spot, many, e, _ = neighbours(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3))
+                    piece = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (many, many)))[1][spot]
+                    low, high = np.full((piece.max() + 1, 3), 9.0), np.full((piece.max() + 1, 3), -9.0)
+                    np.minimum.at(low, piece, v), np.maximum.at(high, piece, v)
+                    mean = np.zeros((piece.max() + 1, W.shape[1]))
+                    np.add.at(mean, piece, W)
+                    small = (np.linalg.norm(high - low, axis=1) < how["hard"])[piece]
+                    W[small] = (mean / np.bincount(piece)[:, None])[piece[small]]
+                    if "sewn" in how:  # and goes exactly where the cloth under it goes, if it lies no farther from it than this
+                        sewn_on(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, piece, small, how["sewn"])
+                    for k in np.unique(piece[~small]):  # a pocket flap: stiff enough that how it moves changes evenly across it, without a pulled corner
+                        if np.linalg.norm(high[k] - low[k]) < how.get("stiff", 0):
+                            on = piece == k
+                            at = np.column_stack([np.ones(on.sum()), v[on] - low[k]])
+                            W[on] = np.clip(at @ np.linalg.lstsq(at, W[on], rcond=None)[0], 0, None)
+                            W[on] /= W[on].sum(1, keepdims=True)
                 if "over" in how and "targets" not in p:
                     u, W = over_arm(v, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names + NAMES, *how["over"])
                     if (u != v).any():
@@ -633,6 +681,22 @@ def rework(path, out=None):
     w = gltf.Writer.__new__(gltf.Writer)
     w.g, w.blob = g, blob
     w.save(out or path)
+
+
+def sewn_on(v, F, W, piece, small, reach):
+    """Each small piece gets the weights of the one place of the large surface that is nearest to its middle. Changes W."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    cloth = F[~small[F].any(1)]
+    tree = BVHTree.FromPolygons(v.tolist(), cloth.tolist())
+    for k in np.unique(piece[small]):
+        on = piece == k
+        hit, _, i, far = tree.find_nearest(Vector(v[on].mean(0)))
+        if hit is None or far > reach:
+            continue
+        t = cloth[i]
+        share = np.clip(np.linalg.lstsq(np.vstack([v[t].T, np.ones(3)]), np.append(hit, 1.0), rcond=None)[0], 0, None)
+        W[on] = share / share.sum() @ W[t]
 
 
 def to_quat(R):

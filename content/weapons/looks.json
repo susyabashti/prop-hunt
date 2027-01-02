@@ -2210,6 +2210,102 @@
      "colour": "#cd967a"
     }
    }
+  },
+  {
+   "id": "blackbeard",
+   "breadth": 0.9,
+   "gloves": {
+    "name": "Fingerless captain's gloves",
+    "model": "studded",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#1f1b19"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#1b1816"
+     },
+     "pad": {
+      "kind": "suede",
+      "colour": "#1b1816"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#2b231d"
+     },
+     "lining": {
+      "kind": "nylon",
+      "colour": "#1d1b20"
+     },
+     "metal": {
+      "kind": "chrome",
+      "colour": "#8d8a82"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#8f7c60"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#a56b48"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#b38468"
+    }
+   }
+  },
+  {
+   "id": "oldcrow",
+   "breadth": 0.83,
+   "gloves": {
+    "name": "Worn riding gloves",
+    "model": "thin",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#4b392b"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#433328"
+     },
+     "pad": {
+      "kind": "hide",
+      "colour": "#433328"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#433328"
+     },
+     "lining": {
+      "kind": "suede",
+      "colour": "#6d5540"
+     },
+     "metal": {
+      "kind": "brass",
+      "colour": "#b08a48"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#7a6450"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#c39070"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#cb9f86"
+    }
+   }
   }
  ],
  "wear": [

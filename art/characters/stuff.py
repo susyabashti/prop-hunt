@@ -104,7 +104,8 @@ def leather(t, col="#4b2c1c", worn="#8a5c3a", wear=0, grain=1.0, rough=0.50, see
     C = shade(base(t, col), 1 + 0.09 * big + 0.09 * mid)
     k = np.clip(wear + 0.10 * big, 0, 1)
     C = mix(C, worn, k * (0.75 + 0.25 * mid))
-    C = shade(C, 1 - 0.22 * crack - 0.12 * fold)
+    if grain:  # 0 = none at all, for pieces that take it from the shared fabrics
+        C = shade(C, 1 - 0.22 * crack - 0.12 * fold)
     # scuffs
     sc = step(0.45, 1.3, n_(Q, 95, seed + 7, 4, 0.65)) * step(0.0, 0.9, big + 0.4)
     C = mix(C, worn, 0.30 * sc)
@@ -129,13 +130,13 @@ def metal(t, col="#b18a48", dark="#4c3518", rough=0.30, seed=0, tarnish=0.5):
     return dict(color=C, rough=(rough + 0.25 * k + 0.05 * fine).astype(np.float32), metal=np.full(len(Q), 1, np.float32) * (1 - 0.35 * k), height=0.00002 * fine)
 
 
-def work_glove(t, col, worn, thread):
+def work_glove(t, col, worn, thread, grain=1.2):
     """A leather work glove: three stitched lines on the back, creased knuckles, a gathered wrist, grip dirt on the palm."""
     rd = t.get("ridge")
     b = (t.N * t.get("back")).sum(1)
     q = t.get("t")
     palm = step(-0.1, -0.6, b)
-    C, h, r = leather(t, col, worn, 0.25 + 0.55 * step(0.004, 0.0, t.hem) + np.clip(rd * 260, -0.15, 0.4), 1.2, 0.62, 13, 1.3)
+    C, h, r = leather(t, col, worn, 0.25 + 0.55 * step(0.004, 0.0, t.hem) + np.clip(rd * 260, -0.15, 0.4), grain, 0.62, 13, 1.3)
     big = n_(t.P, 40, 5, 3)
     C = mix(C, "#3a2818", 0.42 * palm * step(-0.3, 0.9, big))  # grip dirt
     k, g_ = stitch(np.minimum(t.seam, t.hem), run(t.P), 0.0028, 0.0036, 0.0007)

@@ -15,6 +15,7 @@ import sheet as fabric
 
 
 METHOD = "MINIMUM_STRETCH"
+STEPS = 1000  # After the usual 10 a long coat is still laid out up to five times too long in places, and its weave is smeared. Takes a minute.
 
 
 def tris(F):
@@ -64,6 +65,7 @@ class Piece:
         self.name, self.x, self.F, self.hi, self.paint, self.scale, self.W, self.bone = name, np.asarray(x, float), tris(F), hi, paint, scale, W, bone
         self.panel = np.asarray(panels)  # number per triangle
         self.grain = grain  # the way its threads run, if that is not up
+        self.own = {}  # values per corner of the game mesh, for what has to run exactly along its triangles
         self.N = N  # normals of the points, where it has to meet another mesh without a visible seam
         self.glue = {frozenset(q) for q in glue}  # neighbouring panels that stay joined on the sheet
         assert len(self.panel) == len(self.F), name
@@ -71,6 +73,62 @@ class Piece:
 
 def hi(x, F, **more):
     return dict(x=np.asarray(x, float), F=np.asarray(F), N=c.normals(np.asarray(x, float), np.asarray(F)), **more)
+
+
+def finer(h, size=0.0015):
+    """The same detailed surface with points this close together everywhere, so that lines and edges on large triangles are drawn straight.
+    Everything known per point is spread over the triangles between them."""
+    x, F = h["x"], tris(h["F"])
+    area = 0.5 * np.linalg.norm(np.cross(x[F[:, 1]] - x[F[:, 0]], x[F[:, 2]] - x[F[:, 0]]), axis=1)
+    f = np.repeat(np.arange(len(F)), np.ceil(area / size ** 2).astype(int) + 3)
+    n = np.arange(len(f)) + 1
+    a, b = np.mod(n * 0.7548776662, 1), np.mod(n * 0.5698402910, 1)  # evenly spread, and the same every time
+    over = a + b > 1
+    a, b = np.where(over, 1 - a, a), np.where(over, 1 - b, b)
+    w = np.stack([1 - a - b, a, b], 1)
+    out = {k: np.einsum("pk,pk...->p...", w, np.asarray(v, float)[F[f]]) if isinstance(v, np.ndarray) and k != "F" and len(v) == len(x) else v for k, v in h.items() if k != "tree"}
+    out["N"] /= np.maximum(np.linalg.norm(out["N"], axis=1, keepdims=True), 1e-12)
+    return dict(out, F=np.arange(len(f) // 3 * 3).reshape(-1, 3))
+
+
+def crisp(x, F, flat=40):
+    """Directions per corner for a hard thing with few triangles: flat faces stay flat, rounded ones round, and edges sharp."""
+    F = tris(F)
+    a = np.cross(x[F[:, 1]] - x[F[:, 0]], x[F[:, 2]] - x[F[:, 0]])
+    n = a / np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-12)
+    _, same = np.unique(np.round(x * 1e6).astype(np.int64), axis=0, return_inverse=True)
+    same = same.ravel()[F]
+    at = [[] for _ in range(same.max() + 1)]
+    for f, q in enumerate(same):
+        for v in q:
+            at[v].append(f)
+    N = np.zeros((len(F), 3, 3))
+    for f, q in enumerate(same):
+        for k, v in enumerate(q):
+            near = np.array(at[v])
+            near = near[n[near] @ n[f] > np.cos(np.radians(flat))]
+            N[f, k] = a[near].sum(0) if len(near) else a[f]
+    return N / np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12)
+
+
+def rims(x, F, flat=40):
+    """Points along the sharp edges of a hard thing, where hands and holsters rub it bright."""
+    F = tris(F)
+    n = np.cross(x[F[:, 1]] - x[F[:, 0]], x[F[:, 2]] - x[F[:, 0]])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    _, one, same = np.unique(np.round(x * 1e6).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    e = np.sort(np.stack([G := same.ravel()[F], np.roll(G, -1, 1)], 2).reshape(-1, 2), 1)
+    order = np.lexsort(e.T)
+    e, f = e[order], np.repeat(np.arange(len(F)), 3)[order]
+    k = np.nonzero((e[1:] == e[:-1]).all(1) & ((n[f[1:]] * n[f[:-1]]).sum(1) < np.cos(np.radians(flat))))[0]
+    a, b = x[one[e[k, 0]]], x[one[e[k, 1]]]
+    return (a[:, None] + (b - a)[:, None] * np.linspace(0, 1, 60)[None, :, None]).reshape(-1, 3)
+
+
+def on_corners(p, k):
+    """One value of the detailed surface, taken at the corners of the game mesh. A line drawn from it cannot fray where cloth folds over itself."""
+    t = Texels(p.x, p, None, None, c.normals(p.x, p.F))
+    return t.get(k)[p.F]
 
 
 def unwrap(pieces, name, margin=0.004, res=2048):
@@ -110,7 +168,7 @@ def unwrap(pieces, name, margin=0.004, res=2048):
         q.select_set(q is o)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.unwrap(method=METHOD, margin=0.0)
+    bpy.ops.uv.unwrap(method=METHOD, margin=0.0, iterations=STEPS)
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -179,10 +237,13 @@ def corner_uv(o):
 class Texels:
     """What a painter gets: the texels of one piece, with the detailed surface looked up under each of them."""
 
-    def __init__(self, P, piece, edge, panel):
+    def __init__(self, P, piece, edge, panel, facing=None):
         self.P, self.piece, self.panel = P, piece, panel
         h = piece.hi
-        t = h.setdefault("tree", cKDTree(h["x"]))
+        if h.get("by_facing"):  # tight folds: a point that faces another way counts as this much farther off, so none is taken from the next fold
+            t, P = cKDTree(np.hstack([h["x"], h["by_facing"] * h["N"]])), np.hstack([P, h["by_facing"] * facing])
+        else:
+            t = h.setdefault("tree", cKDTree(h["x"]))
         d, i = t.query(P, k=8, workers=4)
         w = np.exp(-(d / np.maximum(0.62 * d[:, 4:5], 1e-5)) ** 2) + 1e-9  # smooth between the points, no blocks
         self.i, self.w = i, (w / w.sum(1, keepdims=True)).astype(np.float32)
@@ -191,12 +252,16 @@ class Texels:
         self.Q = self.get("rest") if "rest" in h else self.get("x")
         self.edge = edge  # distance to the nearest panel seam or hem
 
+    own = {}
+
     def get(self, k):
+        if k in self.own:
+            return self.own[k]
         v = np.asarray(self.piece.hi[k], np.float32)
         return np.einsum("nk,nk...->n...", self.w, v[self.i])
 
 
-def seams(piece, n=4):
+def seams(piece):
     """Points along panel borders and hems of a piece, finely spaced."""
     F = piece.F
     k = np.stack([F, np.roll(F, -1, 1)], 2).reshape(-1, 2)
@@ -213,9 +278,9 @@ def seams(piece, n=4):
     la, lb = np.minimum(l_[idx], l_[two]), np.maximum(l_[idx], l_[two])
     seam = (cnt >= 2) & (la != lb) & ~np.array([frozenset((a, b)) in piece.glue for a, b in zip(la.tolist(), lb.tolist())], bool)
     out = []
-    for m in (hem, seam):
+    for m, n in ((hem, 40), (seam, 8)):  # a hem needs its points close together, or stitches beside it come out scalloped
         e = e_[idx[m]]
-        t = np.linspace(0, 1, 9)[:-1]
+        t = np.linspace(0, 1, n + 1)[:-1]
         a, b = piece.x[e[:, 0]], piece.x[e[:, 1]]
         out.append((a[:, None] + (b - a)[:, None] * t[None, :, None]).reshape(-1, 3) if len(e) else np.zeros((0, 3)))
     return out  # hems, seams
@@ -248,6 +313,7 @@ def paint(o, S, L, pieces, res):
     img, mask = tex.raster(uv, np.arange(n * 3).reshape(-1, 3), vals, res)
     P, sid, lid = img[..., :3], np.rint(img[..., 3]).astype(int), np.rint(img[..., 4]).astype(int)
     N = np.zeros_like(P)
+    face = tex.raster(uv, np.arange(n * 3).reshape(-1, 3), c.normals(X.reshape(-1, 3), F.reshape(-1, 3))[F].astype(np.float32), res)[0] if any(p.hi.get("by_facing") for p in pieces) else None
     color, rough, metal, height = np.zeros_like(P), np.full((res, res), 0.8, np.float32), np.zeros((res, res), np.float32), np.zeros((res, res), np.float32)
     number, strong = np.zeros((res, res), np.float32), np.zeros((res, res), np.float32)  # which fabric, and how strong
     p0 = 0
@@ -257,7 +323,14 @@ def paint(o, S, L, pieces, res):
             hem, seam = seams(p)
             seam = straight(seam)
             d = [cKDTree(q).query(P[m], workers=4)[0].astype(np.float32) if len(q) else np.full(m.sum(), 9, np.float32) for q in (hem, seam)]
-            t = Texels(P[m], p, None, lid[m] - p0)
+            t = Texels(P[m], p, None, lid[m] - p0, None if face is None else face[m])
+            t.own = {}
+            for name, v in p.own.items():
+                e = np.zeros((n, 3, *v.shape[2:]), np.float32)
+                e[np.asarray(S) == k] = v
+                t.own[name] = tex.raster(uv, np.arange(n * 3).reshape(-1, 3)[np.asarray(S) == k], e.reshape(n * 3, -1), res)[0][m].reshape(-1, *v.shape[2:])
+            if "N" in t.own:
+                t.N = t.own["N"] / np.maximum(np.linalg.norm(t.own["N"], axis=1, keepdims=True), 1e-6)
             t.at, t.res = m, res  # where these texels are on the sheet, for painters that draw lines on it
             t.hem, t.seam, t.edge = d[0], d[1], np.minimum(*d)
             r = p.paint(t)
