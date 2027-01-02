@@ -29,12 +29,13 @@ def person():
 LINE = ((0, 0.072), (22, 0.073), (36, 0.074), (48, 0.058), (60, 0.026), (70, -0.010), (78, -0.034), (86, -0.036), (90, 0.012), (112, 0.008), (117, -0.026), (128, -0.072), (180, -0.090))
 BROW = dict(arch=((0.221, 0.020), (0.208, 0.050), (0.198, 0.085), (0.201, 0.113), (0.212, 0.132)), thick=(0.0110, 0.0125, 0.0110, 0.0085, 0.0050))
 SKIN = dict(base="#a6785b", like="#c08a68", age=1.25, red=0.34, sun=1.0, freckles=0.50, stubble=0, lips="#865a4b", scar=False, frown=1.0, grime=0.30, folds="#743f2b",
-            white="#4a3628", hairline=LINE, scalp="#3c2c21", brow=("#2b1f18", 0.45, BROW["arch"], BROW["thick"]),
-            lip_hair=("#4a3628", ("#2a1e16", 5200, 0.85), ("#6a4f3a", 2200, 0.60), ("#a79a88", 700, 0.55)),
+            hairline=LINE, scalp="#3c2c21", brow=("#2b1f18", 0.45, BROW["arch"], BROW["thick"]),
+            # Beard and moustache are cut down to the skin, all of one length, with grey in the chin (Eran, 2027-01-02). So they are painted, without a single card.
+            shaven=("#4f3d31", 0.44, (("#1e1510", 44000, 0.84, 0.0025, 0), ("#5b4432", 12000, 0.60, 0.0025, 0), ("#b8ad9e", 7000, 0.78, 0.0025, 0.93)), (2600, 0.62, 0.0022)),
             scalp_hair=(("#2a1e16", 26000, 0.80), ("#6a4f3a", 13000, 0.60), ("#a79a88", 2500, 0.55)))
 EYES = dict(dark="#33403c", mid="#6c8078", light="#a5b3a0", amber=0.30, white="#beb3a5")
-GREY = (5, 6)  # which locks of the hair's picture are grey: for the chin
-# the upper row of that picture is for his head, the lower one for the beard, where single hairs are seen
+GREY = (5, 6)  # which locks of the hair's picture are grey
+# his head uses the upper row of that picture; the thin locks of the lower one are free since his beard is painted
 HAIR = dict(dark="#1a100a", light="#56371f", grey="#857a6c", greys=0.035, roots=0.12, waves=0.05, clump=0.25, paler=(GREY, "#5a5047", "#a89f93"),
             strands=((120, 2.0), (105, 2.2), (125, 1.9), (100, 2.2), (110, 2.1)) + ((40, 2.4),) * 3 + ((13, 3.8), (11, 4.0), (14, 3.4), (10, 4.2), (12, 3.8), (12, 3.6), (10, 3.8), (9, 3.6)))
 HAIR_ROUGH = 0.58
@@ -91,33 +92,12 @@ def locks(H, S, eyes, n=165, seg=9, width=0.0300, seed=3, brim=0.050):
     return C[ok], O[ok], (width * rng.uniform(0.6, 1.25, n))[ok]
 
 
-def moustache(S, n=225, seed=2):
-    """Short hair that grows down and outwards from under the nose, lies flat, covers the edge of the lip and runs into the beard at the corners."""
-    import hair as h
-    import skinpaint
-    sheet = skinpaint.Sheet(S.P, S.N, S.mask)
-    u, v = h.scatter(S, skinpaint.tache_area(sheet), n, seed)
-    rng = np.random.default_rng(seed)
-    w, s = np.abs(v - 0.5), np.sign(v - 0.5)
-    edge = 0.470 + 0.034 * np.clip(w / 0.0575, 0, 1.4) ** 2.2
-    low = np.clip((u - 0.420) / (edge - 0.420), 0, 1)  # 0 under the nose, 1 at the lip
-    corner = step(0.060, 0.074, w)
-    out_ = np.interp(w, [0, 0.012, 0.04, 0.07, 0.09], [0.10, 0.40, 0.80, 0.70, 0.30]) + rng.normal(0, 0.10, n)
-    d = S.direction(u, v, np.ones(n), s * out_)
-    L = (0.0108 - 0.0035 * low + 0.0030 * corner) * rng.uniform(0.80, 1.15, n)
-    lay = 0.0008 + 0.0026 * (1 - low) * rng.random(n) * (1 - 0.5 * corner) + 0.0008 * rng.random(n)
-    C, Nm = h.grow(S, u, v, d, L, 3, 0.35, 0.10, lay, seed=seed, jitter=0.06, stiff=0.7)
-    return C, Nm, 0.0046 * rng.uniform(0.75, 1.15, n)
-
-
 def hair(H, P, N, mask, hat=None):
     """Every hair mesh of No Name."""
     import hair as h
     S = h.Head(P, N, mask)
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     brown = [h.DENSE[i] for i in range(5)]
-    short = [h.THIN[i] for i in (0, 1, 2, 3, 4, 7)]
-    grey = [h.THIN[i] for i in GREY]
     C, O, W = locks(H, S, eyes)
     if hat is not None:  # nothing comes up through the felt
         from scipy.spatial import cKDTree
@@ -125,10 +105,6 @@ def hair(H, P, N, mask, hat=None):
         d, i = cKDTree(hat[0]).query(p)
         over = ((p - hat[0][i]) * hat[1][i]).sum(1) + 0.0045
         C = (p - hat[1][i] * (np.maximum(over, 0) * (d < 0.06))[:, None]).reshape(C.shape)
-    chin = lambda s: step(0.585, 0.640, s.u) * step(0.085, 0.040, s.w)
     return [h.ribbons("brows", *h.brows(S, n=86, length=0.0150, **BROW), h.BROW, seed=1, twist=0.6),
-            h.ribbons("beard", *h.beard(S, eyes, n=250, chin=0.014, cheek=0.008, width=0.0078, thick=0.004, wave=0.15, area=lambda s: 1 - 0.55 * chin(s)), short, seed=5, twist=0.35, puff=0.88, taper=0.3),
-            h.ribbons("beard grey", *h.beard(S, eyes, n=130, chin=0.016, cheek=0.010, width=0.0072, thick=0.006, wave=0.15, seed=15, area=chin), grey * 2 + short[:2], seed=6, twist=0.35, puff=0.88, taper=0.3),
-            h.ribbons("moustache", *moustache(S), short * 4 + grey, seed=2, twist=0.25, puff=0.9, taper=0.3),
             h.ribbons("hair", C, O, W, brown, seed=3, twist=0.35, taper=0.60, puff=0.8),
             h.ribbons("lashes", *h.lashes(H, n=16), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]

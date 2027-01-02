@@ -173,7 +173,7 @@ def flesh(P):
                 mott=noise(P, 38, 31, 4, 0.6), mot2=noise(P, 140, 32, 3, 0.6), spots=(a1, r1), dots=(a2, r2))
 
 
-def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0, soot=0.0, lip_hair=None):
+def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0, soot=0.0, lip_hair=None, shaven=None):
     S = Sheet(P, N, mask)
     u, w = S.u, S.w
     R = S.res
@@ -290,6 +290,22 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
             t = strands(S, dens, n, 0.0065, sd, sides, 0.18)
             tint(col, k * t)
             h += 0.05 * t
+    if shaven:  # beard and moustache of one length, cut down to the skin: colour of the skin there, how strong, and (colour, how many, how strong, metres, on the chin more) for each kind of hair, then (how many, how strong, metres) for the single hairs that stray over cheeks and neck
+        col, much, kinds, (few, strong, length) = shaven
+        fade = lambda x, k: blur(x.astype(np.float32), k * R / 1024)
+        grown = np.maximum(beard_area(S, eyes) * step(0.9, 1.15, from_ear(P, eyes)), tache_area(S, up)) * (1 - lip)
+        grown = np.minimum(fade(grown, 7), 1) * (1 - step(0.2, 0.6, lip))
+        chin = fade(step(0.580, 0.630, u) * step(0.085, 0.040, w), 8)
+        tint(col, much * grown * (0.85 + 0.15 * mott))
+        sides = np.stack([np.sign(P[..., 0]) * np.interp(w, [0, 0.02, 0.06, 0.09], [0.15, 0.50, 0.60, 0.20]) * step(0.58, 0.50, u), 0 * w, np.full(w.shape, -1.0)], -1)
+        for sd, (col, n, k, metres, more) in enumerate(kinds, 71):
+            t = strands(S, grown ** 1.3 * (1 - more + more * chin), n, metres, sd, sides, 0.35, seg=2)
+            tint(col, k * t)
+            h += 0.05 * t
+        around = fade(np.maximum(grown, 0.9 * step(0.670, 0.700, u) * step(0.800, 0.730, u) * step(0.200, 0.140, w)), 26) * (1 - lip) * (1 - ear)  # also down the throat
+        t = strands(S, np.clip(around * (1 - grown), 0, 1), few, length, 79, sides, 0.45, seg=2)
+        tint(kinds[0][0], strong * t)
+        h += 0.05 * t
     # beard shadow and stubble
     if stubble:
         dens = beard * (0.75 + 0.25 * np.clip(mott, -1, 1))
