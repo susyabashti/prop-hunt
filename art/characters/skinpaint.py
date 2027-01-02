@@ -173,7 +173,7 @@ def flesh(P):
                 mott=noise(P, 38, 31, 4, 0.6), mot2=noise(P, 140, 32, 3, 0.6), spots=(a1, r1), dots=(a2, r2))
 
 
-def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0, soot=0.0, lip_hair=None, shaven=None):
+def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0, soot=0.0, beard_hair=None, shaven=None):
     S = Sheet(P, N, mask)
     u, w = S.u, S.w
     R = S.res
@@ -277,19 +277,17 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     tint("#7a3a38", 0.65 * lip * np.exp(-((u - LIP_U) / 0.007) ** 2))
     if white:  # the skin under a full beard is hardly seen
         thick = blur(beard_area(S, eyes).astype(np.float32), 3) * step(0.9, 1.15, from_ear(P, eyes))
-        tint(white, 0.72 * thick * (0.85 + 0.15 * mott))
-        for sd, (col, n, k) in enumerate(scalp_hair, 51):
-            t = strands(S, thick, n, 0.014, sd, (0, -0.1, -1))
-            tint(col, k * t)
-            h += 0.05 * t
-    if lip_hair:  # the roots of a moustache, so that no bare skin shows between its cards: colour of the skin there, then (colour, how many, how strong) for each kind of hair
-        dens = tache_area(S, up)
-        tint(lip_hair[0], 0.66 * blur(dens, 4) * (0.85 + 0.15 * mott))
-        sides = np.stack([np.sign(P[..., 0]) * np.interp(w, [0, 0.02, 0.06, 0.09], [0.15, 0.55, 0.85, 0.35]), 0 * w, np.full(w.shape, -1.0)], -1)
-        for sd, (col, n, k) in enumerate(lip_hair[1:], 61):
-            t = strands(S, dens, n, 0.0065, sd, sides, 0.18)
-            tint(col, k * t)
-            h += 0.05 * t
+        low = 1.0
+        if beard_hair:  # a grey beard under brown hair has its own colours, which change in front of the ear. The skin under the moustache gets them too
+            low = step(eyes[2] - 0.030, eyes[2] - 0.075, P[..., 2])
+            thick = np.maximum(thick, blur((step(0.418, 0.436, u) * step(0.078, 0.062, w) * step(0.485, 0.470, u) * (1 - lip)).astype(np.float32), 3))
+            tint(scalp or white, 0.60 * thick * (1 - low))
+        tint(white, 0.72 * thick * low * (0.85 + 0.15 * mott))
+        for these, where_ in ((beard_hair or scalp_hair, low), (scalp_hair if beard_hair else (), 1 - low)):
+            for sd, (col, n, k) in enumerate(these, 51):
+                t = strands(S, thick, n, 0.014, sd, (0, -0.1, -1)) * where_
+                tint(col, k * t)
+                h += 0.05 * t
     if shaven:  # beard and moustache of one length, cut down to the skin: colour of the skin there, how strong, and (colour, how many, how strong, metres, on the chin more) for each kind of hair, then (how many, how strong, metres) for the single hairs that stray over cheeks and neck
         col, much, kinds, (few, strong, length) = shaven
         fade = lambda x, k: blur(x.astype(np.float32), k * R / 1024)

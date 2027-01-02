@@ -117,11 +117,12 @@ class Under:
         return best
 
 
-def collar(edge, under, neck, wide=0.058, point=0.082, start=0.12, stand=0.026, lean=38, lift=0.0045, nu=110, nv=16, seed=0):
+def collar(edge, under, neck, wide=0.058, point=0.082, start=0.12, stand=0.026, lean=38, lift=0.0045, nu=110, nv=16, seed=0, ring=True):
     """A turned-down collar along the neckline `edge` (points in order, from the front, once round the neck, back to the front).
     wide = its width at the back, point = at its two points, start = where along the edge it begins, stand = how high it rises at the back, lean = how far the points swing to the front.
+    ring = False when the neckline is open in front, as on a coat worn unbuttoned, so that nothing crosses the gap.
     Returns points, faces and, for each point, its place along (0 to 1) and across (0 at the neckline)."""
-    E = np.concatenate([edge, edge[:1]])
+    E = np.concatenate([edge, edge[:1]]) if ring else np.array(edge, float)
     for _ in range(6):
         E[1:-1] = (E[:-2] + 2 * E[1:-1] + E[2:]) / 4
     L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(E, axis=0), axis=1))]

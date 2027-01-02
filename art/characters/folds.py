@@ -29,6 +29,7 @@ CLOTH = {
     "strongman": dict(legs=dict(depth=1.1, width=1.2)),
     "lookout": dict(legs=dict(depth=1.1, width=1.1)),
     "blackbeard": dict(sleeves=dict(depth=1.1, width=1.5), legs=dict(depth=0.9, width=1.1)),
+    "oldcrow": dict(sleeves=dict(depth=0.9, width=1.6), legs=dict(depth=1.1, width=1.25), coat=True, boots=0.35),  # the boots are on another sheet
     "noname": dict(sleeves=dict(depth=0.9, width=0.9), legs=dict(depth=1.0, width=1.1)),
 }
 DEEP = 0.0064  # metres, where a fold is deepest
@@ -277,15 +278,17 @@ class Model:
         w.save(path)
 
 
-def garments(m):
-    """The pieces with sleeves and with trouser legs: the ones that reach furthest down the arm and the leg, shoes and cuffs left out."""
+def garments(m, coat=False):
+    """The pieces with sleeves and with trouser legs: the ones that reach furthest down the arm and the leg, shoes and cuffs left out.
+    coat: the piece with the sleeves hangs down over the legs, and is not taken for the trousers."""
     big = [k for k in np.unique(m.part) if (m.part == k).sum() > 1000]
     points = {k: np.unique(m.F[m.part == k]) for k in big}
     arm, leg = m.held("upperarm", "elbow", "lowerarm", "forearm"), m.held("calf", "knee", "thigh")
     down = lambda i, a, b: ((m.x[i] - m.bones[a]) @ unit(m.bones[b] - m.bones[a])).max()
     sleeves = [k for k in big if (arm[points[k]] > 0.8).sum() > 60]
-    legs = [k for k in big if (leg[points[k]] > 0.8).sum() > 200]
-    return (max(sleeves, key=lambda k: down(points[k][m.x[points[k], 0] > 0], "upperarm_l", "hand_l")) if sleeves else None,
+    sleeve = max(sleeves, key=lambda k: down(points[k][m.x[points[k], 0] > 0], "upperarm_l", "hand_l")) if sleeves else None
+    legs = [k for k in big if (leg[points[k]] > 0.8).sum() > 200 and not (coat and k == sleeve)]
+    return (sleeve,
             max(legs, key=lambda k: np.ptp(m.x[points[k], 1])) if legs else None)
 
 
@@ -302,7 +305,7 @@ def over_cloth(m, shoe, legs):
 def fold(m, P, N, piece):
     """Heights for the texels at P, in metres. piece: which garment each is on."""
     how, p, out = CLOTH[m.who], m.bones, np.zeros(len(P), np.float32)
-    sleeve, legs = garments(m)
+    sleeve, legs = garments(m, how.get("coat"))
     seed = sum(map(ord, m.who))
     if "sleeves" in how and sleeve is not None:
         on = piece == sleeve
@@ -333,7 +336,7 @@ def fold(m, P, N, piece):
         for s, x in dict(l=1, r=-1).items():
             knee(c, p, s)
             hem = T[(T[:, :, 0].mean(1) - middle) * x > 0][:, :, 1].min()
-            ankle(c, p, s, max([hem, *(top for top in (over_cloth(m, i, np.unique(m.F[m.part == legs])) for i in shoes if m.x[i, 0].mean() * x > 0) if top)]))
+            ankle(c, p, s, max([hem, how.get("boots", 0), *(top for top in (over_cloth(m, i, np.unique(m.F[m.part == legs])) for i in shoes if m.x[i, 0].mean() * x > 0) if top)]))
         out[on] = c.h
     return out
 

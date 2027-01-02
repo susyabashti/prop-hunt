@@ -285,7 +285,7 @@ def moustache(H, n=330, length=0.030, seed=2, top=0.418, low=0.470, half=0.066, 
     return [np.concatenate(q) for q in zip(*out)]
 
 
-def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0.013, wave=0.10, area=None):
+def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0.013, wave=0.10, area=None, seg=4):
     """A full beard: long under the chin, shorter toward the ears, hanging clear of the neck. chin, cheek = lengths in metres.
     area = a function of the head's sheet that says where, to grow the beard in parts."""
     S = skinpaint.Sheet(H.P, H.N, H.mask)
@@ -306,7 +306,7 @@ def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0
     L = L * (0.40 + 0.60 * full)
     width = width * (0.55 + 0.45 * full)
     lay = thick * (0.35 + 0.65 * rng.random(n)) * (0.28 + 0.72 * front) * (0.45 + 0.55 * full)
-    C, Nm = grow(H, u, v, d, L, 4, 0.55, 0.45, lay + 0.0015, curl=wave, seed=seed, jitter=0.09, stiff=0.8)
+    C, Nm = grow(H, u, v, d, L, seg, 0.55, 0.45, lay + 0.0015, curl=wave, seed=seed, jitter=0.09, stiff=0.8)
     Nm = Nm + np.array([0, -0.35, 0]) * np.linspace(0, 1, Nm.shape[1])[None, :, None]  # the loose ends face forward
     ok = (skinpaint.from_ear(C, eyes) > 1.10).all(1)
     return C[ok], (Nm / np.linalg.norm(Nm, axis=2, keepdims=True))[ok], (width * (0.60 + 0.40 * front) * rng.uniform(0.7, 1.2, n))[ok]
