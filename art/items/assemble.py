@@ -32,6 +32,7 @@ def main() -> None:
         (TO / folder).mkdir(parents=True, exist_ok=True)
     items = item_list(game)
     (TO / "items.json").write_text("[\n" + ",\n".join(json.dumps(i, ensure_ascii=False) for i in items) + "\n]\n")
+    shutil.copy(ROOT / "content/rewards/barrels.json", TO)
     for f in (HERE / "page").iterdir():
         shutil.copy(f, TO)
     for name in ("data", "effects", "finish", "firstperson", "hands", "model", "recoil", "stage", "studio"):
