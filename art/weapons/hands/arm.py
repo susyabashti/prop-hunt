@@ -309,7 +309,7 @@ def coat(who):
         return (sm < turned_back(rows)) * (2.6 * np.sin(a + .9) + 1.2 * np.sin(2 * a + .2))
 
     push = (-far, -far + 50, -far + 120, 420), (1.20, 1.16, 1.07, 1.0)
-    return Tube(rows, 56, who, lift, twist, (17, push, 2.2, .55, 9))
+    return Tube(rows, 50, who, lift, twist, (17, push, 2.2, .55, 9))
 
 
 def turned_back(rows):
