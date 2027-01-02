@@ -127,14 +127,14 @@ func TestEveryRoundIsPaidOnce(t *testing.T) {
 func TestBarrels(t *testing.T) {
 	s := newStore(t)
 	a, _ := mustJoin(t, s, "Ada")
-	if err := s.do(t.Context(), a.ID, "open a b c"); !errors.Is(err, errNotNow) {
+	if err := s.do(t.Context(), a.ID, "open deep a b c"); !errors.Is(err, errNotNow) {
 		t.Errorf("a barrel out of nothing: %v", err)
 	}
 	s.pay(t.Context(), round{Account: a.ID, Match: "M-1", Deeds: "19 00", Round: 1})
-	if err := s.do(t.Context(), a.ID, "open a b c"); err != nil {
+	if err := s.do(t.Context(), a.ID, "open deep a b c"); err != nil {
 		t.Error(err)
 	}
-	for _, wish := range []string{"", "pay M-9 19 00", "new", "open a b", "open a b  c", "open a\nb c", "keep 1 2", "fly"} {
+	for _, wish := range []string{"", "pay M-9 19 00", "new", "open a b c", "open deep a b  c", "open deep a\nb c", "keep 1 2", "fly"} {
 		if err := s.do(t.Context(), a.ID, wish); !errors.Is(err, errBadRequest) {
 			t.Errorf("%q: %v", wish, err)
 		}
@@ -333,7 +333,7 @@ func TestAccountsOverTheWeb(t *testing.T) {
 		t.Errorf("%v", me)
 	}
 	s.ask("/v1/me/name", 422, object{"key": third, "name": "Grace"}) // Not twice a day.
-	s.ask("/v1/me/do", 422, object{"key": third, "do": "open a b c"})
+	s.ask("/v1/me/do", 422, object{"key": third, "do": "open deep a b c"})
 	s.ask("/v1/me/do", 400, object{"key": third, "do": "pay M 19 00"})
 	s.ask("/v1/me/matches", 200, object{"key": third})
 

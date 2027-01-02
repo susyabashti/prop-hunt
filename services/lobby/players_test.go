@@ -88,7 +88,7 @@ func TestRules(t *testing.T) {
 	if err != nil || !strings.HasPrefix(progress, "#") {
 		t.Fatalf("%q, %v", progress, err)
 	}
-	if _, err := rules.obey(t.Context(), now, "open ak-47 glock-18 karambit", progress); !errors.Is(err, errNotNow) {
+	if _, err := rules.obey(t.Context(), now, "open deep ak-47 glock-18 karambit", progress); !errors.Is(err, errNotNow) {
 		t.Errorf("a barrel out of nothing: %v", err)
 	}
 	if _, err := (gameRules{"/nowhere", ""}).obey(t.Context(), now, "new", ""); err == nil || errors.Is(err, errNotNow) {

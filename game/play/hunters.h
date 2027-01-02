@@ -1,5 +1,6 @@
 // The Hunters a player can be. They all play the same. A new one needs its model in content/characters and an entry in
-// hunters.json there, and no change to the code: the screen for choosing one takes everything from here.
+// hunters.json there, and no change to the code: the screen for choosing one takes everything from here. One that is not for
+// everybody from the start also needs a line in content/rewards/skins.json, with "hunter" for a weapon.
 #pragma once
 #include <string>
 #include <vector>
@@ -22,9 +23,6 @@ struct HunterKind {
 
 // In the order to show them. Empty on failure, and `error` says why.
 std::vector<HunterKind> load_hunter_kinds(const std::string& content, std::string& error);
-
-// Those that are not there from the start. Progress decides who of them a player meets, and when.
-std::vector<Stranger> strangers_of(const std::vector<HunterKind>& kinds);
 
 // The place in `kinds` of the Hunter that `player` is. A bot, or someone with a Hunter that is not on this machine, is
 // given one by their number, so that everyone sees the same and a team has some of each. `kinds` may not be empty.

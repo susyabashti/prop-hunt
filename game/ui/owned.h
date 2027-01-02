@@ -29,6 +29,5 @@ bool take_off_unowned(Profile& profile, const Progress& progress, const std::vec
 std::string item_name(const Item& item);
 std::string look_name(const Item& item);
 std::string gift_words(const PropGift& gift);  // "out of your decoys"
-std::string wear_text(float wear);        // "Field-Tested, wear 0.213"
 
 }  // namespace ph

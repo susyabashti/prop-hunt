@@ -34,7 +34,8 @@ struct MasteryLevel {
 };
 MasteryLevel mastery_at(int xp);
 constexpr int kHidingBurst = 5, kHidingSmoke = 15;  // The levels of hiding that bring gold coins and gold dust for the Prop.
-// What a level brings, in words: "gold dust for a new disguise". Empty if it brings nothing but its badge.
+constexpr bool skin_at(bool hiding, int level) { return level == 10 || level == 20 || (level == 15 && !hiding); }  // A skin for that weapon, and for hiding a barrel with one for each weapon.
+// What a level brings, in words: "a skin for it". Empty if it brings nothing but its badge.
 const char* mastery_gift(bool hiding, int level);
 
 }  // namespace ph

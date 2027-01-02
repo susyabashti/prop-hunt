@@ -20,6 +20,12 @@ const SkinList& skins() {
     return list;
 }
 
+Rarity rarity_called(const std::string& name) {
+    Rarity r = Rarity::kCommon;
+    while (r < Rarity::kCount && name != rarity_name(r)) r = Rarity(int(r) + 1);
+    return r;
+}
+
 }  // namespace
 
 bool good_id(std::string_view id) {
@@ -27,15 +33,14 @@ bool good_id(std::string_view id) {
 }
 
 bool read_skins(std::string_view json, SkinList& out, std::string& error) {
-    out.finishes.clear(), out.gloves.clear();
+    out.finishes.clear(), out.gloves.clear(), out.hunters.clear(), out.prizes.clear();
     if (!Json::parse(json, out.text, error)) return false;
     if (out.text["format"].as_index() != 1) return error = "this is not a list of format 1", false;
     const auto read = [&](const Json& one, bool gloves) {
         const std::string& look = one["look"].text;
         const auto wrong = [&](const char* what) { return error = (gloves ? "the gloves " : one["weapon"].text + " ") + look + what, false; };
         if (!good_id(look)) return wrong(": this is no id");
-        Rarity rarity = Rarity::kCommon;
-        while (rarity < Rarity::kCount && one["rarity"].text != rarity_name(rarity)) rarity = Rarity(int(rarity) + 1);
+        const Rarity rarity = rarity_called(one["rarity"].text);
         if (rarity == Rarity::kCount) return wrong(" has no rarity that we know");
         for (const char* words : {"name", "sort", "about", "cut"})
             if (one[words].text.empty() && (gloves || words != std::string_view("cut"))) return wrong((std::string(" has no \"") + words + "\"").c_str());
@@ -56,6 +61,16 @@ bool read_skins(std::string_view json, SkinList& out, std::string& error) {
         if (!read(one, false)) return false;
     for (const Json& one : out.text["gloves"].items)
         if (!read(one, true)) return false;
+    for (const Json& one : out.text["hunters"].items) {
+        const std::string &id = one["look"].text, &barrel = one["barrel"].text;
+        const Rarity rarity = rarity_called(one["rarity"].text);
+        if (!good_id(id) || rarity == Rarity::kCount || !(barrel.empty() || good_id(barrel))) return error = "the Hunter " + id + " needs an id, a rarity and a barrel", false;
+        if (std::any_of(out.hunters.begin(), out.hunters.end(), [&](const HunterFind& h) { return id == h.id; })) return error = "the Hunter " + id + " is there twice", false;
+        out.hunters.push_back({id.c_str(), barrel.c_str(), rarity});
+    }
+    for (const Finish& f : out.finishes) out.prizes.push_back({f.weapon, f.id, f.barrel, f.rarity});
+    for (const Glove& g : out.gloves) out.prizes.push_back({"", g.id, g.barrel, g.rarity});
+    for (const HunterFind& h : out.hunters) out.prizes.push_back({kHunterFound, h.id, h.barrel, h.rarity});
     if (out.finishes.empty() || out.gloves.empty()) return error = "it has no skins or no gloves", false;
     return true;
 }
@@ -73,13 +88,28 @@ int find_glove(std::string_view id) {
     return at == all.end() ? -1 : int(at - all.begin());
 }
 
+std::span<const HunterFind> hunter_finds() { return skins().hunters; }
+const HunterFind* find_hunter(std::string_view id) {
+    for (const HunterFind& h : hunter_finds())
+        if (id == h.id) return &h;
+    return nullptr;
+}
+std::span<const Prize> prizes() { return skins().prizes; }
+std::vector<Prize> skins_in(std::string_view barrel) {
+    std::vector<Prize> all;
+    for (const Prize& p : prizes())
+        if (p.barrel == barrel) all.push_back(p);
+    return all;
+}
+
 const char* rarity_name(Rarity r) {
     static constexpr const char* kNames[] = {"Common", "Uncommon", "Rare", "Epic", "Legendary"};
     return r < Rarity::kCount ? kNames[size_t(r)] : "";
 }
 Rarity rarity_of(std::string_view weapon, std::string_view look) {
-    const int at = weapon.empty() ? find_glove(look) : find_finish(weapon, look);
-    return at < 0 ? Rarity::kCount : weapon.empty() ? glove_table()[size_t(at)].rarity : finish_table()[size_t(at)].rarity;
+    for (const Prize& p : prizes())
+        if (p.weapon == weapon && p.look == look) return p.rarity;
+    return Rarity::kCount;
 }
 
 }  // namespace ph
