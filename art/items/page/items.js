@@ -5,8 +5,12 @@ import { WEAPONS, FINISHES, GLOVES, HUNTERS } from './data.js';
 const $ = id => document.getElementById(id);
 // New skins that still need a yes, by id.
 const ASKED = [];
-const RARITIES = [['Common', 'common', '55 of 100 skins'], ['Uncommon', 'uncommon', '27 of 100 skins'], ['Rare', 'rare', '12 of 100 skins'], ['Epic', 'epic', '5 of 100 skins'], ['Legendary', 'legendary', '1 of 100 skins'], ['', 'none', '']];
-const BARRELS = { deep: 'Dead Calm', market: 'Bad Apple', night: 'Moonshine', gold: 'Fool’s Gold' };  // Ids as in skins.json.
+// Names and chances are the game's own, from content/rewards/barrels.json.
+const rewards = await (await fetch('barrels.json')).json(), mixed = rewards.barrels.find(b => b.mixed);
+const RARITIES = [...Object.entries(rewards.rarities).map(([name, chance]) => [name, name.toLowerCase(), `${chance} of 100 skins`]), ['', 'none', '']];
+const BARRELS = Object.fromEntries(rewards.barrels.filter(b => !b.mixed).map(b => [b.id, b.name]));
+// Gloves and Hunters are in no mixed barrel, and weapon levels only bring skins.
+const source = item => !item.barrel ? item.rarity ? 'Can no longer be won' : 'Everybody has it' : item.type === 'skin' ? `${BARRELS[item.barrel]} and ${mixed.name} barrels, and weapon levels` : `${BARRELS[item.barrel]} barrels`;
 const TYPES = ['Weapons', 'SMGs', 'Rifles', 'Shotguns', 'Pistols', 'Melee', 'Gloves', 'Hunters', 'Prop rewards', 'Badges'];
 const WEAR = [['Factory New', .02], ['Minimal Wear', .15], ['Field-Tested', .4], ['Battle-Scarred', .9]];
 const dashed = name => name.toLowerCase().replace(/['’]/g, '').replace(/ /g, '-');
@@ -17,7 +21,7 @@ const rank = item => RARITIES.slice(0, 5).findIndex(r => r[0] === item.rarity);
 const items = (await (await fetch('items.json')).json()).map((item, place) => ({ ...item, place }));
 const weapons = items.filter(i => i.type === 'weapon'), armed = weapons.map(w => w.group), named = Object.fromEntries(weapons.map(w => [w.id, w.name]));
 for (const i of items) { i.key = [i.type, i.weapon, i.id].filter(Boolean).join('--'); i.asked = i.type === 'skin' && ASKED.includes(i.id); i.full = i.weapon ? `${named[i.weapon]} | ${i.name}` : i.type === 'gloves' ? `Gloves | ${i.name}` : i.type === 'hunter' ? `Hunter | ${i.name}` : i.name;
-  i.how = i.how || (i.barrel ? `${BARRELS[i.barrel]} barrels, and leveling up` : 'Everybody has it');
+  i.how = i.how || source(i);
   i.words = [i.full, i.group, BARRELS[i.barrel], i.sort, i.about, i.rarity, i.how, i.type === 'weapon' ? 'plain' : ''].join(' ').toLowerCase(); }
 
 const CHOICE = { find: '', type: '', rarity: '', weapon: '', barrel: '', sort: 'weapon', table: false, waiting: false }, choice = { ...CHOICE };

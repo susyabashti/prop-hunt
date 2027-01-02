@@ -189,7 +189,8 @@ gloves are "Gloves | Scarab" and Hunters, in the inventory, "Hunter | The Lookou
   in them show.
 - Three ways to narrow it down stand in one row: search, rarity and order. The switches for the rarity are the only place that
   names the colours, so this is where they are learnt (Recognition over recall).
-- Search finds the name, the weapon, the type and the rarity, in any order: `ak kraken`. It needs no Return.
+- Search finds the name, the weapon, the type, the rarity and the barrel it comes out of, in any order: `ak kraken`,
+  `bad apple`. It needs no Return.
 - How worn a skin is stays hidden for now, here, in the Loadout and in a match (the owner's wish of 2027-01-01). It is still
   kept, and still seen on the weapon. So two of the same skin are one tile with "×2" in its corner, for the less worn one.
 - One line at the bottom says what a thing for the Prop is for, because its picture can't.
