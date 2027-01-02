@@ -49,5 +49,6 @@
  {"look": "gatecrasher", "rarity": "Legendary", "barrel": "gold"},
  {"look": "blackbeard", "rarity": "Legendary", "barrel": "deep"},
  {"look": "oldcrow", "rarity": "Epic", "barrel": "gold"},
- {"look": "noname", "rarity": "Legendary", "barrel": "gold"}
+ {"look": "noname", "rarity": "Legendary", "barrel": "gold"},
+ {"look": "sniper", "rarity": "Legendary", "barrel": "night"}
 ]}

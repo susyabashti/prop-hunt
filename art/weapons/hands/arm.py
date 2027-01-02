@@ -54,6 +54,10 @@ HUNTERS = {
     "noname": dict(wide=(65.8, 65.4, 68.4, 77.9, 90.9, 98.7, 94.3), tall=(51.1, 55.5, 62.4, 76.7, 97.0, 106.3, 102.5), hand=(94, 40.6), muscle=1.4,
                    skin="#a6785b", bare=-60, veins=.5, hair=0, hair_color="#4a3628", freckles=.5, age=.8, red=.4, seed=83,
                    sleeve=dict(kind="striped", lip=-20, cuff=46, loose=9, push=(1.22, 1.16, 1.08, 1.02), color="#717d8a", dark="#3f4d60", pale="#b9bcb9", thread="#a8a89c", horn="#d8cdb4", dust="#7a6a50")),
+    "sniper": dict(wide=(68.5, 68.2, 69.9, 78.9, 93.9, 104.5, 102.9), tall=(51.6, 56.0, 62.6, 75.5, 94.6, 106.5, 109.6), hand=(95, 41.2), muscle=1.4,
+                   skin="#b08468", bare=-60, veins=.5, hair=0, hair_color="#5a4330", freckles=.35, age=.7, red=.35, seed=97,
+                   sleeve=dict(kind="cuffed", lip=-18, cuff=40, loose=10, push=(1.22, 1.16, 1.09, 1.02), color="#bdae9b", print=("#a5917b", "#85684a", "#cdc1b1"), weave="twill", thread="#8f7d5b", tab="button",
+                               dust="#a8977c", stain=.25)),
 }
 
 

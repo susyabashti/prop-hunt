@@ -2354,6 +2354,54 @@
      "colour": "#c69a7d"
     }
    }
+  },
+  {
+   "id": "sniper",
+   "breadth": 0.75,
+   "gloves": {
+    "name": "Brown shooting gloves",
+    "model": "field",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#7f684e"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#6b5640"
+     },
+     "pad": {
+      "kind": "suede",
+      "colour": "#6b5640"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#6b5640"
+     },
+     "lining": {
+      "kind": "suede",
+      "colour": "#8d7a60"
+     },
+     "metal": {
+      "kind": "brass",
+      "colour": "#7a6c50"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#beae8c"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#cf9a78"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#cf9f89"
+    }
+   }
   }
  ],
  "wear": [

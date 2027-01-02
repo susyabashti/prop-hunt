@@ -13,6 +13,8 @@ source file.
 | `build.py` | Puts a Hunter together and writes the game file |
 | `girth.py` | Measures a body with a tape, and makes one to given sizes |
 | `human.py`, `head.py`, `face.py`, `hair.py`, `skinpaint.py` | The person: body shape, head, teeth and expressions, hair, skin |
+| `uniform.py`, `carrier.py`, `headwear.py`, `mounts.py` | What soldiers wear: shirt and trousers with pockets, a plate carrier with its pouches, helmets and caps, and buckles, clips and cables that fit them |
+| `ink.py` | Paints cloth in layers: weave, seams, patches, wear and dirt |
 | `beard.py` | Beards, moustaches and brows out of single hairs, and the picture of those hairs |
 | `cloth.py`, `pbd.py`, `fit.py`, `shapes.py`, `sew.py` | The clothes: patterns, a small cloth solver, boots, hats and small parts |
 | `tailor.py`, `gear.py`, `fingers.py` | Clothes any Hunter can wear: shirt, collar, trousers, vest and shoes; belts, pouches, straps, chains and laces; gloves with and without fingers |
@@ -33,6 +35,7 @@ source file.
 | The Detective | Approved, in the game's content |
 | Old Crow | Approved, in the game's content |
 | No Name | Approved, in the game's content |
+| American Sniper | Approved, in the game's content |
 
 Once a look is approved, `tools/release.py <id>` copies the finished file to [`content/characters/`](../../content/characters/)
 and writes what the game needs to know about it in `hunters.json`. The `game_tests` check every Hunter listed there.
@@ -115,7 +118,8 @@ named there gets none. No light goes into the colour, only the slightly darker l
    rolled sleeves in `tinker`, a jumper, bib and knitted hat in `harbormaster`, a skirt and long gloves in `nonna`,
    a hard mask and long hair in `gatecrasher`, a balaclava, a hat with a brim and a load vest in `detective`, a long coat, a beard with braids, a sash and a
    cocked hat in `blackbeard`, a closed wool overcoat, a tie, an eyepatch and riding boots in `oldcrow`,
-   a draped poncho with tassels, a fleece vest, a neckerchief and a shaved beard in `noname`. The last five are cut with `tailor.py` and `gear.py`, which fit any body.
+   a draped poncho with tassels, a fleece vest, a neckerchief and a shaved beard in `noname`, a plate carrier with magazines,
+   a radio and a cap worn backwards in `sniper`. The last six are cut with `tailor.py` and `gear.py`, which fit any body.
    Change the name of the folder in the imports and in every `where.load`.
 2. `body.py`: choose the age, `muscle` and `weight` (from 0 to 1), then `SIZE`, then the face. Look at the head
    alone with `tools/bust.py <id> out.png`.

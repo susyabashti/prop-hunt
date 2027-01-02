@@ -307,6 +307,34 @@
    "clips": [
     "idle"
    ]
+  },
+  {
+   "id": "sniper",
+   "name": "American Sniper",
+   "line": "Patient marksman",
+   "about": "Can lie behind a wall for a day without blinking. He still cannot tell which of the two buckets came in with him.",
+   "says": "Nobody moves. Especially the flowerpot.",
+   "gloves": "Brown shooting gloves",
+   "model": "sniper.glb",
+   "sizeMetres": {
+    "width": 0.88,
+    "depth": 0.596,
+    "height": 1.899
+   },
+   "triangles": 39974,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
   }
  ]
 }

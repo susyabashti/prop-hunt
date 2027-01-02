@@ -102,7 +102,7 @@ Progress sample_progress(std::string_view scene) {
         p.items.push_back({"", "scarab-gloves", 0.0781f, 0, kToday - 20}), p.items.push_back({"ak-47", "krakens-toll", 0.0312f, 0, kToday - 1});
         p.hunter_days = {{"strongman", kToday - 90}, {"detective", kToday - 12}};
     }
-    if (scene == "inventory-hunters") p.hunters = {"strongman", "lookout", "detective", "gatecrasher", "blackbeard", "oldcrow", "noname"};
+    if (scene == "inventory-hunters") p.hunters = {"strongman", "lookout", "detective", "gatecrasher", "blackbeard", "oldcrow", "noname", "sniper"};
     if (scene == "inventory-empty") p = {};
     if (scene.starts_with("year")) p.level = kTopLevel, p.xp = 1800, p.years = {{2027, 1}}, p.barrels.clear();
     if (scene.starts_with("barrel")) {
