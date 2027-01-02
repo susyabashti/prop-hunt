@@ -40,8 +40,9 @@ private:
     MTKTextureLoader* originals_;
 };
 
-// The close-ups of cloth and leather, one layer for each. One plain layer if the file cannot be read.
-id<MTLTexture> load_fabrics(id<MTLDevice> device, NSURL* file);
+// The close-ups of cloth and leather, one layer for each, from the app's folder `resources`. Compressed if the build did that.
+// One plain layer if the file cannot be read.
+id<MTLTexture> load_fabrics(id<MTLDevice> device, NSURL* resources);
 
 // The smaller sizes of a texture, in the background. Wait for `made` before drawing with it.
 void make_smaller_copies(id<MTLTexture> texture, id<MTLCommandQueue> queue, dispatch_group_t made);
@@ -64,7 +65,7 @@ private:
     size_t width_ = 0, height_ = 0;
 };
 
-// Compresses the pictures of every model in `content`, and those of the interface unless that is nil. Leaves out what
+// Compresses the pictures of every model in `content`, its fabrics, and the pictures of the interface unless that is nil. Leaves out what
 // `packed` holds already. False if one failed.
 bool pack_pictures(NSURL* content, NSURL* interface, NSURL* packed);
 

@@ -26,6 +26,8 @@ def shapes(who):
         p, uv, f = tube.mesh(v0, v1)
         parts.append((p, arm.normals(p, f), uv, f))
     h, out = arm.HUNTERS[who], []
+    if (h["sleeve"] or {}).get("buttons"):
+        parts += arm.buttons(who)
     for side, thing in zip(("left", "right"), h.get("wrists", (None, None))):
         own = [arm.onto_ink(who, *parts[0])] + parts[1:] if h.get("ink", {}).get("side") == side else parts
         out.append(worn.joined(own + [worn.MADE[thing](who)] if thing else own))
@@ -39,7 +41,7 @@ def main():
         glb, roots = Glb(), []
         for name, im in zip(("color", "normal", "orm"), pictures):
             Image.fromarray(im).save(os.path.join(OUT, f"{who}-{name}.png"))
-        glb.picture_material(f"{who}-arm", *[png(im) for im in pictures], metal=int("wrists" in arm.HUNTERS[who]))
+        glb.picture_material(f"{who}-arm", *[png(im) for im in pictures], metal=int("wrists" in arm.HUNTERS[who] or "buttons" in (arm.HUNTERS[who]["sleeve"] or {})))
         for side, s, (p, n, uv, f) in zip(("left", "right"), (1, -1), shapes(who)):
             bend = ease(6, -34, p[:, 2])  # 0 moves with the hand, 1 with the forearm
             joints = np.tile(np.array([[0, 1, 0, 0]]), (len(p), 1))

@@ -45,6 +45,9 @@ HUNTERS = {
     "lookout": dict(wide=(68.8, 68.7, 71.1, 84.2, 101.5, 110.0, 107.0), tall=(53.1, 57.6, 64.0, 83.7, 106.5, 117.3, 115.6), hand=(95, 41.1), muscle=1.5,
                     skin="#ae7958", bare=-420, veins=.8, hair=1700, hair_color="#2a211c", freckles=.45, age=.6, red=.75, sleeve=None, seed=47,
                     ink=dict(side="left", picture="compass", at=-173, turn=102, size=88)),
+    "blackbeard": dict(wide=(69.9, 69.1, 71.1, 82.6, 100.3, 108.8, 103.8), tall=(53.0, 57.4, 64.9, 80.8, 102.4, 111.5, 111.5), hand=(97, 42.3), muscle=1.4,
+                       skin="#8f5f43", bare=-62, veins=.5, hair=0, hair_color="#1d1714", freckles=.3, age=.8, red=.5, seed=61,
+                       sleeve=dict(kind="coat", lip=-24, cuff=98, color="#1d1917", worn="#7a6149", thong="#a08a63", buttons=(30, 70))),
 }
 
 
@@ -283,12 +286,77 @@ def knit(who):
     return Tube(rows, 60, who, lift, twist, (11, push, 5.5, .4, 4))
 
 
+@functools.cache
+def coat(who):
+    """The sleeve of a heavy leather coat: a broad stiff cuff, turned far back and standing off, and the sleeve that comes out from under it."""
+    lip, far = HUNTERS[who]["sleeve"]["lip"], HUNTERS[who]["sleeve"]["lip"] - HUNTERS[who]["sleeve"]["cuff"]
+    rows = [(lip - 34, 5.5), (lip - 10, 6.5), (lip - 1.2, 8.0), (lip, 9.8), (lip - 1.2, 11.6), (lip - 6, 12.8), (lip - 20, 14.0), (lip - 40, 15.6), (lip - 60, 17.6), (lip - 80, 20.2),
+            (far + 3, 22.6), (far + .4, 22.4), (far, 20.9), (far + .8, 19.4), (far + 8, 17.0), (far + 20, 11.5), (far + 12, 9.6), (far + 4, 9.8)]
+    z = far + 4
+    for step, off in ((6, 10.2), (6, 10.8), *[(6.4, 11.2)] * 14, *[(9, 11)] * 5, (14, 10.5), (20, 10), (28, 10), (36, 10)):
+        z -= step
+        if z > -414:
+            rows.append((z, off))
+    rows.append((-420, 10))
+
+    def lift(a, sm, z):
+        """Thick leather does not keep to a circle: the far edge of the cuff waves, and dents stay in it."""
+        q = noise(around(a, 24, z * .35 + 90), 16).reshape(np.shape(a)) - .5
+        on = (sm < turned_back(rows)) * 1.0
+        return on * ease(lip - 4, far, z) * (1.9 * np.sin(2 * a + .7) + 1.1 * np.sin(3 * a + 2.1)) + (.5 + 2.2 * on) * q
+
+    def twist(a, sm):
+        return (sm < turned_back(rows)) * (2.6 * np.sin(a + .9) + 1.2 * np.sin(2 * a + .2))
+
+    push = (-far, -far + 50, -far + 120, 420), (1.20, 1.16, 1.07, 1.0)
+    return Tube(rows, 50, who, lift, twist, (17, push, 2.2, .55, 9))
+
+
+def turned_back(rows):
+    """How far along the profile the cuff goes, with the side nobody sees."""
+    return float(np.hypot(*np.diff(np.array(rows[:15], float), axis=0).T).sum())
+
+
+STRIP = .036           # of the sheet, at its lower end, for the buttons
+BUTTON, ROUND = 8.6, 3.8  # millimetres from the middle to the edge, and how far it stands out
+
+
+def buttons(who):
+    """Pewter buttons on the back of the cuff, where the wearer sees them."""
+    s, out = HUNTERS[who]["sleeve"], []
+    tube = coat(who)
+    for k in s["buttons"]:
+        row = np.interp(k, s["lip"] - tube.rows[3:11, 0], tube.long[3:11])
+        at = lambda a, l: tube.at(np.array([[a]]), np.array([[l]]))[0, 0]
+        a = 2.25
+        p, u, v = at(a, row), at(a + .03, row) - at(a - .03, row), at(a, row + 2) - at(a, row - 2)
+        u, v = u / np.linalg.norm(u), v / np.linalg.norm(v)
+        n = np.cross(u, v)
+        n *= np.sign(n @ (p - [0, 0, p[2]]))
+        r = np.array([(0, 1), (.3, .955), (.58, .80), (.80, .55), (.95, .22), (1, -.15), (.92, -.7)])
+        t = np.linspace(0, 2 * math.pi, 15)[None, :-1]
+        rad, high = r[:, :1] * BUTTON, r[:, 1:] * ROUND
+        P = p + (rad * np.cos(t))[..., None] * u + (rad * np.sin(t))[..., None] * v + high[..., None] * n
+        uv = np.stack([STRIP / 2 + r[:, :1] * np.cos(t) * STRIP * .42, STRIP / 2 + r[:, :1] * np.sin(t) * STRIP * .42], -1)
+        m, c = P.shape[:2]
+        i, j = (q.reshape(-1) for q in np.meshgrid(np.arange(m - 1), np.arange(c), indexing="ij"))
+        q = [i * c + j, i * c + (j + 1) % c, (i + 1) * c + (j + 1) % c, (i + 1) * c + j]
+        f = np.concatenate([np.stack([q[0], q[2], q[1]], 1)[i > 0], np.stack([q[0], q[3], q[2]], 1)])
+        P = P.reshape(-1, 3)
+        side = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]])
+        if (side * (P[f].mean(1) - p)).sum() < 0:
+            f = f[:, ::-1]
+        out.append((P, normals(P, f), uv.reshape(-1, 2), f))
+    return out
+
+
 def parts(who):
     """[(what it is, the tube, its share of the sheet from v0 to v1)]"""
     kind = (HUNTERS[who]["sleeve"] or {}).get("kind")
     skin = bare(who)
     if not kind:
         return [("skin", skin, _share(who, skin))]
-    cover = shirt(who) if kind == "shirt" else knit(who)
-    cut = skin.long[-1] / (skin.long[-1] + cover.long[-1])
-    return [("skin", skin, (.003, cut - .004)), (kind, cover, (cut + .004, .997))]
+    cover = {"shirt": shirt, "knit": knit, "coat": coat}[kind](who)
+    low = STRIP if HUNTERS[who]["sleeve"].get("buttons") else 0
+    cut = low + (1 - low) * skin.long[-1] / (skin.long[-1] + cover.long[-1])
+    return [("skin", skin, (low + .003, cut - .004)), (kind, cover, (cut + .004, .997))]

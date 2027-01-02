@@ -12,6 +12,6 @@ the collection `reviews`, under the id of the skin.
 | `hunters/` | Pictures of the Hunters, cut from the renders they were approved with |
 | `assemble.py` | Puts all of it together in `build/`: see the top of the file |
 
-After a change to `content/rewards/skins.json` or to the Hunters: build the game, run `assemble.py`, and publish `items.json` and
-the new pictures again. A new skin needs
-`--stills`, and a place in `ASKED` until it is approved.
+After a change to `skins.json` or `barrels.json` in `content/rewards`, or to the Hunters: build the game, run `assemble.py`, and
+publish `items.json`, `barrels.json` and the new pictures again. A new skin needs `--stills`, and a place in `ASKED` until it is
+approved.
