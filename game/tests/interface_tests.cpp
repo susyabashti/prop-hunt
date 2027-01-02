@@ -2438,6 +2438,27 @@ void everything_earned_is_listed() {
         CHECK(finish_table()[size_t(b.look)].weapon == std::string_view(weapon_table()[size_t(b.weapon)].id) && made.insert({b.weapon, b.look}).second, "%s on %s", b.name.c_str(), b.of.c_str());
     }
     CHECK(made.size() == finish_table().size(), "%zu skins", made.size());
+
+    // A barrel's name finds all that can come out of it, and nothing else. What is in which is the owner's to change too.
+    for (const BarrelKind& barrel : barrel_kinds()) {
+        const std::vector<Belonging> in = found(belongings_of(every, hunter_kinds), {.words = barrel.name});
+        size_t wanted = 0;
+        for (const Finish& f : finish_table()) wanted += f.barrel == barrel.id;
+        for (const Glove& g : glove_table()) wanted += g.barrel == barrel.id;
+        for (const HunterKind& h : hunter_kinds) wanted += h.barrel == barrel.id;
+        CHECK(in.size() == wanted, "%zu found in %s instead of %zu", in.size(), barrel.name.c_str(), wanted);
+        for (const Belonging& b : in) {
+            const std::string_view from = b.hunter >= 0 ? std::string_view(hunter_kinds[size_t(b.hunter)].barrel) : b.weapon >= 0 ? finish_table()[size_t(b.look)].barrel : glove_table()[size_t(b.look)].barrel;
+            CHECK(from == barrel.id, "%s is not in %s", b.whole().c_str(), barrel.name.c_str());
+        }
+    }
+    // What came out of the barrel for a new level is found by that one as well.
+    const std::string level = barrel_kinds()[size_t(find_barrel("level"))].name;
+    Progress levelled;
+    levelled.items = {{"mp5", "ruby", 0.2f, 0, 100}, {"ak-47", "emerald", 0.5f, 0, 101}, {"mp5", "ruby", 0.3f, 0, 102, "level"}};
+    const std::vector<Belonging> out = found(belongings_of(levelled, hunter_kinds), {.words = level});
+    CHECK(out.size() == 1 && out[0].name == "Ruby" && out[0].count == 2, "%zu found in %s", out.size(), level.c_str());
+    CHECK(found(belongings_of(levelled, hunter_kinds), {.words = barrel_kinds()[size_t(find_barrel(finish_table()[size_t(find_finish("mp5", "ruby"))].barrel))].name}).size() >= 1, "and by its own");
 }
 
 // So that the colour alone says how rare something is.
