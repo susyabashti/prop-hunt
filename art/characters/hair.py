@@ -113,8 +113,8 @@ BROW = [(i / 8 + 0.004, 0.127, (i + 1) / 8 - 0.004, 0.248) for i in range(8)]
 LASH = [(i / 8 + 0.004, 0.002, (i + 1) / 8 - 0.004, 0.123) for i in range(8)]
 
 
-def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45, seed=4, solid=False, roots=0.03, coils=(), paler=None, waves=0, plait=False):
-    """Paint the strands. solid = the last dense lock has no gaps, for the inside of buns and puffs. coils = numbers of the dense locks that are tight curls. paler = (numbers, dark, light): dense and thin locks of another colour, for hair and a beard that differ. waves = how strongly dense and thin locks wave, 0 = straight. plait = the last dense lock is a plait, for braids. Returns RGBA, colour filled in behind the strands so edges stay clean."""
+def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45, seed=4, solid=False, roots=0.03, coils=(), paler=None, waves=0, plait=False, tips=0.0):
+    """Paint the strands. tips = over how much of its length a lock ends, so that its tip is not cut straight. solid = the last dense lock has no gaps, for the inside of buns and puffs. coils = numbers of the dense locks that are tight curls. paler = (numbers, dark, light): dense and thin locks of another colour, for hair and a beard that differ. waves = how strongly dense and thin locks wave, 0 = straight. plait = the last dense lock is a plait, for braids. Returns RGBA, colour filled in behind the strands so edges stay clean."""
     k = 3
     R = res * k
     rng = np.random.default_rng(seed)
@@ -136,6 +136,8 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
             r = np.clip(rng.normal(0, spread) if rng.random() < 0.45 else locks[j] + rng.normal(0, 0.05), -0.44, 0.44)
             pull = locks[j] * 0.35 + r * 0.65
             ln = rng.uniform(short, 1.0) if rng.random() < 0.7 else 1.0
+            if tips and ln > 1 - tips:
+                ln = 1 - tips * rng.random() ** 0.6
             s0 = rng.uniform(0, start)
             t = np.linspace(0, 1, knots)
             x = 0.5 + r * (1 - t ** 1.5) + pull * t ** 1.5 * rng.uniform(0.75, 1.05) + (b0 + rng.normal(0, bend * 0.6)) * t ** 2 + 0.012 * np.sin(t * rng.uniform(4, 9) + rng.uniform(0, 6))

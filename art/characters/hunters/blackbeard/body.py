@@ -42,7 +42,7 @@ SKIN = dict(arms=(0.72, 1.02), base="#a06b4c", like="#b98a6c", age=1.15, red=0.5
             scalp_hair=(("#1d1713", 26000, 0.80), ("#57483a", 12000, 0.60), ("#a59a8a", 3500, 0.60)))
 EYES = dict(dark="#0d1211", mid="#2c3a38", light="#5d7770", amber=0.22, white="#a39482")
 EYE_WET = 0.30
-HAIR = dict(dark="#0d0a09", light="#3a2e25", grey="#8d8275", greys=0.13, roots=0.05, waves=0.115, plait=True, paler=((3, 4, 5, 6), "#2a211a", "#7c6a55"))  # the long hair is bleached by the sun, the beard is darker
+STRANDS = dict(dark="#120d0b", light="#7b6857", grey="#b0a698", greys=0.14, wave=1.7, long=("#2e241b", "#96826b"), plait=True)  # the long hair is bleached by the sun, the beard is darker
 HAIR_ROUGH = 0.50
 END = 0.300  # how far below the eyes the long hair reaches
 BRAIDS = (  # where each braid of the beard leaves the chin (sideways), how long it is, and how far to the side it swings: metres
@@ -145,7 +145,7 @@ def long_hair(H, S, solid, eyes, n=300, seg=6, width=0.0212, seed=3, brim=0.050)
     lean = np.stack([0.02 * s, 1.0 - 2.0 * front, np.full(n, -0.3)], 1)
     length = rng.uniform(0.24, 0.40, n)
     end = eyes[2] - END + rng.uniform(-0.03, 0.075, n) + 0.02 * (1 - front)
-    C, O, L = falling(solid, p + nr * 0.0005, way, length, lay, lean, rng.uniform(0.25, 0.55, n), seed, seg, end=end, slow=0.14)
+    C, O, L = falling(solid, p + nr * 0.0005, way, length, lay, lean, rng.uniform(0.10, 0.28, n), seed, seg, end=end, slow=0.14)
     ok = (L > 0.06) & (np.abs(C[:, :, 0]).max(1) < 0.155)  # none goes over the side of a shoulder
     way = np.diff(C, axis=1)
     way /= np.linalg.norm(way, axis=2, keepdims=True) + 1e-9
@@ -164,11 +164,31 @@ def long_beard(H, S, solid, eyes, n=205, seg=5, width=0.0175, seed=15):
     p, nr, *_ = S.at(u, v)
     mid = step(0.085, 0.0, np.abs(p[:, 0]))
     way = np.stack([1.1 * p[:, 0] / 0.07, np.full(n, -0.75), np.full(n, -0.65)], 1) + nr * 0.4 + rng.normal(0, 0.10, (n, 3))
-    lay = 0.008 + 0.046 * rng.random(n) ** 0.9 * (0.55 + 0.45 * mid)
+    lay = 0.008 + 0.040 * rng.random(n) ** 0.9 * (0.55 + 0.45 * mid)
     lean = np.tile([0, -1.0, -0.2], (n, 1))
-    C, O, L = falling(solid, p + nr * 0.0005, way, rng.uniform(0.11, 0.205, n) * (0.66 + 0.34 * mid), lay, lean, rng.uniform(0.22, 0.55, n), seed, seg)
+    C, O, L = falling(solid, p + nr * 0.0005, way, rng.uniform(0.12, 0.222, n) * (0.66 + 0.34 * mid), lay, lean, rng.uniform(0.08, 0.24, n), seed, seg)
+    for _ in range(3):  # round where it bends: the waves are in the picture of the hairs
+        C[:, 1:-1] = (C[:, :-2] + 2 * C[:, 1:-1] + C[:, 2:]) / 4
     O = O + (0, -0.8, 0)
     return C, O / np.linalg.norm(O, axis=2, keepdims=True), width * rng.uniform(0.6, 1.2, n)
+
+
+def pieces(C, O, width, n, long=(0.055, 0.095), seg=2, lift=0.006, seed=16, stray=0.10):
+    """Short locks along the long ones, each beginning where another still hangs, so that their ends lie at every height as in a real long beard."""
+    rng = np.random.default_rng(seed)
+    L = np.concatenate([np.zeros((len(C), 1)), np.cumsum(np.linalg.norm(np.diff(C, axis=1), axis=2), 1)], 1)
+    i = rng.choice(len(C), n, p=L[:, -1] / L[:, -1].sum())
+    size = np.minimum(rng.uniform(*long, n), L[i, -1])
+    a = (L[i, -1] - size) * (np.arange(n) * 0.618034 % 1)
+    t = a[:, None] + size[:, None] * np.linspace(0, 1, seg + 1)
+    at = lambda Q: np.stack([np.stack([np.interp(t[j], L[k], Q[k, :, c]) for c in range(3)], 1) for j, k in enumerate(i)])
+    X, M = at(C), at(O)
+    side = np.cross(np.gradient(X, axis=1), M)
+    side /= np.maximum(np.linalg.norm(side, axis=2, keepdims=True), 1e-9)
+    f = np.linspace(0, 1, seg + 1)[None, :, None]
+    far = a / np.maximum(L[i, -1], 1e-6)
+    X = X + side * (rng.normal(0, 0.005, (n, 1, 1)) + rng.normal(0, stray, (n, 1, 1)) * size[:, None, None] * f) + M * (lift * rng.uniform(-0.6, 1, (n, 1, 1)) + 0.10 * size[:, None, None] * f ** 2 * rng.uniform(-0.5, 1.2, (n, 1, 1)))
+    return X, M, width[i] * (1 - 0.35 * far) * rng.uniform(0.75, 1.2, n)
 
 
 def braid_lines(H, solid, eyes, seg=40):
@@ -263,16 +283,23 @@ SKIN["brow"] = ("#1a1310", 0.48, BROW["arch"], BROW["thick"])
 
 def hair(H, P, N, mask, hat=None):
     """Every hair mesh of Blackbeard."""
+    import beard as b
     import hair as h
     S = h.Head(P, N, mask)
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     solid = Solid(H)
-    out = [h.ribbons("brows", *h.brows(S, n=130, length=0.0195, width=0.0042, **BROW), h.BROW, seed=1, twist=0.9),
-           h.ribbons("beard", *h.beard(S, eyes, n=250, chin=0.085, cheek=0.056, width=0.0150, thick=0.027, wave=0.34), h.DENSE[:3] + h.DENSE[:3] + h.THIN[:2] + h.DENSE[3:4], seed=5, twist=0.35, puff=0.6),
-           h.ribbons("chest", *long_beard(H, S, solid, eyes), h.DENSE[:3] + h.DENSE[:3] + h.THIN[:3] + h.DENSE[3:4], seed=6, twist=0.35, taper=0.65, puff=0.6),
-           h.ribbons("moustache", *h.moustache(S, n=170, length=0.036, half=0.072, width=0.0060, thick=0.012, droop=1.5), h.DENSE[:2] + h.THIN[:3] + h.THIN[:3], seed=2, twist=0.45),
-           h.ribbons("hair", *long_hair(H, S, solid, eyes), h.DENSE[2:7] + h.DENSE[3:7] + h.THIN[3:7], seed=3, twist=0.28, taper=0.55, puff=0.65),
-           h.ribbons("lashes", *h.lashes(H, n=14), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]
+    lock, wisp = b.LOCK[:3], b.WISP[:5]
+    mine = lambda layers: [(C, N, w, {id(b.LOCK): lock, id(b.WISP): wisp}.get(id(c), c)) for C, N, w, c in layers]
+    C, O, w = long_beard(H, S, solid, eyes, seg=12)
+    coat = np.arange(0, len(C), 2)
+    out = [h.ribbons("brows", *h.brows(S, n=96, length=0.0195, width=0.0054, **BROW), b.SHORT, seed=1, twist=0.9),
+           *b.ribbons("beard", mine(b.full(S, eyes, n=(160, 235, 180, 100), chin=0.075, cheek=0.046, thick=0.024, width=(0.0170, 0.0120, 0.0095, 0.0065), stray=1.3)), seed=5),
+           h.ribbons("chest", C[coat][:, ::3], O[coat][:, ::3], w[coat] * 1.15, b.UNDER, seed=6, twist=0.35, taper=0.45, puff=0.8),
+           h.ribbons("chest locks", *pieces(C, O, w, 350), lock, seed=7, twist=0.40, taper=0.2, puff=0.9),
+           h.ribbons("chest wisps", *pieces(C, O, w * 0.85, 180, (0.05, 0.11), lift=0.010, seed=17, stray=0.22), wisp, seed=8, twist=0.6, taper=0.1, puff=0.9),
+           *b.ribbons("moustache", mine(b.moustache(S, n=(110, 145, 105, 55), length=0.034, half=0.072, droop=1.5, thick=0.0060, width=(0.0072, 0.0066, 0.0066, 0.0050))), seed=20),
+           h.ribbons("hair", *long_hair(H, S, solid, eyes, n=274), b.LONG + b.LONG + b.LONG_WISP[:2], seed=3, twist=0.28, taper=0.35, puff=0.75),
+           h.ribbons("lashes", *h.lashes(H, n=9), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]
     rng = np.random.default_rng(9)
     for i, (C, O) in enumerate(braid_lines(H, solid, eyes)):
         V, M, F, UV = braid(C, O)
@@ -281,8 +308,8 @@ def hair(H, P, N, mask, hat=None):
         out.append(q)
         tip, d = C[-1], C[-1] - C[-4]  # a tuft where the plait ends
         d /= np.linalg.norm(d)
-        t = np.linspace(0, 1, 4)[None, :, None]
-        way = d + rng.normal(0, 0.16, (5, 3))
-        K = tip - d * 0.006 + rng.normal(0, 0.0016, (5, 3))[:, None] + way[:, None] * t * 0.042 * rng.uniform(0.7, 1.1, (5, 1, 1))
-        out.append(h.ribbons(f"tuft{i}", K, np.repeat(np.tile(O[-1], (5, 1))[:, None], 4, 1), np.full(5, 0.013), h.DENSE[:7], seed=20 + i, twist=1.2, puff=0.6))
+        t = np.linspace(0, 1, 3)[None, :, None]
+        way = d + rng.normal(0, 0.16, (8, 3))
+        K = tip - d * 0.006 + rng.normal(0, 0.0016, (8, 3))[:, None] + way[:, None] * t * 0.042 * rng.uniform(0.7, 1.1, (8, 1, 1))
+        out.append(h.ribbons(f"tuft{i}", K, np.repeat(np.tile(O[-1], (8, 1))[:, None], 3, 1), np.full(8, 0.012), lock + wisp[:1], seed=20 + i, twist=1.2, taper=0.2, puff=0.7))
     return out

@@ -13,6 +13,7 @@ source file.
 | `build.py` | Puts a Hunter together and writes the game file |
 | `girth.py` | Measures a body with a tape, and makes one to given sizes |
 | `human.py`, `head.py`, `face.py`, `hair.py`, `skinpaint.py` | The person: body shape, head, teeth and expressions, hair, skin |
+| `beard.py` | Beards, moustaches and brows out of single hairs, and the picture of those hairs |
 | `cloth.py`, `pbd.py`, `fit.py`, `shapes.py`, `sew.py` | The clothes: patterns, a small cloth solver, boots, hats and small parts |
 | `tailor.py`, `gear.py`, `fingers.py` | Clothes any Hunter can wear: shirt, collar, trousers, vest and shoes; belts, pouches, straps, chains and laces; gloves with and without fingers |
 | `shell.py` | Masks and knitted hoods: a flat pattern with holes, laid round the head |
@@ -208,6 +209,13 @@ walking crouched and checked against film of Call of Duty and of people with rif
 - Gloves are a mesh and a material of their own, so glove skins can replace them.
 - Seven expressions: blink, happy, angry, surprised, suspicious, laugh and talk. All rest at 0 unless a clip
   uses them.
+- New hair is made with `beard.py`. Put `STRANDS = dict(dark=…, light=…, grey=…, greys=…)` into `body.py` instead of `HAIR`, and take
+  the cells `b.UNDER`, `b.LOCK`, `b.WISP` and `b.SHORT`. `b.full()` and `b.moustache()` return four layers each: a dark soft coat, locks,
+  a few lighter hairs that cross them, and short ones alone on the skin at the rim. `hunters/sniper/body.py` shows it. Three things make
+  it look like hair and not like strips of paper: hairs 0.3 mm wide on the sheet, each with its own colour, bend and end; roots at even
+  distances (`b.even()`); and a relief, so that each hair catches the light by itself. Use two segments per lock: the bend is in the picture.
+  A long or braided beard hangs its own locks on the chin and can use the same cells: see `hunters/blackbeard/body.py`, where `pieces()` cuts the long locks
+  into short ones that end at every height. `STRANDS` takes `long=` for long hair of another colour and `plait=True` for braids. Stubble is painted on the skin.
 - Hair is cut out by its alpha (`MASK`), and clothes are drawn on both sides.
 - No light is painted into the colours. Shade in the folds is stored on its own, in the red channel of the
   `orm` picture, and never goes below about 0.3.
