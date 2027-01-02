@@ -173,7 +173,7 @@ def flesh(P):
                 mott=noise(P, 38, 31, 4, 0.6), mot2=noise(P, 140, 32, 3, 0.6), spots=(a1, r1), dots=(a2, r2))
 
 
-def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None):
+def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0, soot=0.0, beard_hair=None, shaven=None):
     S = Sheet(P, N, mask)
     u, w = S.u, S.w
     R = S.res
@@ -238,6 +238,14 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     tint("#8a4a3a", 0.30 * pore * oily, True)
     tint(folds, np.clip(wr * 0.75, 0, 0.55), True)
     tint("#e2b79e", 0.55 * scar, True)
+    if grime:  # a life outdoors: hollow, dark eyes and cheeks, burnt patches, and dirt that no longer comes off
+        patch = step(-0.5, 1.1, noise(P, 45, 88, 4, 0.6))
+        tint("#8a2f20", grime * 0.42 * patch * np.clip(0.8 * nose + 0.9 * cheek + 0.5 * forehead, 0, 1))
+        tint("#3a1c15", grime * np.clip(0.62 * socket + 0.45 * S.spot(0.445, 0.150, 0.060, 0.060) + 0.35 * step(0.10, 0.17, w) * step(0.30, 0.20, u), 0, 1) * (0.75 + 0.25 * mott) * (1 - 0.3 * lid))
+        tint("#3b241a", grime * 0.24 * step(-0.2, 1.5, noise(P, 130, 89, 5, 0.7)))
+    if soot:  # smoke that settled round the eyes, thickest along the lids
+        near = S.spot(EYE_U, EYE_V, 0.030, 0.050)
+        tint("#170d0b", soot * np.clip(0.72 * near ** 1.5 + 0.30 * socket, 0, 0.85) * (0.85 + 0.15 * mott))
     if brow:  # short hairs too fine for cards, under the brows: colour, how much, line of the brow as in hair.brows(), and its half width along it
         col, much, arch, thick = brow
         b = np.array(arch)
@@ -269,11 +277,33 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     tint("#7a3a38", 0.65 * lip * np.exp(-((u - LIP_U) / 0.007) ** 2))
     if white:  # the skin under a full beard is hardly seen
         thick = blur(beard_area(S, eyes).astype(np.float32), 3) * step(0.9, 1.15, from_ear(P, eyes))
-        tint(white, 0.72 * thick * (0.85 + 0.15 * mott))
-        for sd, (col, n, k) in enumerate(scalp_hair, 51):
-            t = strands(S, thick, n, 0.014, sd, (0, -0.1, -1))
+        low = 1.0
+        if beard_hair:  # a grey beard under brown hair has its own colours, which change in front of the ear. The skin under the moustache gets them too
+            low = step(eyes[2] - 0.030, eyes[2] - 0.075, P[..., 2])
+            thick = np.maximum(thick, blur((step(0.418, 0.436, u) * step(0.078, 0.062, w) * step(0.485, 0.470, u) * (1 - lip)).astype(np.float32), 3))
+            tint(scalp or white, 0.60 * thick * (1 - low))
+        tint(white, 0.72 * thick * low * (0.85 + 0.15 * mott))
+        for these, where_ in ((beard_hair or scalp_hair, low), (scalp_hair if beard_hair else (), 1 - low)):
+            for sd, (col, n, k) in enumerate(these, 51):
+                t = strands(S, thick, n, 0.014, sd, (0, -0.1, -1)) * where_
+                tint(col, k * t)
+                h += 0.05 * t
+    if shaven:  # beard and moustache of one length, cut down to the skin: colour of the skin there, how strong, and (colour, how many, how strong, metres, on the chin more) for each kind of hair, then (how many, how strong, metres) for the single hairs that stray over cheeks and neck
+        col, much, kinds, (few, strong, length) = shaven
+        fade = lambda x, k: blur(x.astype(np.float32), k * R / 1024)
+        grown = np.maximum(beard_area(S, eyes) * step(0.9, 1.15, from_ear(P, eyes)), tache_area(S, up)) * (1 - lip)
+        grown = np.minimum(fade(grown, 7), 1) * (1 - step(0.2, 0.6, lip))
+        chin = fade(step(0.580, 0.630, u) * step(0.085, 0.040, w), 8)
+        tint(col, much * grown * (0.85 + 0.15 * mott))
+        sides = np.stack([np.sign(P[..., 0]) * np.interp(w, [0, 0.02, 0.06, 0.09], [0.15, 0.50, 0.60, 0.20]) * step(0.58, 0.50, u), 0 * w, np.full(w.shape, -1.0)], -1)
+        for sd, (col, n, k, metres, more) in enumerate(kinds, 71):
+            t = strands(S, grown ** 1.3 * (1 - more + more * chin), n, metres, sd, sides, 0.35, seg=2)
             tint(col, k * t)
             h += 0.05 * t
+        around = fade(np.maximum(grown, 0.9 * step(0.670, 0.700, u) * step(0.800, 0.730, u) * step(0.200, 0.140, w)), 26) * (1 - lip) * (1 - ear)  # also down the throat
+        t = strands(S, np.clip(around * (1 - grown), 0, 1), few, length, 79, sides, 0.45, seg=2)
+        tint(kinds[0][0], strong * t)
+        h += 0.05 * t
     # beard shadow and stubble
     if stubble:
         dens = beard * (0.75 + 0.25 * np.clip(mott, -1, 1))
@@ -307,6 +337,18 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     return dict(color=C, rough=np.clip(rough, 0.25, 0.8).astype(np.float32), height=(h * mm).astype(np.float32), beard=beard, lip=lip, ear=ear, S=S, wr=wr)
 
 
+
+
+def tache_area(S, up=None):
+    """Where a moustache grows (1): from under the nose to the edge of the lip, and round the corners of the mouth down to the beard."""
+    u, w = S.u, S.w
+    if up is None:
+        up = 0.470 + 0.034 * np.clip(w / 0.0575, 0, 1.4) ** 2.2
+    ragged = noise(S.P, 240, 79, 2) * 0.004
+    top = np.interp(w, [0, 0.012, 0.035, 0.060, 0.082], [0.422, 0.418, 0.420, 0.436, 0.470])
+    over = step(top - 0.004, top + 0.008, u + ragged) * step(up + 0.001, up - 0.004, u)
+    corner = step(0.058, 0.066, w) * step(0.455, 0.475, u + ragged) * step(0.575, 0.555, u)
+    return (np.maximum(over, corner) * step(0.092, 0.078, w + ragged) * (1 - 0.20 * step(0.005, 0.0, w)) * S.mask).astype(np.float32)
 
 
 def beard_area(S, eyes=None):

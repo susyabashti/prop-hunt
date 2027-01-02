@@ -23,7 +23,7 @@ six glove skins, the Hunters' arms, and four wear tiers.
 | `hands/arm.py`, `hands/drape.py` | The Hunters' forearms and sleeves. Their folds come from a small cloth simulation |
 | `hands/worn.py` | What they wear on their wrists: a watch and a bracelet, shape and paint |
 | `hands/ink/` | Their tattoos, white on black, drawn by `ink.py` of each Hunter in `art/characters/hunters/` |
-| `hands/arm_paint.py`, `hands/build_arms.py` | Paints skin, cotton, denim and knit, and writes the arm files |
+| `hands/arm_paint.py`, `hands/build_arms.py` | Paints skin, cotton, denim, knit, leather and herringbone wool, and writes the arm files |
 | `build.py` | Makes the weapon `.glb` files and bakes their masks |
 | `grasp.py`, `grips.py` | Fit the hands to each weapon. Results: `roster/grips.json` |
 | `clips.py` | Bakes the animations |

@@ -117,11 +117,12 @@ class Under:
         return best
 
 
-def collar(edge, under, neck, wide=0.058, point=0.082, start=0.12, stand=0.026, lean=38, lift=0.0045, nu=110, nv=16, seed=0):
+def collar(edge, under, neck, wide=0.058, point=0.082, start=0.12, stand=0.026, lean=38, lift=0.0045, nu=110, nv=16, seed=0, ring=True):
     """A turned-down collar along the neckline `edge` (points in order, from the front, once round the neck, back to the front).
     wide = its width at the back, point = at its two points, start = where along the edge it begins, stand = how high it rises at the back, lean = how far the points swing to the front.
+    ring = False when the neckline is open in front, as on a coat worn unbuttoned, so that nothing crosses the gap.
     Returns points, faces and, for each point, its place along (0 to 1) and across (0 at the neckline)."""
-    E = np.concatenate([edge, edge[:1]])
+    E = np.concatenate([edge, edge[:1]]) if ring else np.array(edge, float)
     for _ in range(6):
         E[1:-1] = (E[:-2] + 2 * E[1:-1] + E[2:]) / 4
     L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(E, axis=0), axis=1))]
@@ -221,9 +222,9 @@ def shoes(H, ease=0.0045, tall=0.205):
     return dict(x=np.concatenate(P), F=np.concatenate(F), kind=np.concatenate(K), side=np.concatenate(S))
 
 
-def trousers(H, B, body, bodies, feet=None, name="trousers", top=0.035, count=7200, ease=(0.010, 0.028, 0.012), folds=(0.026, 0.050), drop=0.042, slant=0.018, seed=52):
+def trousers(H, B, body, bodies, feet=None, name="trousers", top=0.035, count=7200, ease=(0.010, 0.028, 0.012), folds=(0.026, 0.050), drop=0.042, slant=0.018, seed=52, leg=(0.075, 0.077, 0.081)):
     """Trousers with straight legs that fall on the shoe. ease = room at the hips, more on the legs, more from the knee down. top = how far above the hips they reach.
-    drop = how much longer than the ankle, slant = how much lower the hem is at the heel. feet = the shoes they fall on."""
+    drop = how much longer than the ankle, slant = how much lower the hem is at the heel. leg = half the width of a leg at the hem, on the calf and at the knee. feet = the shoes they fall on."""
     names = skel.weights()[1]
     n = {k: i for i, k in enumerate(names)}
     w, knee, foot = B["pelvis"][1], B["calf_l"][1][2], B["foot_l"][1]
@@ -242,7 +243,7 @@ def trousers(H, B, body, bodies, feet=None, name="trousers", top=0.035, count=72
         J = np.array([B["foot_" + ("l" if k > 0 else "r")][1], B["calf_" + ("l" if k > 0 else "r")][1]])
         cx, cy = (np.interp(y[m, 2], J[:, 2], J[:, q]) for q in (0, 1))
         r = np.hypot(y[m, 0] - cx, y[m, 1] - cy - 0.010)
-        want = np.interp(y[m, 2], [0.09, 0.30, knee], [0.075, 0.077, 0.081])
+        want = np.interp(y[m, 2], [0.09, 0.30, knee], leg)
         f = 1 + (np.maximum(want / r, 1) - 1) * step(knee + 0.02, knee - 0.10, y[m, 2])
         y[m, 0], y[m, 1] = cx + (y[m, 0] - cx) * f, cy + 0.010 + (y[m, 1] - cy - 0.010) * f
     y = c.clear(c.relax(y, F, 12, 0.5), body, 0.004)

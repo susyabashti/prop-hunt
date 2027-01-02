@@ -5,6 +5,7 @@ from PIL import Image, ImageDraw
 from scipy.spatial import cKDTree
 
 import skinpaint
+import tex
 
 
 class Head:
@@ -106,13 +107,15 @@ def both(C, Nm, width):
 # atlas: a 4 x 2 grid of dense locks on top, thin locks, brow hairs and lashes below
 DENSE = [(i / 8 + 0.004, 0.502, (i + 1) / 8 - 0.004, 0.998) for i in range(8)]
 SOLID = DENSE[7]
+PLAITS = 12  # pairs of locks in the painted plait, atlas(plait=True)
 THIN = [(i / 8 + 0.004, 0.252, (i + 1) / 8 - 0.004, 0.498) for i in range(8)]
 BROW = [(i / 8 + 0.004, 0.127, (i + 1) / 8 - 0.004, 0.248) for i in range(8)]
 LASH = [(i / 8 + 0.004, 0.002, (i + 1) / 8 - 0.004, 0.123) for i in range(8)]
 
 
-def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45, seed=4, solid=False, roots=0.03, coils=()):
-    """Paint the strands. solid = the last dense lock has no gaps, for the inside of buns and puffs. coils = numbers of the dense locks that are tight curls. Returns RGBA, colour filled in behind the strands so edges stay clean."""
+def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45, seed=4, solid=False, roots=0.03, coils=(), paler=None, waves=0, plait=False, strands=None, clump=0.0):
+    """Paint the strands. solid = the last dense lock has no gaps, for the inside of buns and puffs. coils = numbers of the dense locks that are tight curls. paler = (numbers, dark, light): dense and thin locks of another colour, for hair and a beard that differ. waves = how strongly dense and thin locks wave, 0 = straight. plait = the last dense lock is a plait, for braids.
+    strands = (how many, how wide) for each dense and each thin lock, 16 pairs: few and wide strands stay single hairs from a few steps away, many fine ones close into a flat strip. clump = how far the dense locks come together in a point (1). Returns RGBA, colour filled in behind the strands so edges stay clean."""
     k = 3
     R = res * k
     rng = np.random.default_rng(seed)
@@ -121,26 +124,30 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
     Q = Image.new("L", (R, R), 0)
     da, dg, dq = ImageDraw.Draw(A), ImageDraw.Draw(G), ImageDraw.Draw(Q)
 
-    def cell(c, n, w0, bend, spread, start=0.0, short=0.45, soft=1.0):
+    def cell(c, n, w0, bend, spread, start=0.0, short=0.45, soft=1.0, wave=0.0, point=0.0):
         x0, x1, y0, y1 = c[0] * R, c[2] * R, (1 - c[3]) * R, (1 - c[1]) * R
         W, Hh = x1 - x0, y1 - y0
-        b0 = rng.normal(0, bend)
+        b0, knots = rng.normal(0, bend), 40 if wave else 14
         locks = rng.uniform(-0.40, 0.40, max(3, n // 16))
         tone = rng.normal(0, 16, len(locks))
+        if wave:
+            bow = rng.uniform(0, 6.28, len(locks)), rng.uniform(15, 27, len(locks))
         for _ in range(n):
             j = rng.integers(len(locks))
             r = np.clip(rng.normal(0, spread) if rng.random() < 0.45 else locks[j] + rng.normal(0, 0.05), -0.44, 0.44)
-            pull = locks[j] * 0.35 + r * 0.65
+            pull = (locks[j] * 0.35 + r * 0.65) * (1 - point)
             ln = rng.uniform(short, 1.0) if rng.random() < 0.7 else 1.0
             s0 = rng.uniform(0, start)
-            t = np.linspace(0, 1, 14)
+            t = np.linspace(0, 1, knots)
             x = 0.5 + r * (1 - t ** 1.5) + pull * t ** 1.5 * rng.uniform(0.75, 1.05) + (b0 + rng.normal(0, bend * 0.6)) * t ** 2 + 0.012 * np.sin(t * rng.uniform(4, 9) + rng.uniform(0, 6))
             y = s0 + t * (ln - s0)
+            if wave:
+                x = x + wave * np.clip(t * 4, 0, 1) * (np.sin(bow[0][j] + y * bow[1][j] + rng.normal(0, 0.5)) + 0.4 * np.sin(y * rng.uniform(30, 55) + rng.uniform(0, 6)))
             X, Y = x0 + np.clip(x, 0.02, 0.98) * W, y0 + y * Hh * 0.985
             g = int(np.clip(rng.normal(128 + tone[j], 30), 20, 245))
             q = 255 if rng.random() < greys else 0
-            for i in range(13):
-                w = max(1, int(round(w0 * k * (1 - 0.75 * t[i] ** 1.5))))
+            for i in range(knots - 1):
+                w = max(1, int(round(w0 * k * (1 - 0.75 * t[i] ** 1.5) * (min(1, 0.35 + 6 * t[i]) if strands else 1))))
                 p = [(X[i], Y[i]), (X[i + 1], Y[i + 1])]
                 da.line(p, fill=int(255 * soft), width=w)
                 dg.line(p, fill=g, width=w)
@@ -166,9 +173,9 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
                 dg.line(p, fill=int(np.clip(g + 46 * near, 5, 250)), width=w)
                 dq.line(p, fill=q, width=w)
     for i, c in enumerate(DENSE):
-        coil(c) if i in coils else cell(c, 170, 1.15, 0.04, 0.21, roots, 0.45)
-    for c in THIN:
-        cell(c, 48, 1.05, 0.06, 0.21, 0.12, 0.35)
+        coil(c) if i in coils else cell(c, *(strands[i] if strands else (170, 1.15)), 0.04, 0.21, roots, 0.45, wave=waves, point=clump)
+    for i, c in enumerate(THIN):
+        cell(c, *(strands[8 + i] if strands else (48, 1.05)), 0.06, 0.21, max(0.12, roots), 0.35, wave=0.4 * waves if strands else waves)
     for c in BROW:
         cell(c, 15, 1.5, 0.05, 0.20, 0.15, 0.6)
     for i, c in enumerate(LASH):
@@ -178,17 +185,35 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
     c = lambda h: skinpaint.rgb(h).astype(np.float32)
     t = np.clip((g - 0.5) * 1.9 + 0.5, 0, 1)[..., None]
     col = c(dark) * (1 - t) + c(light) * t
+    mean = np.broadcast_to(c(dark) * 0.5 + c(light) * 0.5, col.shape)
+    if paler:
+        here = np.zeros((res, res, 1), bool)
+        for i in paler[0]:
+            x0, x1 = (int(round(q * res / 8)) for q in (i, i + 1))
+            here[:res * 3 // 4, x0:x1] = True  # both rows of this number
+        col, mean = np.where(here, c(paler[1]) * (1 - t) + c(paler[2]) * t, col), np.where(here, c(paler[1]) * 0.5 + c(paler[2]) * 0.5, mean)
     k_ = np.clip(q / np.maximum(a, 0.05), 0, 1)[..., None]
     col = col * (1 - k_) + c(grey) * (0.70 + 0.30 * t) * k_
     # lashes are always dark
     low = np.arange(res)[:, None, None] > res * 0.875
     col = np.where(low, c("#1c120c") * (0.8 + 0.4 * t), col)
-    mean = np.where(low, c("#1c120c"), c(dark) * 0.5 + c(light) * 0.5)
+    mean = np.where(low, c("#1c120c"), mean)
     f = np.clip(a * 1.6, 0, 1)[..., None]
     col = col * f + mean * (1 - f)
     for i in coils:  # deep inside a puff it is dark
         x0, x1, y0, y1 = (int(round(q * res)) for q in (DENSE[i][0], DENSE[i][2], 1 - DENSE[i][3], 1 - DENSE[i][1]))
         col[y0:y1, x0:x1] *= np.interp(np.linspace(0, 1, y1 - y0), [0, 0.35, 0.8], [0.30, 0.55, 1])[:, None, None]
+    if plait:
+        x0, x1, y0, y1 = (int(round(q * res)) for q in (SOLID[0], SOLID[2], 1 - SOLID[3], 1 - SOLID[1]))
+        u = np.linspace(-1, 1, x1 - x0)[None].repeat(y1 - y0, 0)
+        v = np.linspace(0, PLAITS, y1 - y0)[:, None]
+        p = v + np.where(u < 0, 0.0, 0.5) + 0.62 * (1 - np.abs(u)) ** 1.3 + 0.10 * u * np.sin(np.pi * np.abs(u))  # each lock comes from the outside and dives under in the middle
+        f, lock = np.mod(p, 1), np.floor(p) + 50 * (u < 0)
+        hairs = tex.noise(np.stack([f * 5.5 + lock * 7.3, np.abs(u) * 0.7 + lock, 0 * f], -1).reshape(1, -1, 3), 2.2, seed + 70, 3)[0].reshape(f.shape)
+        high = np.sin(np.pi * f) ** 0.7
+        m = np.clip(0.16 + 0.60 * high + 0.34 * hairs * high, 0, 1)[..., None]
+        col[y0:y1, x0:x1] = (c(dark) * (1 - m) + c(light) * 1.25 * m) * (0.18 + 0.90 * high[..., None])
+        a[y0:y1, x0:x1] = 1
     if solid:
         c0 = SOLID
         a[int((1 - c0[3]) * res):int((1 - c0[1]) * res), int(c0[0] * res):int(c0[2] * res)] = 1
@@ -260,7 +285,7 @@ def moustache(H, n=330, length=0.030, seed=2, top=0.418, low=0.470, half=0.066, 
     return [np.concatenate(q) for q in zip(*out)]
 
 
-def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0.013, wave=0.10, area=None):
+def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0.013, wave=0.10, area=None, seg=4):
     """A full beard: long under the chin, shorter toward the ears, hanging clear of the neck. chin, cheek = lengths in metres.
     area = a function of the head's sheet that says where, to grow the beard in parts."""
     S = skinpaint.Sheet(H.P, H.N, H.mask)
@@ -281,7 +306,7 @@ def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0
     L = L * (0.40 + 0.60 * full)
     width = width * (0.55 + 0.45 * full)
     lay = thick * (0.35 + 0.65 * rng.random(n)) * (0.28 + 0.72 * front) * (0.45 + 0.55 * full)
-    C, Nm = grow(H, u, v, d, L, 4, 0.55, 0.45, lay + 0.0015, curl=wave, seed=seed, jitter=0.09, stiff=0.8)
+    C, Nm = grow(H, u, v, d, L, seg, 0.55, 0.45, lay + 0.0015, curl=wave, seed=seed, jitter=0.09, stiff=0.8)
     Nm = Nm + np.array([0, -0.35, 0]) * np.linspace(0, 1, Nm.shape[1])[None, :, None]  # the loose ends face forward
     ok = (skinpaint.from_ear(C, eyes) > 1.10).all(1)
     return C[ok], (Nm / np.linalg.norm(Nm, axis=2, keepdims=True))[ok], (width * (0.60 + 0.40 * front) * rng.uniform(0.7, 1.2, n))[ok]

@@ -368,7 +368,222 @@ def knit(sheet, who):
     return finish(sheet, col, H, np.full(z.shape, .94) - .03 * low, ao)
 
 
-PAINT = {"shirt": shirt, "knit": knit}
+def coat(sheet, who):
+    """Black leather after years at sea: brown where it rubs, grey with salt, cracked where it bends, and laced by hand."""
+    v = arm.HUNTERS[who]["sleeve"]
+    s, z, g = sheet.s, sheet.z, sheet.t * sheet.round
+    lip, edge, end = (float(sheet.tube.long[k]) for k in (3, 12, 15))  # the cuff turns at the lip, its raw edge, and where the sleeve begins
+    cuff, inside, sleeve = (s >= lip) & (s < edge), s < lip, s > end
+    black, worn = linear(v["color"]), linear(v["worn"])
+    # the grain of cowhide: small pebbles with furrows between, larger where the skin was loose, and a few long wrinkles
+    a1, a2 = sheet.cells(1.5, 51)
+    b1, b2 = sheet.cells(3.6, 52)
+    furrow, wide = ease(.26, .0, a2 - a1), ease(.20, .0, b2 - b1 + .3 * (sheet.noise(2.1, 53) - .5))
+    big, mid, small = sheet.noise(36, 54), sheet.noise(12, 55), sheet.noise(4, 56)
+    H = -.13 * furrow - .15 * wide * ease(.3, .7, mid) + .05 * (small - .5) + .30 * (mid - .5)
+    col = np.broadcast_to(black, (*z.shape, 3)) * (.80 + .45 * big)[..., None]
+    col = mix(col, linear("#4b3526"), .20 * ease(.48, .85, mid * .6 + big * .4))
+    # worn brown: along the edges, on the folds, and in scuffs
+    fold = sheet.fold - gaussian_filter(sheet.fold, (40, 60), mode=("nearest", "wrap"))
+    rub = .42 * ease(.5, 3.2, fold) * sleeve * (.35 + .65 * mid)
+    rub = np.maximum(rub, .85 * ease(7, 0, np.abs(s - edge)) * (.35 + .65 * small))
+    rub = np.maximum(rub, .60 * ease(6, 0, np.abs(s - lip - 1)) * (.35 + .65 * small))
+    rub = np.maximum(rub, .50 * ease(.70, .88, sheet.noise(21, 57)) * ease(.35, .7, small))
+    grain = 1 - .55 * furrow - .35 * wide                     # only the tops of the grain rub off
+    col = mix(col, worn, np.clip(rub * grain, 0, 1) * .62)
+    scratch = sheet.strokes(ease(.4, .7, mid), 420, 13, 1.2, 58, 1.4, .1, 1)
+    col, H = mix(col, worn * 1.25, scratch * .30), H - .05 * scratch
+    salt = ease(.58, .80, .6 * sheet.noise(17, 59) + .4 * small) * ease(.25, .8, sheet.noise(44, 60))
+    col = mix(col, linear("#8d8577"), .16 * salt * (.4 + .6 * np.maximum(furrow, wide)))
+    # cracks across the folds
+    crease = ease(.6, 2.6, -fold) * sleeve
+    c1, c2 = sheet.cells(5.0, 61)
+    crack = ease(.10, .0, c2 - c1) * (.25 + .75 * crease) * ease(.45, .8, mid)
+    col, H = mix(col, linear("#5d4a39"), .5 * crack), H - .16 * crack
+    col = col * (1 - .22 * crease)[..., None]
+    # the seam of the sleeve, along the little finger, sewn on both sides
+    off = ((sheet.t - .30 + .5) % 1 - .5) * sheet.round + 1.5 * np.sin(z / 50)
+    H += .55 * ease(-4.6, -3.9, off) * ease(1.0, .2, off) * sleeve
+    sewn = np.maximum(stitches(sheet, off + 2.9, s, 3.4, .50), stitches(sheet, off - 2.4, s, 3.4, .50)) * sleeve
+    holes = (bump(off + 2.9, .9) + bump(off - 2.4, .9)) * sleeve
+    H += .30 * sewn - .16 * holes
+    col = mix(col, linear("#8d744f") * .8, np.clip(sewn, 0, 1) * .8)
+    # rawhide whipped round the edge of the cuff: a stitch every 17 mm, slanting a little, with a hole at both ends
+    d, count = s - (edge - 11.5), round(float(sheet.round[int(np.abs(s[:, 0] - edge + 11.5).argmin()), 0]) / 15.5)
+    turn = sheet.t * count
+    rng = np.random.default_rng(62)
+    which, across = np.floor(turn).astype(int) % count, ((turn % 1) - .5) * sheet.round / count
+    lean, slip, long = rng.normal(.10, .09, count)[which], rng.normal(0, .7, count)[which], rng.uniform(3.4, 4.5, count)[which]
+    there = np.ones(count)
+    there[[3, count - 6]] = 0                                 # two have worn through
+    x = across - slip - lean * d
+    on = ease(1.45, 1.05, np.abs(x)) * ease(long, long - .7, np.abs(d)) * there[which] * cuff
+    hole = np.exp(-((x / 1.25) ** 2 + ((np.abs(d) - long) / 1.1) ** 2)) * cuff
+    dip = np.exp(-(x / 3.2) ** 2) * ease(long + 3, long, np.abs(d)) * cuff
+    H += -.35 * dip * there[which] - 1.0 * hole * (1 - on)
+    H += on * (1.25 * np.sqrt(np.clip(1 - (x / 1.5) ** 2, 0, 1)) * np.clip(1 - (d / (long + .5)) ** 4, 0, 1) + .12 * (sheet.noise(.9, 63) - .5))
+    col = col * (1 - .75 * hole * (1 - on))[..., None] * (1 - .25 * dip * (1 - on))[..., None]
+    col = mix(col, linear(v["thong"]) * (.62 + .5 * small + .15 * sheet.noise(1.1, 64))[..., None], on * .96)
+    # the raw edge of thick leather shows its brown inside
+    raw = ease(1.9, .9, np.abs(s - edge))
+    col = mix(col, linear("#5a432f") * (.7 + .5 * small)[..., None], .75 * raw)
+    rough = .56 + .10 * furrow + .08 * wide + .14 * np.clip(rub, 0, 1) + .10 * salt - .06 * ease(.5, .9, big)
+    rough = mix(mix(rough[..., None], .74, on), .88, .8 * raw)[..., 0]
+    # the lining of the cuff's far side and of the opening: rough flesh side, in shade
+    back = inside | ((s >= edge) & (s <= end))
+    col = np.where(back[..., None], linear("#3a2c21") * (.7 + .5 * mid)[..., None], col)
+    rough = np.where(back, .92, rough)
+    ao = np.ones(z.shape)
+    ao[inside] = .25 + .45 * ease(0, lip, s)[inside]
+    ao[(s >= edge) & (s <= end)] = .35
+    ao *= 1 - .72 * np.exp(-np.clip(v["lip"] - v["cuff"] - z, 0, None) / 7.0) * sleeve
+    ao[sleeve & (z > v["lip"] - v["cuff"])] = .22
+    return finish(sheet, col, H, np.clip(rough, .3, .95), ao * (1 - .35 * hole * (1 - on)))
+
+
+def pewter(size):
+    """The buttons: cast, dented and dull grey, dark round the rim. The lowest strip of the sheet."""
+    n = int(round(arm.STRIP * size))
+    y, x = (np.mgrid[0:n, 0:n] + .5) / n * 2 - 1
+    r = np.hypot(x, y) / .84
+    q = np.stack([x.ravel() * 8, y.ravel() * 8, 0 * x.ravel()], 1)
+    dents, fine = noise(q + 5, 3.0).reshape(n, n), noise(q + 40, .7).reshape(n, n)
+    dark = np.clip(ease(.72, 1.0, r) * .75 + .5 * ease(.55, .8, fine) * ease(.4, .7, dents), 0, 1)
+    col = mix(np.broadcast_to(linear("#a9a69d"), (n, n, 3)) * (.85 + .25 * dents)[..., None], linear("#35322e"), dark)
+    h = .55 * dents + .06 * fine
+    gy, gx = np.gradient(h, 2 * arm.BUTTON / .84 / n)
+    slope = np.stack([-gx, -gy, np.ones_like(gx)], -1)
+    out = []
+    for q, flat in zip((col, slope / np.linalg.norm(slope, axis=-1, keepdims=True), np.stack([1 - .4 * dark, .36 + .25 * dark + .1 * fine, np.ones_like(r)], -1)), ((.02,) * 3, (0, 0, 1), (1, .5, 1))):
+        strip = np.ones((n, size, 3)) * flat
+        strip[:, :n] = q
+        out.append(strip)
+    return as_bytes(*out)
+
+
+def overcoat(sheet, who):
+    """Heavy charcoal wool, woven in herringbone: dark threads along the sleeve and paler ones across, which step sideways by
+    one each time and turn back after twenty-four. The same cloth as on the Hunter's model, see "herringbone" in art/fabrics."""
+    v = arm.HUNTERS[who]["sleeve"]
+    s, z = sheet.s, sheet.z
+    lip = float(sheet.tube.long[3])
+    lining = s < lip
+    # none runs perfectly straight
+    columns = 2 * round(float(sheet.round[sheet.h // 2, 0]) / 40)
+    across = sheet.t * columns * 24 + .30 * (sheet.noise(7, 72) - .5) + .9 * (sheet.noise(40, 73) - .5) * np.sin(sheet.t * math.pi) ** 2
+    along = s * 1.2 + .30 * (sheet.noise(7, 74) - .5) + 1.6 * (sheet.noise(34, 75) - .5)
+    i, j = np.floor(across).astype(int), np.floor(along).astype(int)
+    step = np.where((i // 24) % 2 == 0, i % 24, 23 - i % 24)
+    k = (j + step) % 4
+    dark = k < 2                                              # the thread along the sleeve lies on top
+    fx, fy = across - i - .5, along - j - .5
+    # where a thread comes up, it is round across its own way, and dives at both ends of the two threads that it crosses
+    ends = np.where(dark, np.where(k == 0, fy - .5, fy + .5), np.where((k == 2) ^ ((i // 24) % 2 == 1), fx - .5, fx + .5))
+    thread = np.sqrt(np.clip(1 - (np.where(dark, fx, fy) / .54) ** 2, 0, 1)) * np.clip(1 - (ends / 1.12) ** 4, 0, 1)
+    ply = np.where(dark, np.sin((along * 1.3 + fx * 1.6) * 2 * math.pi), np.sin((across * 1.3 + fy * 1.6) * 2 * math.pi))  # two strands twisted
+    fuzz = sheet.noise(.7, 76)
+    H = .28 * thread + .035 * ply * thread + .10 * (fuzz - .5)
+    big, mid, small = sheet.noise(34, 77), sheet.noise(11, 78), sheet.noise(3.2, 79)
+    # every thread has its own shade, because the wool was dyed before it was spun
+    rng = np.random.default_rng(80)
+    shade = np.where(dark, rng.normal(1, .13, 4096)[i % (columns * 24)], rng.normal(1, .13, 4096)[j % 4096])
+    col = np.where(dark[..., None], linear(v["color"]), linear(v["weft"])) * (shade * (.78 + .36 * thread) * (.84 + .32 * big))[..., None]
+    col = mix(col, linear(v["fleck"]), .24 * ease(.84, .95, sheet.grain(1.1, 2.6, 81)) * thread)
+    # fulled and brushed: short hairs lie over the weave and blur it
+    hair = sheet.strokes(np.ones(z.shape), 30000, 4.6, lambda a_, z_: np.random.default_rng(82).normal(1.4, .9, len(a_)), 83, .5, 1.1, 1)
+    col = mix(col, linear("#6f6a66"), hair * .30)
+    H += .07 * hair
+    # the seam behind the little finger, pressed open
+    off = ((sheet.t - .32 + .5) % 1 - .5) * sheet.round + 1.3 * np.sin(z / 55)
+    seam = bump(off, .8)
+    H += (.45 * ease(9, 6.5, np.abs(off)) - 1.1 * seam) * ~lining
+    col *= (1 - .45 * seam)[..., None]
+    # the hem is turned in and sewn a finger from the edge. The stitches pull the cloth down
+    e = s - lip - 11
+    sewn = stitches(sheet, e, sheet.t * sheet.round, 6.0, .55)
+    H += .55 * ease(0, -2.5, e) * ~lining - .55 * bump(e, 1.5) - .25 * bump(e, 1.2) * np.sin(sheet.t * sheet.round / 6 * 2 * math.pi) ** 2 + .15 * sewn
+    col = mix(col * (1 - .28 * bump(e, 1.4))[..., None], linear("#1d1c1e"), .75 * np.clip(sewn, 0, 1))
+    # years on a horse: thin and dusty at the edge, paler where folds rub
+    fold = sheet.fold - gaussian_filter(sheet.fold, (40, 60), mode=("nearest", "wrap"))
+    edge = ease(6, 0, np.abs(s - lip - 1)) * (.35 + .65 * small)
+    dust = np.clip(.40 * edge + .16 * ease(.6, 3.2, fold) * (.3 + .7 * mid) + .24 * ease(.58, .85, sheet.noise(23, 84)) * ease(.3, .7, small) * ease(-190, -20, z), 0, .6)
+    col = mix(col, linear(v["dust"]) * (.75 + .5 * thread)[..., None], dust)
+    col *= (1 - .18 * ease(.6, 2.8, -fold))[..., None]
+    # inside: a smooth dark lining
+    col = np.where(lining[..., None], linear("#2a2422") * (.8 + .4 * mid)[..., None], col)
+    H = np.where(lining, .04 * sheet.grain(.5, 9, 85), H)
+    ao = .80 + .20 * thread
+    ao[lining] = .22 + .45 * ease(0, lip, s)[lining]
+    return finish(sheet, col, H, np.where(lining, .6, .95 - .03 * thread), ao)
+
+
+def striped(sheet, who):
+    """An old cotton shirt with fine stripes of washed-out blue and grey, which run along the sleeve and round the cuff. The cloth is gathered into the cuff, and
+    one button of pale horn closes it on the back of the wrist. The same cloth as on the Hunter's model."""
+    v = arm.HUNTERS[who]["sleeve"]
+    lip, seam = v["lip"], v["lip"] - v["cuff"]
+    z, s, g = sheet.z, sheet.s, sheet.round
+    inner, cuff = s < sheet.tube.long[3], z > seam
+    big, mid, small = sheet.noise(34, 101), sheet.noise(12, 102), sheet.noise(4, 103)
+    warp, weft, fine = sheet.grain(.55, 7, 104), sheet.grain(7, .55, 105), sheet.grain(.5, .5, 106)
+    # threads, a third of a millimetre apart, over and under
+    i, j = sheet.t * round(float(g.mean()) / .36) * math.pi, s / .36 * math.pi
+    over = np.sin(i) * np.sin(j)
+    col = np.broadcast_to(linear(v["color"]), (*z.shape, 3)) * (.82 + .16 * warp + .12 * weft + .12 * fine + .06 * over)[..., None]
+    H = .035 * over + .045 * warp + .045 * weft + .03 * fine
+    # the stripes, never quite even
+    along = sheet.t * round(float(g.mean()) / 10.5)
+    p = np.where(cuff, s / 10.5, along) + .05 * (small - .5)
+    a, b = np.abs(p % 1 - .5), np.abs((p + .31) % 1 - .5)
+    worn = .75 + .35 * mid
+    col = mix(col, linear(v["dark"]), .66 * ease(.355, .415, a) * worn * (.85 + .15 * fine))
+    col = mix(col, linear(v["pale"]), .46 * ease(.43, .47, b) * worn)
+    H += .10 * ease(.355, .40, a)                            # the dark threads are a little thicker
+    # seams: where the cuff is set on, its edge, and the long one under the arm
+    u = sheet.t * round(float(g[np.abs(z[:, 0] - lip + 20) < 15].mean()) / 2.4) * 2.4
+    sewn, cut = np.zeros(z.shape), np.zeros(z.shape)
+    below = np.where(cuff, 99, ((sheet.t - .12 + .5) % 1 - .5) * g)
+    for off, way, rows in ((z - seam, u, (2.2, 5.0)), (lip - 1.0 - z, u, (4.2,)), (below, s, (1.8, 6.0))):
+        cut = np.maximum(cut, bump(off, .55))
+        H += .30 * ease(0, .8, off) * ease(rows[-1] + 2, rows[-1] + .8, off)
+        for r in rows:
+            H -= .24 * bump(off - r, .9) * (.4 + .6 * np.cos(way / 2.4 * 2 * math.pi) ** 2)
+            sewn = np.maximum(sewn, stitches(sheet, off - r, way, 2.4))
+    H -= .55 * cut
+    # gathers: small folds that begin at the cuff and run out up the sleeve
+    k = 2 * math.pi * sheet.t
+    pleat = .5 + .5 * np.sin(19 * k + 2.2 * np.sin(2 * k + .8) + 1.3 * np.sin(5 * k))
+    near = ease(seam - 46, seam - 3, z) * ~cuff
+    H += .95 * near * pleat * (.55 + .7 * mid)
+    col *= (1 - .30 * near * (1 - pleat) ** 2)[..., None]
+    # the slit of the cuff and its button, on the back of the wrist towards the little finger
+    x, y = ((sheet.t - .40 + .5) % 1 - .5) * g, z - (lip - v["cuff"] / 2 - 2)
+    lap = bump(x + 7.5, .5) * cuff
+    H += .8 * ease(-8, -7, x) * ease(40, 20, x) * cuff - .5 * lap
+    sewn = np.maximum(sewn, stitches(sheet, x + 5.2, s, 2.4) * cuff)
+    r = np.hypot(x, y)
+    face, shade = ease(5.9, 5.4, r) * cuff, bump(np.maximum(r - 5.9, 0), 1.6) * cuff
+    holes = np.clip(sum(bump(np.hypot(x - e * 1.35, y - f * 1.35), .5) for e in (-1, 1) for f in (-1, 1)), 0, 1) * face
+    cross = np.clip(bump(np.abs(x) - 1.35, .32) * ease(1.9, 1.5, np.abs(y)), 0, 1) * face
+    slot = bump(y, .45) * ease(8.6, 8.0, np.abs(x)) * cuff * (1 - face)
+    H += face * (1.5 + .45 * ease(3.2, 4.4, r)) - .9 * holes + .35 * cross - .3 * shade - .35 * slot
+    horn = linear(v["horn"]) * (.80 + .22 * sheet.grain(4, .8, 107) + .12 * small)[..., None]
+    sewn = sewn * (1 - face)
+    col = mix(col * (1 - .42 * cut - .45 * shade * (1 - face))[..., None], linear(v["thread"]), .72 * np.clip(sewn, 0, 1))
+    col = mix(mix(mix(col, linear("#4b5058"), .6 * slot), horn * (1 - .65 * holes)[..., None], face), linear("#8e8d84"), .9 * cross)
+    H += .16 * sewn + .30 * (sheet.noise(7, 108) - .5) * (1 - face)
+    # years of washing and riding: paler on the folds, threadbare at the edge, trail dust towards the hand
+    fold = sheet.fold - gaussian_filter(sheet.fold, (40, 60), mode=("nearest", "wrap"))
+    rub = np.maximum(ease(.8, 3.0, fold) * (.35 + .65 * mid) * .26, ease(3.4, .4, np.abs(s - sheet.tube.long[3])) * (.3 + .7 * small) * .55) * (1 - face)
+    col = mix(col, linear("#b4b8b8"), rub)
+    dirt = np.clip(.30 * ease(seam - 80, lip, z) * ease(.35, .75, .6 * mid + .4 * small) + .16 * ease(.55, .85, big), 0, 1) * (1 - .7 * face)
+    col = mix(col, linear(v["dust"]), dirt)
+    ao = 1 - .22 * ease(.6, 2.8, -fold) - .25 * near * (1 - pleat) ** 2
+    ao[inner] = .30
+    return finish(sheet, col, H, mix(np.full((*z.shape, 1), .90), .45, face)[..., 0], np.clip(ao, .1, 1))
+
+
+PAINT = {"shirt": shirt, "knit": knit, "coat": coat, "overcoat": overcoat, "striped": striped}
 
 
 def sheets(who, size=2048):
@@ -391,4 +606,7 @@ def sheets(who, size=2048):
     if arm.HUNTERS[who].get("wrists"):
         for o, d in zip(out, as_bytes(*worn.sheet(size))):
             o[:len(d)] = d
+    if (cover or {}).get("buttons"):
+        for o, d in zip(out, pewter(size)):
+            o[:len(d) - 2] = d[:-2]
     return [o[::-1] for o in out]
