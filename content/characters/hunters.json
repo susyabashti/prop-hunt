@@ -13,7 +13,7 @@
     "depth": 0.536,
     "height": 1.879
    },
-   "triangles": 39626,
+   "triangles": 38452,
    "textureSize": 2048,
    "expressions": [
     "blink",
@@ -97,7 +97,7 @@
     "depth": 0.557,
     "height": 1.909
    },
-   "triangles": 39390,
+   "triangles": 37242,
    "textureSize": 2048,
    "expressions": [
     "blink",
@@ -181,7 +181,7 @@
     "depth": 0.592,
     "height": 1.9
    },
-   "triangles": 39874,
+   "triangles": 37260,
    "textureSize": 2048,
    "expressions": [
     "blink",
@@ -207,9 +207,9 @@
    "sizeMetres": {
     "width": 0.856,
     "depth": 0.589,
-    "height": 1.856
+    "height": 1.854
    },
-   "triangles": 39420,
+   "triangles": 38760,
    "textureSize": 2048,
    "expressions": [
     "blink",
@@ -237,7 +237,7 @@
     "depth": 0.606,
     "height": 1.943
    },
-   "triangles": 39384,
+   "triangles": 39954,
    "textureSize": 2048,
    "expressions": [
     "blink",

@@ -70,6 +70,12 @@ def under_hat(o, hat, row):
     return rig.remove(o, np.nonzero(above > 0.020)[0].tolist())
 
 
+def expressions(H, look):
+    """How every point of the body moves for each expression."""
+    less = getattr(look, "LESS", {})  # a face that is angry at rest gives some of that up for other expressions
+    return {k: face.moves(H, v) - face.moves(H, less.get(k, {})) for k, v in face.EXPRESSIONS.items()}
+
+
 def hair_mesh(who, H, D, ao, names, look, m, hat):
     """All hair as one object. It moves with the skin it grows from."""
     mat = rig.material(f"{who}-hair", *beard.painted(look), hair=True, value=getattr(look, "HAIR_ROUGH", 0.42), one_sided=getattr(look, "HAIR_ONE_SIDED", False))
@@ -100,8 +106,7 @@ def build(who, size=2048, fast=False):
     W, names = skel.weights()
     say("clothes painted")
     ao = rig.skeleton(who, B, {s: H.joint(f"{s}-eye") for s in "lr"})
-    less = getattr(look, "LESS", {})  # a face that is angry at rest gives some of that up for other expressions
-    D = {k: face.moves(H, v) - face.moves(H, less.get(k, {})) for k, v in face.EXPRESSIONS.items()}
+    D = expressions(H, look)
     if hasattr(sheets_, "CALM"):  # under a mask only a part of the face moves
         D = {k: d * sheets_.CALM(H)[:, None] for k, d in D.items()}
 
@@ -179,7 +184,7 @@ def build(who, size=2048, fast=False):
 
 
 def only_hair(who, path, size=1024):
-    """Give a finished model new hair, a beard for instance, and leave everything else as it is. Takes about a minute."""
+    """Give a finished model new hair, a beard for instance, and leave everything else as it is. Takes half a minute."""
     import graft
     me, look = (importlib.import_module(m) for m in (f"hunters.{who}", f"hunters.{who}.body"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -187,7 +192,7 @@ def only_hair(who, path, size=1024):
     B = skel.relaxed(H)
     ao = rig.skeleton(who, B, {s: H.joint(f"{s}-eye") for s in "lr"})
     _, _, m, _ = game.head(H, size, B, lash=hair.lashes(H)[0], **look.SKIN)
-    o = hair_mesh(who, H, {k: face.moves(H, v) for k, v in face.EXPRESSIONS.items()}, ao, skel.weights()[1], look, m, where.load(who, "hat"))
+    o = hair_mesh(who, H, expressions(H, look), ao, skel.weights()[1], look, m, where.load(who, "hat"))
     rig.lift(ao, [o], -me.GROUND)
     f = where.out(who + "-only-hair.glb")
     rig.export(f, [ao, o])
