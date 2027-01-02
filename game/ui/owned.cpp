@@ -85,10 +85,4 @@ std::string gift_words(const PropGift& gift) {
     return where[size_t(gift.part)];
 }
 
-std::string wear_text(float wear) {
-    const int digits = int(std::lround(wear * 1000));
-    std::string after = std::to_string(digits % 1000);
-    return std::string(condition_name(wear)) + ", wear " + std::to_string(digits / 1000) + "." + std::string(3 - after.size(), '0') + after;
-}
-
 }  // namespace ph

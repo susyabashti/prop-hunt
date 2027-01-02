@@ -41,4 +41,10 @@
  {"look": "quench-gloves", "name": "Quench Blue", "rarity": "Epic", "barrel": "night", "cut": "Fingerless glove", "sort": "heat-treated foil", "about": "Foil leather in the colors of tempered steel. Every pair is different."},
  {"look": "maestro-gloves", "name": "Maestro", "rarity": "Legendary", "barrel": "night", "cut": "Driver glove", "sort": "gold leaf", "about": "Cream leather pressed with gold leaf scrollwork."},
  {"look": "shard-gloves", "name": "Shard", "rarity": "Epic", "barrel": "deep", "cut": "Fingerless glove", "sort": "printed cloth", "about": "Harbor colors printed on hard-wearing cloth."}
+],
+"hunters": [
+ {"look": "strongman", "rarity": "Uncommon", "barrel": "market"},
+ {"look": "lookout", "rarity": "Rare", "barrel": "deep"},
+ {"look": "detective", "rarity": "Epic", "barrel": "night"},
+ {"look": "gatecrasher", "rarity": "Legendary", "barrel": "gold"}
 ]}
