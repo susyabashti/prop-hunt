@@ -383,7 +383,7 @@ def printed(u, v, ground, colors):
 
 
 def cuffed(sheet, who):
-    """A long sleeve of twill or ripstop: a cuff with a tab on the back of the wrist, a sewn seam below."""
+    """A long sleeve of twill or ripstop: a cuff with a tab on the back of the wrist, a sewn seam below. band = black loop round the cuff and across the forearm."""
     v = arm.HUNTERS[who]["sleeve"]
     lip, seam = v["lip"], v["lip"] - v["cuff"]
     z, s, g = sheet.z, sheet.s, sheet.round
@@ -417,6 +417,14 @@ def cuffed(sheet, who):
     seam_at(np.where(z < seam, below, 99), s, (2.8, 6.2))
     # the tab on the back of the cuff
     x, y = ((sheet.t - .5 + .5) % 1 - .5) * g, z - (lip - v["cuff"] / 2 + 1)
+    if v.get("band"):                                          # black loop round the cuff, and a strip of it on the forearm
+        for half, mid, tall in ((62, 0, 15.5), (46, seam - 74 - lip + v["cuff"] / 2 - 1, 15)):
+            e = np.maximum(np.abs(x - 6) - half, np.abs(y - mid) - tall)
+            strip = ease(.3, -.3, e) * ~inner
+            fuzz = sheet.noise(1.1, 310)
+            col = mix(col, linear(v["band"]) * (.65 + .7 * fuzz)[..., None], strip)
+            H += strip * (.7 + .7 * fuzz) - .5 * bump(e - .5, .6) * ~inner
+            sewn = np.maximum(sewn * (1 - strip), stitches(sheet, e + 2.4, x + y, 2.6) * ~inner)
     d = np.maximum(np.abs(x) - 29, np.abs(y) - 13.5)
     on = ease(.3, -.3, d) * ~inner
     H += .9 * on - .5 * bump(d - .5, .6)
@@ -425,7 +433,7 @@ def cuffed(sheet, who):
         e = np.maximum(np.abs(x - 15), np.abs(y)) - 10.5
         hook = ease(.3, -.3, e) * ~inner
         loops_ = sheet.noise(1.1, 300)
-        col = mix(col, linear("#4c4733") * (.75 + .5 * loops_)[..., None], hook)
+        col = mix(col, linear(v.get("band", "#4c4733")) * (.75 + .5 * loops_)[..., None], hook)
         H += hook * (.5 + .7 * loops_)
         sewn = np.maximum(sewn * (1 - hook), stitches(sheet, e + 1.6, x + y, 2.4) * ~inner)
     else:

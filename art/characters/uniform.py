@@ -212,6 +212,17 @@ def trouser_pieces(x, F, W, rest, B, paint, count=4200, pocket=None, high=0.006,
     return a.Piece("trousers", y, T, h, lab, paint, scale, W=sew.nearest(x, y, W)[0])
 
 
+def into_boots(x, boots, edge=0.225):
+    """Below the height `edge` the trousers go into the boots."""
+    bt = c.bvh(boots["x"], boots["F"])
+    for i, q in enumerate(x):
+        h, n, _, far = bt.find_nearest(mounts.Vector(q)) if q[2] < edge + 0.010 else (None,) * 4
+        if h is not None and h[2] > 0.1:
+            k = step(0.024, 0.012, far) * step(edge + 0.007, edge - 0.007, q[2])
+            x[i] = q * (1 - k) + (np.array(h) - 0.0035 * np.array(n)) * k
+    return x
+
+
 def sole(q, s, lugs=24, high=0.038, floor=-0.020):
     """A thick lugged sole under one boot: a smooth band above, blocks with gaps between them below, and a hollow in front of the heel. floor = how far the ground is below the foot. Returns points and triangles."""
     p = q["x"][(q["side"] == s) & (q["kind"] > 0)]
@@ -234,9 +245,9 @@ def sole(q, s, lugs=24, high=0.038, floor=-0.020):
     heel = y1 - 0.082
     arch = np.exp(-((R[:, 1] - heel) / 0.020) ** 4)
     toe = step(y0 + 0.045, y0 - 0.005, R[:, 1])
-    z0 = 0.0085 * np.maximum(cut * 0.9, arch) + 0.0035 * toe
-    rows = [np.column_stack([R + way * (0.0035 * cut + 0.002)[:, None], z0]), np.column_stack([R + way * (0.0035 * cut)[:, None], np.maximum(z0, 0.0015 + 0.0035 * toe)]),
-            np.column_stack([R + way * (0.0035 * cut)[:, None], 0.0115 + 0.002 * toe]), np.column_stack([R, 0.0135 + 0.002 * toe]), np.column_stack([R, np.full(n, high - 0.003) + 0.002 * toe]), np.column_stack([R + way * 0.0025, np.full(n, high) + 0.002 * toe])]
+    z0 = 0.0075 * np.maximum(cut * 0.62, arch) + 0.0035 * toe
+    rows = [np.column_stack([R + way * (0.0020 * cut + 0.002)[:, None], z0]), np.column_stack([R + way * (0.0020 * cut)[:, None], np.maximum(z0, 0.0015 + 0.0035 * toe)]),
+            np.column_stack([R + way * (0.0020 * cut)[:, None], 0.0115 + 0.002 * toe]), np.column_stack([R, 0.0135 + 0.002 * toe]), np.column_stack([R, np.full(n, high - 0.003) + 0.002 * toe]), np.column_stack([R + way * 0.0025, np.full(n, high) + 0.002 * toe])]
     V = np.concatenate(rows) + (0, 0, floor)
     f = a.tris(shapes.grid(n, len(rows)))
     v2, f2 = shell.cut_out(rows[0][:, :2], [], np.zeros((0, 2)), 0.001)

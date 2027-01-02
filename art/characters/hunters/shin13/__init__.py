@@ -1,5 +1,5 @@
-"""The Hired Gun: a soldier in brown-olive from helmet to belt, with a pack on his back. Nobody knows his face, or who pays him."""
-NAME = "The Hired Gun"
+"""Shin 13: a raider in olive with a tan helmet, black gear, bare fingertips and a pistol on his thigh. Only his eyes are ever seen."""
+NAME = "Shin 13"
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 STAND = {
     "pelvis": [(Y, 1.2), (Z, -4)], "spine_01": [(Y, -1.2), (X, 1)], "spine_03": [(Z, 5), (X, 1)], "neck_01": [(X, 2)], "head": [(Z, 5), (X, 1)],

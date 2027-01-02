@@ -200,6 +200,13 @@ class Rig:
                 e = np.maximum(np.abs(s - q) - 0.0042, d)
                 k.patch(np.where(t.get("h_") > thick * 0.8, e, 9), 0.0012, "web", sewn=0, across=x)
             return k.worn(np.abs(wide / 2 - np.abs(x)), 0.22, 0.003).done()
+        for i, m, u, v in ((0, self.front, 0.058, (0.131, 0.158)), (-1, self.back, -0.066, (0.126, 0.154))):  # both ends are sewn flat on the plates
+            e = [m(np.array(u), np.array(q_), np.array(0.0150)) for q_ in v]
+            P, N = (np.concatenate([[e[0], e[1]], P[1:]]), np.concatenate([[m.z, m.z * 0.8 + N[0] * 0.2], N[1:]])) if i == 0 else (np.concatenate([P[:-1], [e[1], e[0]]]), np.concatenate([N[:-1], [m.z * 0.8 + N[-1] * 0.2, m.z]]))
+        for _ in range(2):
+            N[1:-1] = (N[:-2] + 2 * N[1:-1] + N[2:]) / 4
+        N /= np.linalg.norm(N, axis=1, keepdims=True)
+        L = np.linalg.norm(np.diff(P, axis=0), axis=1).sum()
         q = mt.strip("shoulder strap", P, N, wide, thick, paint, W=W, parts=2)
         # the height of each point of the detailed strap above the shirt side
         base = np.stack([np.interp(np.linspace(0, len(P) - 1, (len(P) - 1) * 5 + 1), np.arange(len(P)), P[:, j]) for j in range(3)], 1)
@@ -315,6 +322,35 @@ class Rig:
         post("plug", [(0.0006, -0.030), (0.0042, -0.029), (0.0052, -0.012), (0.0080, -0.008), (0.0080, 0.004)], 0.004, -0.042, 0.011)
 
     # -------- the belt
+
+    def tools(self, x0=-0.0785, low=-0.170, high=0.108):
+        """An open pouch on the plate with two lamps and a light stick in it."""
+        pal, m = self.pal, self.front
+
+        def paint(t):
+            k = Ink(t, pal)
+            u, v, out = t.u - x0, t.v - low - high / 2, t.h > 0.034
+            k.patch(np.where(out, slab(u, v, 0.072, 0.014, 0.001, (0, high / 2 - 0.008)), 9), 0.0012, "web", across=u)
+            k.patch(np.where(out, slab(u, v, 0.072, 0.020, 0.001, (0, -0.012)), 9), 0.0016, "web", across=u)
+            k.cut(np.where(out, np.abs(u) - 0.0300, 9), 0.0010, 0.0006, 0.35).sew(np.where(out, 0.0300 - np.abs(u), 9), v, 0.0020)
+            return k.worn(np.minimum(np.abs(t.h - 0.040), t.e + 9 * (t.h < 0.03)), 0.28, 0.0030).done()
+        self.pad("tool pouch", m, mt.box(0.0700, high, 0.012, 3, (x0, low + high / 2)), [(0.001, 0.010), (0.0, 0.016), (0.0, 0.0350), (0.0045, 0.0420), (0.0110, 0.0445)], paint, walls=2, scale=1.05)
+        W = lambda at: (lambda x: np.repeat(self.by_height(at[None]), len(np.atleast_2d(x)), 0))
+        for i, (u, r, tall, col, rough, top) in enumerate(((-0.020, 0.0125, 0.046, "#29292b", 0.42, "#151517"), (0.0075, 0.0115, 0.036, "#2f2f31", 0.42, "#151517"), (0.0270, 0.0070, 0.052, "#a9c24a", 0.30, "#7f9a35"))):
+            o = m(np.array(x0 + u), np.array(low + high - 0.004), np.array(0.027))
+            v, f = sew.lathe([(r * 0.94, -0.012), (r * 0.94, tall * 0.50), (r, tall * 0.54), (r, tall - 0.0015), (r * 0.90, tall), (r * 0.80, tall - 0.0022), (0.0006, tall - 0.0026)], 10)
+            x = v @ sew.frame(mt.unit((0.08 * (i - 1), 0.03, 1))).T + o
+            f = sew.outward(x, f)
+            lab, glue = sew.slit(f, 10, 7, 1)
+
+            def p_tube(t, o=o, col=col, top=top, tall=tall, rough=rough, r=r):
+                k = Ink(t, pal, "polymer", col, rough=rough)
+                h = t.P[:, 2] - o[2]
+                a_ = np.arctan2(t.P[:, 1] - o[1], t.P[:, 0] - o[0])
+                k.cut(np.abs(np.mod(h / 0.0032, 1) - 0.5) * 0.0032 + 9 * (h > tall * 0.45), 0.0008, 0.0007, 0.35).cut(np.where(h > tall * 0.60, np.abs(np.mod(a_ / 0.52, 1) - 0.5) * 0.52 * r, 9), 0.0010, 0.0008, 0.30)
+                end = np.abs(t.N[:, 2]) > 0.8
+                return k.tint(top, 0.8 * end).worn(np.abs(h - tall), 0.35, 0.0016).done()
+            self.add(a.Piece(f"lamp {i}", x, f, a.hi(x, f), lab, p_tube, 1.0, glue, W=W(o)(x)))
 
     def belt(self, z, wide=0.058, thick=0.0100, style="gun"):
         pal = self.pal
@@ -578,7 +614,7 @@ class Rig:
             self.add(mt.strip(f"belt loop {i}", P, np.tile(o, (8, 1)), wide, 0.0022, paint, W=self.pelvis, scale=1.3))
 
     def talk(self):
-        """A box with a large button high on his left, and its cable: over the shoulder to the headset, and down to the radio at his side."""
+        """A box with a large button high on his left, and its cable: over the shoulder and down behind, and down to the radio at his side."""
         pal = self.pal
         at = self.front(np.array(0.060), np.array(0.112), np.array(0.013))
         m = mt.Flat(at, (0.12, -1, 0.05), (0.10, 0, 1))
@@ -600,11 +636,127 @@ class Rig:
             self.add(a.Piece(name, v, a.tris(f), a.hi(v, f), lab, rubber, 0.8, glue, W=self.by_height(v)))
         P, N = self.strap
         up = [m(np.array(0.004), np.array(0.028), np.array(0.008)), m(np.array(0.010), np.array(0.052), np.array(0.012))]
-        up += [P[i] * (1, 1, 1) + N[i] * 0.0165 + (0.006, 0, 0) for i in range(4, len(P) // 2 + 1, 2)]
-        cable("cable up", mt.smooth(up, 16), 0.0030, 2)
+        up += [P[i] * (1, 1, 1) + N[i] * 0.0165 + (0.006, 0, 0) for i in range(5, len(P) - 4, 2)]
+        cable("cable up", mt.smooth(up, 22), 0.0030, 2)
         lo = [m(np.array(0.002), np.array(-0.028), np.array(0.008)), m(np.array(0.006), np.array(-0.050), np.array(0.010))]
         lo += [self.front(np.array(u), np.array(v), np.array(h)) for u, v, h in ((0.092, 0.040, 0.019), (0.118, -0.002, 0.018), (0.128, -0.030, 0.010), (0.131, -0.052, 0.002))]
         cable("cable down", mt.smooth(lo, 14), 0.0030, 2)
+
+    def leg(self, z, lift=0.0020):
+        """A line round his right thigh at the height z."""
+        x = self.trousers["x"]
+        a0, a1 = self.B["thigh_r"][1], self.B["calf_r"][1]
+        mid = a0 + (a1 - a0) * (a0[2] - z) / (a0[2] - a1[2])
+        return gear.Round(x[x[:, 0] < -0.012], mid, z, lift, near=0.020)
+
+    def thigh(self, x, top=None):
+        """Weights of what is strapped to his right thigh. Above the height `top` it hangs on the belt more and more."""
+        W = np.zeros((len(np.atleast_2d(x)), len(self.names)))
+        k = 0 if top is None else step(top, top + 0.07, np.atleast_2d(x)[:, 2])
+        W[:, self.names.index("thigh_r")], W[:, self.names.index("pelvis")] = 1 - k, k
+        return W
+
+    def holster(self, z):
+        """A holster strapped to the right thigh with a pistol in it, and a sheath behind it. z = the height of its middle: a little above the fork of the trousers, so that the strap below it has room.
+        Sizes of real ones: a shell of 150 mm, a slide of 25 mm, a thigh strap of 45 mm."""
+        pal = {**self.pal, "dark": "#262627"}
+        line = self.leg(z)
+        t0 = np.radians(-97)  # a little to the front of his side
+        o = mt.unit(line.out(t0))
+        at = line.at(t0) + o * 0.0045
+        axis = mt.unit(self.B["thigh_r"][1] - self.B["calf_r"][1])
+        flat = mt.Flat(at, o, axis)
+        bent = mt.Front(at, o, lambda u, v: 4.2 * u * u, axis)
+        W = self.thigh
+        hard = lambda name, m, ring, prof, paint, **how: self.add(mt.pad(name, m, ring, prof, paint, W=how.pop("W", W), **how))
+
+        def web(t):
+            k = Ink(t, pal, "web", "#2c2b29", across=t.P[:, 1] + t.P[:, 0])
+            v = np.abs(t.P[:, 2] - t.zz)
+            return k.sew(0.0215 - v, t.P[:, 0] + t.P[:, 1], 0.0030, much=0.45).worn(0.0220 - v, 0.25, 0.0020).done()
+        for i, dz in enumerate((-0.052,)):
+            l = self.leg(z + dz, 0.0040)
+
+            def strap(t, h=z + dz):
+                t.zz = h
+                return web(t)
+            self.add(l.belt(f"thigh strap {i}", strap, 0.045, 0.0032, W, n=30, scale=0.9))
+            q = np.radians(-22)
+            f = mt.Flat(l.at(q, 0.0030), l.out(q))
+            hard(f"thigh buckle {i}", f, mt.round_off([(-0.027, -0.0165), (-0.006, -0.0165), (-0.002, -0.0125), (0.002, -0.0165), (0.027, -0.0165), (0.027, 0.0165), (0.002, 0.0165), (-0.002, 0.0125), (-0.006, 0.0165), (-0.027, 0.0165)], 0.003, 2), [(0, -0.004), (0, 0.0062), (0.0026, 0.0092)],
+                 lambda t: Ink(t, pal, "polymer").hole(slab(np.abs(t.u), t.v, 0.0050, 0.0240, 0.002, (0.0205, 0)), 0.002, 0.7).cut(np.abs(t.u), 0.0010, 0.0009, 0.5).worn(np.minimum(t.e, np.abs(t.h - 0.009)), 0.34, 0.002).done(), scale=1.1)
+
+        def p_plate(t):
+            k = Ink(t, pal, "polymer")
+            for a_ in (-1, 1):
+                for v in (0.052, 0.014, -0.024, -0.060):
+                    k.hole(slab(t.u, t.v, 0.0050, 0.0240, 0.0024, (a_ * 0.0425, v)), 0.0026, 0.75)
+            return k.worn(t.e, 0.40, 0.0024).done()
+        hard("leg plate", bent, mt.dense(mt.round_off([(-0.040, -0.088), (0.040, -0.088), (0.053, -0.066), (0.053, 0.058), (0.036, 0.088), (-0.036, 0.088), (-0.053, 0.058), (-0.053, -0.066)], 0.012, 3), 0.03), [(0, -0.010), (0, 0.0040), (0.0020, 0.0060)], p_plate, grid=0.024, scale=1.0)
+
+        def p_shell(t):
+            k = Ink(t, pal, "polymer", "#2b2b2c", rough=0.48)
+            out = t.h > 0.030
+            k.cut(np.where(out, 9, np.abs(t.h - 0.018)), 0.0011, 0.0011, 0.55)
+            d = np.where(out, slab(t.u, t.v, 0.0240, 0.150, 0.007, (0.006, -0.010)), 9)  # the shape of the slide pressed into it
+            k.up(0.0018 * step(0.0010, -0.0018, d)).cut(d, 0.0012, 0.0004, 0.28)
+            g = np.where(out, slab(t.u, t.v, 0.0300, 0.0300, 0.012, (-0.0165, 0.030)), 9)  # and the guard of the trigger
+            k.up(0.0014 * step(0.0010, -0.0018, g)).cut(g, 0.0012, 0.0004, 0.28)
+            for at_ in ((0.0235, 0.046), (0.0195, -0.040), (-0.0120, -0.040)):
+                k.screw(np.where(out, t.u, 9), t.v, at_, 0.0036)
+            for v in np.arange(-0.062, -0.045, 0.0052):
+                k.cut(np.where(out & (d > 0.001), t.v - v, 9), 0.0012, 0.0010, 0.4)
+            return k.worn(np.minimum(np.abs(t.h - 0.034), t.e + 9 * (t.h < 0.03)), 0.42, 0.0026).done()
+        hard("holster", flat, mt.round_off([(-0.0200, -0.082), (0.0240, -0.082), (0.0300, -0.070), (0.0310, 0.060), (0.0220, 0.068), (-0.0060, 0.064), (-0.0330, 0.050), (-0.0350, 0.020), (-0.0230, -0.006), (-0.0230, -0.074)], 0.006, 2), [(0, 0.002), (0, 0.0290), (0.0026, 0.0345), (0.0070, 0.0365)], p_shell, walls=1, scale=1.25)
+
+        def p_slide(t):
+            k = Ink(t, pal, "polymer", "#39393b", rough=0.34)
+            k.m = np.full(len(t.P), 0.55, np.float32)
+            return k.cut(np.abs(np.mod((t.v - 0.002) / 0.0036, 1) - 0.5) * 0.0036 + 9 * (t.v < 0.070), 0.0009, 0.0009, 0.55).worn(np.minimum(t.e, np.abs(t.h - 0.029)), 0.45, 0.0016).done()
+        hard("pistol slide", flat, mt.box(0.0240, 0.048, 0.0025, 2, (0.0070, 0.078)), [(0, 0.006), (0, 0.0270), (0.0022, 0.0295)], p_slide, walls=1, scale=1.3)
+
+        def p_grip(t):
+            k = Ink(t, pal, "polymer", "#2a2a2b", rough=0.66)
+            d = np.where(t.h > 0.025, t.e - 0.0060, -9)
+            k.up(0.0005 * st.n_(t.P, 560, 741, 1) * step(0.0, 0.001, d)).cut(np.where(t.h > 0.02, np.abs(t.e - 0.0060), 9), 0.0008, 0.0004, 0.25)
+            k.cut(t.u + 0.0890 - 0.36 * (t.v - 0.105), 0.0010, 0.0010, 0.6)  # where the magazine ends
+            return k.worn(np.minimum(t.e, np.abs(t.h - 0.029)), 0.30, 0.0020).done()
+        hard("pistol grip", flat, mt.round_off([(0.000, 0.060), (0.000, 0.0995), (-0.022, 0.1030), (-0.090, 0.1300), (-0.1030, 0.1260), (-0.0900, 0.0850), (-0.0560, 0.0770), (-0.030, 0.0620)], (0.002, 0.004, 0.008, 0.005, 0.005, 0.006, 0.010, 0.008), 2), [(0.0040, 0.0035), (0, 0.0080), (0, 0.0245), (0.0040, 0.0300)], p_grip, walls=2, scale=1.25)
+        hard("holster hood", flat, mt.box(0.0330, 0.0120, 0.004, 2, (0.0070, 0.094)), [(0, 0.004), (0, 0.0330), (0.0020, 0.0355)], lambda t: Ink(t, pal, "polymer").screw(np.where(t.h > 0.03, t.u, 9), t.v, (0.0175, 0.094), 0.0030).worn(t.e, 0.4, 0.002).done(), walls=1)
+
+        # up to the belt
+        u_ = mt.Waist(self.waist.line, 0.0)
+        s0 = float(np.interp(t0, u_.t, u_.s))
+        top = u_(np.array(s0), np.array(0.020), np.array(0.0125))
+        low = bent(np.array(0.0), np.array(0.060), np.array(0.0065))
+        q = np.linspace(0, 1, 6)[:, None]
+        X = top * (1 - q) + low * q
+        tree = c_tree(self)
+        for i, p in enumerate(X):
+            h = tree.ray_cast(Vector(p + o * 0.2), Vector(-o), 0.3)[3]
+            if h is not None:
+                X[i] = p + o * max(0.2 - h + 0.006, 0)
+        X[1:-1] = (X[:-2] + 2 * X[1:-1] + X[2:]) / 4
+
+        def p_drop(t):
+            k = Ink(t, pal, "web", "#2c2b29", across=t.s)
+            return k.sew((1 - np.abs(t.a)) * 0.0220, t.s, 0.0032, much=0.45).tack(t.a * 0.022, t.s, (0, t.s.max() - 0.020), 0.030).worn((1 - np.abs(t.a)) * 0.022, 0.25, 0.002).done()
+        self.add(mt.strip("holster strap", X, np.tile(o, (len(X), 1)), 0.044, 0.0030, p_drop, W=lambda x: self.thigh(x, z + 0.095)))
+
+        # a long sheath hangs behind it
+        t1 = np.radians(-142)
+        b = self.leg(z + 0.004)
+        o1 = mt.unit(b.out(t1))
+        m = mt.Flat(b.at(t1) + o1 * 0.004, o1, axis + o1 * 0.06)
+
+        def p_sheath(t):
+            k = Ink(t, pal, "nylon", "#2a2928")
+            out = t.h > 0.020
+            k.sew(np.where(out, t.e, 9), t.u + t.v, 0.0035, much=0.45)
+            k.patch(np.where(out, slab(t.u, t.v, 0.060, 0.022, 0.002, (0, -0.020)), 9), 0.0014, "web", "#31302d", sewn=0.0022, across=t.u)
+            return k.worn(np.abs(t.h - 0.025), 0.26, 0.003).done()
+        hard("sheath", m, mt.box(0.0400, 0.150, 0.007, 3, (0, 0.000)), [(0, -0.012), (0, 0.0200), (0.0030, 0.0255), (0.0085, 0.0280)], p_sheath, walls=1)
+        hard("sheath flap", m, mt.round_off([(-0.021, 0.036), (0.021, 0.036), (0.021, 0.079), (-0.021, 0.079)], 0.006, 2), [(0, 0.010), (0, 0.0270), (0.0028, 0.0310)], lambda t: Ink(t, pal, "nylon", "#2a2928").sew(np.where(t.h > 0.02, t.e, 9), t.u + t.v, 0.0035, much=0.45).patch(np.where(t.h > 0.02, slab(t.u, t.v, 0.018, 0.018, 0.002, (0, 0.049)), 9), 0.0010, "velcro", "#242322", sewn=0).worn(t.e, 0.26, 0.002).done(), walls=1)
 
     def knees(self):
         """Hard caps over the knees, with a raised shield, rivets and a soft rim."""

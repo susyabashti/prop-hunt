@@ -1,4 +1,4 @@
-"""Team 6: thirty-one, long-limbed and leaner than the Hired Gun. Only a strip of skin above his glasses is ever seen."""
+"""Team 6: thirty-one, long-limbed and leaner than Shin 13. Only a strip of skin above his glasses is ever seen."""
 from girth import sized
 
 BODY = dict(tall=1.85, gender=1.0, age=0.50, muscle=0.88, weight=0.62, ideal=0.75, height=0.55, race={"african": 0.5, "caucasian": 0.5})

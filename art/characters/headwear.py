@@ -29,8 +29,8 @@ class Shell:
     """The outside of the helmet: round(az) goes round it, s from 0 at the rim to 1 at the top."""
     RIM = np.array([(0, 0.0215), (28, 0.0210), (48, 0.0200), (60, 0.0270), (74, 0.0400), (88, 0.0455), (102, 0.0420), (116, 0.0230), (130, -0.0040), (148, -0.0240), (180, -0.0310)])
 
-    def __init__(self, H, lift=0.0210):
-        self.eyes = eyes_of(H)
+    def __init__(self, H, lift=0.0210, head=None):
+        self.eyes, self.head = eyes_of(H), head
         x = c.surface(H, 1)[0]
         q = x[x[:, 2] > self.eyes[2] + 0.030]
         self.A, self.B, self.top = np.abs(q[:, 0]).max() + lift, np.ptp(q[:, 1]) / 2 + lift * 0.95, q[:, 2].max() + lift * 1.02
@@ -61,7 +61,8 @@ class Shell:
         R = []
         if inner:
             b = self.at(az, 0)
-            R = [b + (0, 0, 0.032) - self._out(az) * 0.0235, b + (0, 0, 0.010) - self._out(az) * 0.0120, b + (0, 0, 0.0004) - self._out(az) * 0.0085]
+            lip, wall, seal = b + (0, 0, 0.0004) - self._out(az) * 0.0080, b + (0, 0, 0.012) - self._out(az) * 0.0110, self.skull(b, SEAL, -0.0030)
+            R = [seal, wall * 0.42 + seal * 0.58 + (0, 0, 0.0035), wall, lip]  # the padding: from the rim up and in, until it lies on the mask, so that nobody looks past it
         R += [self.at(az, np.full(n, s)) for s in rows]
         x = np.concatenate([*R, self.at(np.zeros(1), np.ones(1))])
         F = a.tris(shapes.grid(n, len(R)))
@@ -76,22 +77,44 @@ class Shell:
     def _out(self, az):
         return np.stack([np.sin(az), -np.cos(az), 0 * az], -1)
 
+    def climb(self, b, up):
+        """Where the head under the rim points b is `up` metres higher than they are: (round, up) as the mask is drawn."""
+        d = b - self.head.o
+        az, el = np.arctan2(d[:, 0], -d[:, 1]), np.radians(np.linspace(-40, 75, 116))
+        z = np.array([self.head.lay(np.stack([az, np.full(len(az), e)], 1), 0.003)[:, 2] for e in el])
+        return np.stack([az, [np.interp(h, np.maximum.accumulate(z[:, i]), el) for i, h in enumerate(b[:, 2] + up)]], 1)
 
-def helmet(H, pal, style="gun"):
-    """The shell and what is fixed on it. style: "gun" = cloth cover, battery box behind; "six" = many small squares of velcro, a weight pouch behind."""
-    S = Shell(H)
+    def skull(self, b, up, lift):
+        return self.head.lay(self.climb(b, up), lift)
+
+    def mask_top(self, az):
+        """How high the mask goes under the padding, in degrees: well above the line where they meet."""
+        q = np.linspace(-np.pi, np.pi, 121)
+        t = self.climb(self.at(q, 0 * q), SEAL + 0.014)
+        i = np.argsort(t[:, 0])
+        return np.minimum(np.degrees(np.interp(az, t[i, 0], t[i, 1], period=2 * np.pi)), 57)
+
+
+SEAL = 0.027  # how far above the rim the padding meets the head
+
+
+def helmet(H, pal, style="six", head=None):
+    """The shell and what is fixed on it. style: "fast" = a painted shell with air holes and a square of velcro on each side; "six" = many small squares of velcro, a weight pouch behind."""
+    S = Shell(H, head=head or Skull(H))
     hx, hF, _ = S.mesh(200, np.linspace(0, 0.985, 56))
     tree = c.bvh(*S.mesh(160, np.linspace(0, 0.985, 44), False)[:2])
-    x, F, row = S.mesh(40, [0, 0.05, 0.20, 0.38, 0.55, 0.72, 0.87])
+    x, F, row = S.mesh(52, [0, 0.05, 0.20, 0.38, 0.55, 0.72, 0.87])
     m = x[F].mean(1)
-    inside = row[F].max(1) <= 3
+    inside = row[F].max(1) <= 4
     lab = np.where(inside, 3 + (m[:, 1] > S.mid[1]), np.where(np.abs(m[:, 0]) < 0.052, 0, np.where(m[:, 0] > 0, 1, 2)))
     ball = lambda out, r=0.11: mt.Ball(tree, S.mid, out, r)
     front, back, top = ball((0, -1, 0.42)), ball((0, 1, 0.02)), mt.Ball(tree, S.mid, (0, 0.10, 1), 0.10, (0, -1, 0))
     left = ball((1, 0.06, 0.20))
     patches = [(top, (0, 0.010), (0.056, 0.050), 0.006)]
-    if style == "gun":
-        patches += [(left, (-0.008, 0.062), (0.062, 0.024), 0.011), (back, (0, 0.070), (0.066, 0.028), 0.005)]
+    vents = []
+    if style == "fast":
+        patches = [(left, (-0.004, 0.064), (0.070, 0.036), 0.007), (back, (0, 0.078), (0.080, 0.030), 0.006), (top, (0, -0.022), (0.044, 0.062), 0.007)]
+        vents = [(top, (s * u, v), turn * s) for s in (-1, 1) for u, v, turn in ((0.029, 0.066, 62), (0.047, 0.024, 74), (0.046, -0.034, 104), (0.026, -0.078, 118))]
     else:
         patches += [(left, (-0.004, 0.064), (0.060, 0.030), 0.005), (left, (0.064, 0.038), (0.034, 0.036), 0.005), (left, (-0.060, 0.050), (0.026, 0.026), 0.005), (back, (0, 0.078), (0.088, 0.024), 0.005)]
     az_ = lambda P: np.arctan2((P[:, 0]) / S.A, -(P[:, 1] - S.mid[1]) / S.B)
@@ -101,37 +124,43 @@ def helmet(H, pal, style="gun"):
         P = t.P * np.float32([1, 1, 1])
         Q = np.abs(P) * np.float32([1, 0, 0]) + P * np.float32([0, 1, 1])
         inn = (t.N * np.column_stack([P[:, 0], P[:, 1] - S.mid[1], 0 * P[:, 2]])).sum(1) < 0
-        k = Ink(t, pal, "nylon" if style == "gun" else "coat", pal.get("helmet"))
+        k = Ink(t, pal, "coat", pal.get("helmet"))
         az, z = az_(P), P[:, 2] - S.rim(az_(P)).astype(np.float32)
-        if style == "gun":  # a cloth cover: three panels, a hem with a cord in it, tucks at the corners
-            seams = [np.abs(Q[:, 0] - 0.054 - 0.10 * np.maximum(P[:, 1] - S.mid[1], 0) * 0.5), np.where(np.abs(P[:, 1] - S.mid[1] + 0.045) < 0.05, np.abs(P[:, 1] - S.mid[1] + 0.050 - 0.3 * (Q[:, 0] - 0.054)), 9) + 9 * (Q[:, 0] < 0.054),
-                     np.abs(P[:, 1] - S.mid[1] - 0.058 + 0.25 * (Q[:, 0] - 0.054)) + 9 * (Q[:, 0] < 0.054)]
-            for d in seams:
-                k.cut(d, 0.0014, 0.0009, 0.42).sew(d, P[:, 1] + P[:, 2], 0.0030)
-            k.up(0.0010 * st.n_(P * np.float32([1, 1, 2]), 34, 501, 3))
-            hem = np.abs(z - 0.013)
-            k.cut(np.where(inn, 9, hem), 0.0012, 0.0007, 0.35).sew(np.where(inn, 9, hem), az * 0.11, 0.0028)
-            k.up(0.0009 * np.exp(-((z - 0.006) / 0.004) ** 2) * ~inn)
-        else:
-            k.cut(np.where(inn, 9, np.abs(z - 0.0055)), 0.0008, 0.0008, 0.30)
+        bead = 0.0085 if style == "fast" else 0.0055
+        k.cut(np.where(inn, 9, np.abs(z - bead)), 0.0008, 0.0008, 0.30)
+        if style == "fast":  # a dark rubber edge, a raised line over it, and oblong holes for air with a soft lip
+            rim = step(bead, bead - 0.0006, z) * ~inn
+            k.tint(pal["rim"], 0.94 * rim).up(0.0007 * np.exp(-((z - bead - 0.0028) / 0.0014) ** 2) * ~inn)
+            k.r = (k.r * (1 - rim) + 0.72 * rim).astype(np.float32)
+            for mount, at, turn in vents:
+                q = mount.uv(P)
+                d = np.where(((P - mount.at) @ mount.z > 0.02) & ~inn, slab(q[:, 0], q[:, 1], 0.0300, 0.0105, 0.0051, at, turn), 9)
+                k.up(0.0008 * np.exp(-((d - 0.0022) / 0.0015) ** 2) - 0.0040 * step(0.0008, -0.0022, d)).dim(0.90 * step(0.0002, -0.0016, d))
+                k.tint(pal["pale"], 0.25 * np.exp(-((d - 0.0014) / 0.0009) ** 2))
+            scratch = np.abs(st.n_(P * np.float32([1, 0.35, 1]), 120, 541, 2))  # thin scratches and a few chips from use
+            k.tint(pal["pale"], 0.34 * np.exp(-(scratch / 0.018) ** 2) * step(0.5, 1.1, st.n_(P, 24, 542, 3)) * ~inn).dust(0.10)
         for mount, at, (w, h), r in patches:
             p = (Q if mount is left else P) - mount.at
             ahead = p @ mount.z > 0.02
             q = mount.uv(Q if mount is left else P)
             d = np.where(ahead & ~inn, slab(q[:, 0], q[:, 1], w, h, r, at), 9)
-            k.patch(d, 0.0013, "velcro", sewn=0.0028 if style == "gun" else 0)
-        k.dim(0.45 * inn)
-        k.worn(np.where(inn, 9, np.abs(z)), 0.30, 0.0035)
+            k.patch(d, 0.0013, "velcro", sewn=0)
+        # inside: soft pads, side by side, in dark cloth
+        pad = np.abs(np.mod(az / 0.42 + 0.5, 1) - 0.5) * 0.42 * 0.11
+        k.over(inn * step(0.0035, 0.0050, z), "jersey", "#232325").up(0.0030 * inn * step(0.0, 0.009, pad)).dim(inn * (0.30 * step(0.0030, 0.0005, pad) + 0.55 * step(0.006, 0.026, z)))
+        k.worn(np.where(inn, 9, np.abs(z)), 0.12 if style == "fast" else 0.30, 0.0035)
         return k.done()
     out = [a.Piece("helmet", x, F, a.hi(hx, hF), a.tidy(lab, F, 2, 8), paint, 1.0, [(0, 1), (0, 2)], bone="head")]
     hard = lambda name, mount, ring, prof, p, **how: mt.pad(name, mount, ring, prof, p, bone="head", **how)
 
     # the mount for night glasses: a plate, a frame on it, a dark socket, two lugs
+    fast = style == "fast"
+
     def p_plate(t):
-        k = Ink(t, pal, "polymer")
+        k = Ink(t, pal, "polymer", pal["hard"] if fast else None)
         k.hole(slab(t.u, t.v, 0.020, 0.026, 0.004, (0, 0.002)), 0.0030, 0.6).screw(t.u, t.v, (0, 0.0225), 0.0030).screw(t.u, t.v, (-0.018, -0.020), 0.0030).screw(t.u, t.v, (0.018, -0.020), 0.0030)
         return k.worn(t.e, 0.30, 0.002).done()
-    sh = mt.round_off([(-0.026, -0.027), (0.026, -0.027), (0.026, 0.012), (0.015, 0.030), (-0.015, 0.030), (-0.026, 0.012)], 0.005, 2)
+    sh = mt.round_off([(-0.033, -0.034), (0.033, -0.034), (0.026, -0.010), (0.029, 0.016), (0.017, 0.031), (-0.017, 0.031), (-0.029, 0.016), (-0.026, -0.010)] if fast else [(-0.026, -0.027), (0.026, -0.027), (0.026, 0.012), (0.015, 0.030), (-0.015, 0.030), (-0.026, 0.012)], 0.005, 2)
     out.append(hard("shroud", front, sh, [(0, -0.003), (0, 0.0048), (0.0018, 0.0066)], p_plate, scale=1.3))
     fr = mt.round_off([(-0.0155, -0.018), (0.0155, -0.018), (0.0155, 0.014), (0.010, 0.019), (-0.010, 0.019), (-0.0155, 0.014)], 0.003, 2)
 
@@ -140,7 +169,14 @@ def helmet(H, pal, style="gun"):
         return k.hole(slab(t.u, t.v, 0.0185, 0.0235, 0.003, (0, -0.001)), 0.0030, 0.75).cut(t.v + 0.006, 0.0008, 0.0006).worn(t.e, 0.35, 0.002).done()
     out.append(hard("shroud frame", front, fr, [(0, 0.004), (0, 0.0120), (0.0014, 0.0135)], p_frame, scale=1.3))
     p_dark = lambda t: Ink(t, pal, "polymer", "#2a2b2d").cut(t.v, 0.0008, 0.0006).worn(t.e, 0.30, 0.002).done()
-    for s in (-1, 1):
+    if fast:  # the foot of the night glasses, folded up, and behind it a short post for a light
+        out.append(hard("foot", front, mt.round_off([(-0.014, 0.030), (0.014, 0.030), (0.018, 0.050), (0.013, 0.066), (-0.013, 0.066), (-0.018, 0.050)], 0.004, 2), [(0, -0.002), (0, 0.0090), (0.0022, 0.0118)], lambda t: Ink(t, pal, "polymer", "#242527").hole(slab(t.u, t.v, 0.0120, 0.0075, 0.002, (0, 0.042)), 0.0026, 0.75).cut(t.v - 0.0535, 0.0010, 0.0009, 0.5).screw(t.u, t.v, (0, 0.0590), 0.0030).worn(t.e, 0.34, 0.002).done(), scale=1.2))
+        for s in (-1, 1):
+            out.append(hard(f"foot arm {s}", front, mt.box(0.0060, 0.034, 0.002, 2, (s * 0.0200, 0.044)), [(0, -0.002), (0, 0.0130), (0.0014, 0.0146)], p_dark))
+        post = ball((0, 0.80, 1))
+        out.append(hard("post foot", post, mt.box(0.020, 0.026, 0.004, 2), [(0, -0.002), (0, 0.0040), (0.0018, 0.0058)], p_dark))
+        out.append(hard("post", post, mt.box(0.0085, 0.0110, 0.003, 2), [(0, 0.003), (0, 0.0190), (-0.0022, 0.0205), (-0.0022, 0.0250), (0.0010, 0.0266)], p_dark))
+    for s in () if fast else (-1, 1):
         out.append(hard(f"lug {s}", front, mt.box(0.0085, 0.026, 0.002, 2, (s * 0.0315, -0.004)), [(0, -0.002), (0, 0.0078), (0.0016, 0.0094)], p_dark))
 
     # rails over the ears
@@ -164,18 +200,8 @@ def helmet(H, pal, style="gun"):
     r = hard("cleat", cleat, mt.box(0.017, 0.024, 0.004, 2, (0, 0.004)), [(0, -0.002), (0, 0.0075), (0.0025, 0.0105)], lambda t: Ink(t, pal, "polymer", "#2b2c2e").hole(slab(t.u, t.v, 0.0085, 0.0050, 0.002, (0, 0.006)), 0.002).worn(t.e, 0.3, 0.002).done())
     out += [r, mt.mirrored(r)]
 
-    # behind: a battery box, or a flat pouch
-    p0 = back(0.0, 0.012)
-    flat = mt.Flat(p0, (0, 1, 0.06))
-    if style == "gun":
-        def p_box(t):
-            k = Ink(t, pal, "polymer", "#2f3032")
-            k.cut(np.abs(t.v - 0.004), 0.0012, 0.0012, 0.5).cut(slab(t.u, t.v, 0.070, 0.052, 0.006), 0.0009, 0.0006, 0.35)
-            return k.screw(t.u, t.v, (-0.038, 0.026), 0.0026).screw(t.u, t.v, (0.038, 0.026), 0.0026).screw(t.u, t.v, (-0.038, -0.024), 0.0026).screw(t.u, t.v, (0.038, -0.024), 0.0026).worn(t.e, 0.28, 0.0025).done()
-        out.append(hard("battery box", flat, mt.box(0.088, 0.064, 0.010, 3), [(0, -0.030), (0, 0.0200), (0.0045, 0.0265)], p_box, walls=1))
-        for s in (-1, 1):
-            out.append(hard(f"box arm {s}", flat, mt.box(0.016, 0.022, 0.003, 2, (s * 0.050, 0.004)), [(0, -0.036), (0, 0.004), (0.002, 0.0065)], p_dark))
-    else:
+    # behind: a flat pouch with weights
+    if not fast:
         def p_pouch(t):
             k = Ink(t, pal)
             top = t.h > 0.008
@@ -223,23 +249,23 @@ def along_line(P, u, v):
 
 # ---------------------------------------------------------------- the mask
 
-SLOT = (41.0, 12.0, 4.0)  # the opening for the eyes: half width, half height, how far above the eyes its middle is, in degrees
+SLOT = (41.0, 12.0, 4.0, 11.0)  # the opening for the eyes: half width, half height, how far above the eyes its middle is, in degrees, and how far it reaches up over the nose. H.slot = another one
 
 
 def slot(H, n, grow=0.0):
-    o = eyes_of(H) + (0, 0.095, 0.010)
+    o, S = eyes_of(H) + (0, 0.095, 0.010), getattr(H, "slot", SLOT)
     e = H.joint("l-eye") + (0, -0.013, 0) - o
-    mid = np.degrees(np.arctan2(e[2], np.hypot(e[0], e[1]))) + SLOT[2]
+    mid = np.degrees(np.arctan2(e[2], np.hypot(e[0], e[1]))) + S[2]
     t = np.linspace(0, 2 * np.pi, n, endpoint=False)
     f = lambda q: np.sign(q) * np.abs(q) ** 0.72
-    az, el = (SLOT[0] + grow) * f(np.cos(t)), (SLOT[1] + grow) * f(np.sin(t))
-    el = el + np.where(el < 0, 11.0 * np.exp(-(az / 11.0) ** 2), 0)  # the mask reaches up over the nose, under the glasses
+    az, el = (S[0] + grow) * f(np.cos(t)), (S[1] + grow) * f(np.sin(t))
+    el = el + np.where(el < 0, S[3] * np.exp(-(az / 11.0) ** 2), 0)  # the mask reaches up over the nose
     return np.radians(np.stack([az, mid + el], 1))
 
 
-def mask(H, weights, pal, folds=0.0, top=None):
-    """A thin cloth mask with one opening for the eyes. folds = how deep it bunches round the neck. top(az) = how high it reaches, in degrees."""
-    head = Skull(H)
+def mask(H, weights, pal, folds=0.0, top=None, head=None, bound=False):
+    """A thin cloth mask with one opening for the eyes. folds = how deep it bunches round the neck. top(az) = how high it reaches, in degrees. bound = a rolled edge round the opening, where no glasses hide it."""
+    head = head or Skull(H)
     o = head.o
 
     def lay(ae, lift=0.0030):
@@ -250,8 +276,8 @@ def mask(H, weights, pal, folds=0.0, top=None):
         return head.lay(ae, lift + w)
 
     def sheet(fine):
-        grid, side, along = (0.0044, 36, 150) if fine else (0.0165, 9, 34)
-        hole = slot(H, 96 if fine else 26)
+        grid, side, along = (0.0044, 46, 150) if fine else (0.0145, 13, 46)
+        hole = slot(H, 96 if fine else 34)
         az = np.linspace(-np.pi, np.pi, along)
         low, high = np.radians(bottom(az) - (13 if folds else 0)), np.radians(top(az))
         up = np.linspace(low[0], high[0], side)
@@ -293,7 +319,13 @@ def mask(H, weights, pal, folds=0.0, top=None):
         h = t.hem
         k.up(0.0008 * step(0.0050, 0.0030, h)).cut(np.abs(h - 0.0050), 0.0008, 0.0004, 0.3)
         return k.done()
-    return lay, [a.Piece("mask", x, F, a.hi(hx, hF), (np.abs(np.arctan2(m[:, 0], -m[:, 1])) > 1.75).astype(int), paint, 1.0, W=weights(x))]
+    out = [a.Piece("mask", x, F, a.hi(hx, hF), (np.abs(np.arctan2(m[:, 0], -m[:, 1])) > 1.75).astype(int), paint, 1.0, W=weights(x))]
+    if bound:
+        q = slot(H, 34)
+        v, f = shapes.tube(lay(q, 0.0022), 0.0019, 5, closed=True, up=np.array([0, -1.0, 0.2]))
+        lab, glue = sew.slit(a.tris(f), 5, len(q), 2)
+        out.append(a.Piece("mask edge", v, a.tris(f), a.hi(v, f), lab, lambda t: Ink(t, pal, "jersey", pal["mask"]).done(), 1.0, glue, W=weights(v)))
+    return lay, out
 
 
 def around(H, x):
@@ -465,3 +497,14 @@ def straps(H, S, lay, pal, mask):
     clip = mt.pad("chin buckle", flat, mt.round_off([(-0.0125, -0.015), (0.0125, -0.015), (0.0105, 0.0), (0.0125, 0.015), (-0.0125, 0.015), (-0.0105, 0.0)], 0.003, 2), [(0, -0.002), (0, 0.0048), (0.0018, 0.0066)],
                   lambda t: Ink(t, pal, "polymer", "#2a2b2d").cut(t.v - 0.002, 0.001, 0.0009, 0.5).cut(np.abs(t.u) - 0.0065, 0.0008, 0.0006).worn(t.e, 0.3, 0.002).done(), bone="head")
     return [*out, clip]
+
+
+def head_pieces(H, pal, style):
+    """Everything on the head of a soldier: (mask, hat). "six" has glasses and a headset, "fast" has neither."""
+    bx, _, bW = c.surface(H, 1)
+    head = Skull(H)
+    S, hat = helmet(H, pal, style, head)
+    lay, cloth = mask(H, lambda p: sew.nearest(bx, p, bW)[0], pal, 0.0045, S.mask_top, head, bound=style == "fast")
+    if style == "six":
+        hat += [*glasses(H, lay, pal), *headset(H, S, pal)[0]]
+    return cloth, [*hat, *straps(H, S, lay, pal, cloth[0])]

@@ -74,8 +74,9 @@ class Ink:
         C = st.shade(st.base(t, col or self.pal["cloth"]), 1 + 0.025 * slub + 0.03 * mid + 0.05 * big)
         if "ridge" in t.piece.hi:
             r = t.get("ridge")
-            C = st.mix(C, np.clip(C * 1.35 + 0.03, 0, 0.9), np.clip(0.03 + r * 70, 0, 0.20))
-            C = st.mix(C, C * 0.68, np.clip(-r * 80, 0, 0.26))
+            q = self.pal.get("folds", 1.0)  # how much paler the ridges and darker the hollows have become
+            C = st.mix(C, np.clip(C * 1.35 + 0.03, 0, 0.9), np.clip(0.03 + r * 70 * q, 0, 0.20 * q))
+            C = st.mix(C, C * 0.68, np.clip(-r * 80 * q, 0, 0.26 * q))
         return C, 0.00006 * slub, np.full(len(P), 0.90, np.float32)
 
     def jersey(self, col=None, seed=611):
@@ -181,6 +182,21 @@ class Ink:
         k = step(0.0003, -0.0004, d)
         self.dim(0.30 * step(0.0020, 0.0, np.where(d > 0, d, 9))).weave(None, k)
         return self.up((0.00042 + 0.00016 * np.sin(x * 2 * np.pi / 0.0021)) * k).tint(self.pal["thread"], (0.78 + 0.12 * np.sin(x * 2 * np.pi / 0.0021)) * k)
+
+    def creased(self, much=1.0, on=1.0, seed=771):
+        """Cloth that has been worn for weeks: short slanting pulls that start and run out, over soft swells. A little dark in their depth and pale beside it."""
+        P = self.t.Q
+        side, z = P[:, 0] + 0.8 * P[:, 1], P[:, 2]
+        lo, pale = np.zeros(len(P), np.float32), np.zeros(len(P), np.float32)
+        for i, (slant, wave) in enumerate(((0.75, 0.052), (-0.60, 0.047), (0.15, 0.036))):
+            q = (z + slant * side) / wave + 0.55 * st.n_(P, 8, seed + i, 2)
+            d = np.abs(np.mod(q, 1) - 0.5) * 2  # 0 on a pull
+            run = np.clip(1.25 * st.n_(P * np.float32([0.55, 0.55, 1.0]), 15, seed + 5 + i, 2) - 0.25, 0, 1)  # where it shows, and how deep
+            lo = np.maximum(lo, np.exp(-(d / 0.30) ** 2) * run)
+            pale = np.maximum(pale, np.exp(-((d - 0.55) / 0.22) ** 2) * run)
+        k = much * on
+        self.up((-0.0024 * lo + 0.0009 * pale + 0.0014 * st.n_(P, 10, seed + 9, 2)) * k)
+        return self.dim(0.15 * lo * k).tint(np.clip(self.C * 1.30 + 0.02, 0, 0.9), 0.14 * pale * k)
 
     def button(self, u, v, at, r=0.0056, col="#8c7a62", turn=0.4):
         """A sewn-on button: a dished disc with a rim, four holes and a cross of thread."""

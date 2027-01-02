@@ -6,13 +6,13 @@ import carrier
 import cloth as c
 import headwear as hw
 import mounts as mt
+import patches
 import sew
 import skel
 import stuff as st
 import tailor
 import uniform
 import where
-from hunters.hiredgun.sheets import head_pieces
 from hunters.team6 import clothes as tc
 from ink import Ink, slab
 from skinpaint import step
@@ -52,27 +52,13 @@ def cloth(t, u, v, seed=0):
     return k
 
 
-def flag(k, d, u, v, w=0.080, h=0.044):
-    """The flag on his sleeve, in two tones of brown. u = from its middle to the front of the arm, v = up. The stars always lead."""
-    k.patch(d, 0.0014, "nylon", "#a8946f", sewn=0)
-    inn = d < -0.0016
-    row = np.floor((h / 2 - v) / (h / 13))
-    k.tint("#54442f", 0.92 * (inn & (np.mod(row, 2) == 0)))
-    box = inn & (u > w / 2 - 0.4 * w) & (row < 7)
-    k.tint("#54442f", 1.0 * box)
-    a_, b_ = (w / 2 - u) / (0.4 * w / 6), (h / 2 - v) / (h * 7 / 13 / 5)
-    k.tint("#a8946f", 0.9 * (box & (np.hypot((np.mod(a_, 1) - 0.5) * 1.0, (np.mod(b_, 1) - 0.5) * 0.9) < 0.27)))
-    k.cut(np.abs(d + 0.0012), 0.0008, 0.0005, 0.35)
-    thread = np.sin((u + 0.3 * v) * 2 * np.pi / 0.0012)
-    return k.up(0.00012 * thread * inn)
-
-
 def pieces():
     H, B = tc.stand()
     bx, _, bW = c.surface(H, 1)
     names = skel.weights()[1]
     shirt, trousers, boots, gloves = (where.load("team6", k) for k in ("shirt", "trousers", "boots", "gloves"))
-    mask, hat = head_pieces(H, PAL, "six")
+    H.slot = (35.0, 11.0, 3.5, 11.0)  # no wider than the glasses
+    mask, hat = hw.head_pieces(H, PAL, "six")
     trousers = {**trousers, "W": tailor.leg_weights(trousers, B, names)}
     g = carrier.Rig(H, B, shirt, trousers, PAL)
     waist = tc.waist(B)
@@ -91,15 +77,10 @@ def pieces():
     g.loops((-0.437, 0.437, -0.110, 0.110), p_loop)
 
     body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B), lambda t: cloth(t, t.Q[:, 0], t.Q[:, 2]).done(), 4700, lambda d, r: 1.5 * step(0.0005, -0.0035, POCKET(d, r)), over=(waist - 0.006, 0))
+    g.add(*patches.on_sleeves("flag", body[0], B, patches.us_flag(), (0.089, 0.057), 0.088, -9.0, 4.0))
     x = tailor.legs_apart(trousers, B, names)
     F = trousers["F"]
-    # below the fold the trousers go into the boots
-    bt = c.bvh(boots["x"], boots["F"])
-    near = [bt.find_nearest(mt.Vector(q)) if q[2] < 0.235 else (None,) * 4 for q in x]
-    for i, (h, n, _, far) in enumerate(near):
-        if h is not None and h[2] > 0.1:
-            k = step(0.024, 0.012, far) * step(0.232, 0.218, x[i, 2])
-            x[i] = x[i] * (1 - k) + (np.array(h) - 0.0035 * np.array(n)) * k
+    x = uniform.into_boots(x, boots)
     G = F[~sew.hidden(F, x[:, 2] > waist + 0.008)]
     x, G, W, rest = c.compact(x, G, trousers["W"], trousers["rest"])
     g.trousers = dict(x=x, F=G, W=W)
@@ -139,7 +120,7 @@ def p_loop(t):
 
 
 def p_shirt(t, B):
-    """A field shirt: a low round collar, shoulder seams, slanted pockets with the flag on both arms, cuffs with a button."""
+    """A field shirt: a low round collar, shoulder seams, slanted pockets on both arms, cuffs with a button."""
     x, y, z = t.Q.T
     arm, down, round_ = t.get("arm"), t.get("down"), t.get("round")
     neck, hips = B["neck_01"][1], B["pelvis"][1]
@@ -161,10 +142,6 @@ def p_shirt(t, B):
     lid = 0.126 - 0.10 * round_
     e = np.where(d < 0, down - lid, 9)
     k.seam(np.where(d < 0, lid - down, 9), round_, (0.0032, 0.0068), deep=0.0016, roll=0.0008, much=0.55).up(0.0014 * (d < 0) * step(0.0005, -0.0015, e))
-    u, v = round_ + SLANT * (down - 0.150) + 0.002, 0.096 - down
-    c_, s_ = np.cos(0.10), np.sin(0.10)
-    u, v = u * c_ + v * s_, -u * s_ + v * c_
-    flag(k, np.where(sleeve, slab(u, v, 0.080, 0.044, 0.002), 9), u, v)
     # the elbow patch and the cuff
     p = np.where(sleeve, slab(np.abs(round_) - 0.145, down, 0.140, 0.170, 0.020, (0, elbow + 0.010)), 9)
     k.cut(p, 0.0012, 0.0008, 0.35).sew(np.where(p < 0, -p, 9), down + round_, 0.0028)
@@ -227,4 +204,4 @@ def p_trousers(t, B):
 def build(res):
     """Body, bones and {sheet: (object, pieces, pictures)}."""
     H, B, G = pieces()
-    return H, B, a.sheets(body=([p for p in G["body"] if p.name.startswith("shirt")], res), legs=([p for p in G["body"] if not p.name.startswith("shirt")], res), gear=(G["gear"], res), gloves=(G["gloves"], res // 2), mask=(G["mask"], res // 2), hat=(G["hat"], res // 2))
+    return H, B, a.sheets(body=([p for p in G["body"] if p.name.startswith("shirt")], res), legs=([p for p in G["body"] if not p.name.startswith("shirt")], res), gear=(G["gear"], res), gloves=(G["gloves"], res // 2), mask=(G["mask"], res // 2), hat=(G["hat"], res))

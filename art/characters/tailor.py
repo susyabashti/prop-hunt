@@ -393,7 +393,8 @@ def legs_apart(d, B, names, gap=0.0055, long=0.34):
     l, r = legs[:, :4].sum(1), legs[:, 4:].sum(1)
     sign = np.sign(l - r)
     y = np.einsum("nij,nj->ni", Mx, x) + W @ T
-    top = y[(l > 0.2) & (r > 0.2)][:, 2].min()  # below this every point is on one leg
+    both = np.minimum(l, r)
+    top = y[both > min(0.2, 0.8 * both.max())][:, 2].min()  # below this every point is on one leg
     z = np.linspace(top - long, top + 0.01, 36)
     near = lambda k, q: np.abs(y[:, 2] - q) < 0.008 if k is None else (np.abs(y[:, 2] - q) < 0.008) & (sign == k)
     mid = np.array([(y[near(1, q), 0].min() + y[near(-1, q), 0].max()) / 2 for q in z])
