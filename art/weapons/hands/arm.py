@@ -348,7 +348,7 @@ def cuffed(who):
     seam = lip - s["cuff"]
     rows = [(lip - 16, 4.4), (lip - 5, 5.0), (lip - .7, 5.6), (lip, 6.3), (lip - .7, 7.0), (lip - 3, 7.4), (lip - 12, 7.2), (lip - 22, 7.0), (lip - 32, 6.9), (seam + 1.5, 6.9), (seam, 6.4), (seam - 1.5, 7.6)]
     z = seam - 1.5
-    for step, off in ((4, loose), (5, loose + 1.5), *[(5.6, loose + 2)] * 18, *[(8, loose + 2)] * 8, *[(12, loose + 1.5)] * 6, *[(18, loose + 1)] * 5):
+    for step, off in ((4, loose), (5, loose + 1.5), *[(5.6, loose + 2)] * 18, *[(10.7, loose + 2)] * 6, *[(18, loose + 1.5)] * 4, *[(30, loose + 1)] * 3):
         z -= step
         if z > -412:
             rows.append((z, off))
@@ -362,7 +362,7 @@ def cuffed(who):
         return 2.0 * np.sin(a - .4) + .8 * np.sin(2 * a + 2)
 
     push = (-seam, -seam + 50, -seam + 130, 420), s["push"]
-    return Tube(rows, 54, who, lift, twist, (11, push, 2.4, .4, 2 + len(who)))
+    return Tube(rows, 50, who, lift, twist, (11, push, 2.4, .4, 2 + len(who)))
 
 
 def turned_back(rows):
