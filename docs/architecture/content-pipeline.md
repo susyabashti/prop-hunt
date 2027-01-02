@@ -298,7 +298,8 @@ painting: colour, surface and normal. Their channels are listed at `Painted` in 
 ### Cloth and leather
 
 Threads and leather grain are far finer than a Hunter's pictures, so they are drawn on top of those. `content/fabrics/fabrics.jpg`
-holds a close-up of each fabric that repeats, most of them from scans of the real thing. For each sheet of clothes one small
+holds a close-up of each fabric that repeats, most of them from scans of the real thing. The build compresses them, like the
+pictures of models. For each sheet of clothes one small
 picture says which fabric is where, which way its threads run and how strong they are. A material names it in its `extras`:
 `"fabric": {"index": <texture>}`. It holds numbers, so it stays a PNG and is never compressed or blended.
 
