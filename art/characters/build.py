@@ -14,6 +14,7 @@ import bpy
 import numpy as np
 from scipy.spatial import cKDTree
 
+import beard
 import cloth
 import face
 import hair
@@ -69,6 +70,29 @@ def under_hat(o, hat, row):
     return rig.remove(o, np.nonzero(above > 0.020)[0].tolist())
 
 
+def hair_mesh(who, H, D, ao, names, look, m, hat):
+    """All hair as one object. It moves with the skin it grows from."""
+    mat = rig.material(f"{who}-hair", *beard.painted(look), hair=True, value=getattr(look, "HAIR_ROUGH", 0.42), one_sided=getattr(look, "HAIR_ONE_SIDED", False))
+    parts, move = [], []
+    for q in look.hair(H, m["P"], m["N"], m["mask"], hat=(hat["x"], cloth.normals(hat["x"], hat["F"])) if hat else None):
+        q.data.materials.append(mat)
+        x = rig.points(q)
+        if hasattr(look, "hangs"):  # hair so long that it lies on the chest
+            rig.weigh(q, ao, look.hangs(H, x, names), names)
+        else:
+            rig.fixed(q, ao, "head")
+        parts.append(q)
+        if q.name.startswith(("hair", "bun")):  # nothing on the scalp moves
+            move.append({k: np.zeros_like(x) for k in D})
+            continue
+        per = q["per"]
+        root = x.reshape(-1, per, 3)[:, :2].mean(1)
+        move.append({k: np.repeat(face.carried(H, d, root), per, 0) for k, d in D.items()})
+    hairs = rig.join(f"{who}-hair", parts)
+    rig.expressions(hairs, {k: np.concatenate([q[k] for q in move]) for k in D})
+    return hairs
+
+
 def build(who, size=2048, fast=False):
     me, look, sheets_ = (importlib.import_module(m) for m in (f"hunters.{who}", f"hunters.{who}.body", f"hunters.{who}.sheets"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -76,7 +100,8 @@ def build(who, size=2048, fast=False):
     W, names = skel.weights()
     say("clothes painted")
     ao = rig.skeleton(who, B, {s: H.joint(f"{s}-eye") for s in "lr"})
-    D = {k: face.moves(H, v) for k, v in face.EXPRESSIONS.items()}
+    less = getattr(look, "LESS", {})  # a face that is angry at rest gives some of that up for other expressions
+    D = {k: face.moves(H, v) - face.moves(H, less.get(k, {})) for k, v in face.EXPRESSIONS.items()}
     if hasattr(sheets_, "CALM"):  # under a mask only a part of the face moves
         D = {k: d * sheets_.CALM(H)[:, None] for k, d in D.items()}
 
@@ -104,7 +129,9 @@ def build(who, size=2048, fast=False):
         for d in D.values():
             d[use] *= still
     eye, relief = face.sheet(game.eye_texture(**look.EYES), **getattr(look, "TEETH", {}))
-    wet = rig.material(f"{who}-eyes", eye, relief, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=1.0)
+    wet = rig.material(f"{who}-eyes", eye, relief, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=getattr(look, "EYE_WET", 1.0))
+    if hasattr(look, "EYE_WET"):  # less of the sky in them, so that dark eyes stay dark
+        wet.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.15
     parts, move = [o], [{k: d[use] for k, d in D.items()}]
     for s in "lr":
         e = game.eyeball(H, s)
@@ -124,22 +151,7 @@ def build(who, size=2048, fast=False):
     head = rig.join(f"{who}-head", parts)
     rig.expressions(head, {k: np.concatenate([q[k] for q in move]) for k in D})
 
-    # hair moves with the skin it grows from
-    mat = rig.material(f"{who}-hair", hair.atlas(1024, **look.HAIR), hair=True, value=getattr(look, "HAIR_ROUGH", 0.42), one_sided=getattr(look, "HAIR_ONE_SIDED", False))
-    parts, move = [], []
-    for q in look.hair(H, m["P"], m["N"], m["mask"], hat=(hat["x"], cloth.normals(hat["x"], hat["F"])) if hat else None):
-        q.data.materials.append(mat)
-        rig.fixed(q, ao, "head")
-        x = rig.points(q)
-        parts.append(q)
-        if q.name.startswith(("hair", "bun")):  # nothing on the scalp moves
-            move.append({k: np.zeros_like(x) for k in D})
-            continue
-        per = q["per"]
-        root = x.reshape(-1, per, 3)[:, :2].mean(1)
-        move.append({k: np.repeat(face.carried(H, d, root), per, 0) for k, d in D.items()})
-    hairs = rig.join(f"{who}-hair", parts)
-    rig.expressions(hairs, {k: np.concatenate([q[k] for q in move]) for k in D})
+    hairs = hair_mesh(who, H, D, ao, names, look, m, hat)
     say("face, hair and expressions")
 
     every = [head, hairs, *wear]
@@ -161,9 +173,28 @@ def build(who, size=2048, fast=False):
     f = where.out(who + ".glb")
     rig.export(f, [ao, *every])
     rig.pack(f, fabrics={f"{who}-{k}": m["fabric"] for k, (_, _, m) in sheets.items() if "fabric" in m})
-    for step in ("joints.py", "moves/idle.py", "folds.py"):
+    for step in ("joints.py", "moves/idle.py", *(["settle.py"] if hasattr(me, "SETTLE") else []), "folds.py"):
         subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), step), f], check=True)
     say("finished", f, f"{os.path.getsize(f) / 1e6:.1f} MB")
+
+
+def only_hair(who, path, size=2048):
+    """Give a finished model new hair, a beard for instance, and leave everything else as it is. Takes half a minute."""
+    import graft
+    me, look = (importlib.import_module(m) for m in (f"hunters.{who}", f"hunters.{who}.body"))
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    H = look.person()
+    B = skel.relaxed(H)
+    ao = rig.skeleton(who, B, {s: H.joint(f"{s}-eye") for s in "lr"})
+    _, _, m, _ = game.head(H, size, B, lash=hair.lashes(H)[0], **look.SKIN)
+    o = hair_mesh(who, H, {k: face.moves(H, v) for k, v in face.EXPRESSIONS.items()}, ao, skel.weights()[1], look, m, where.load(who, "hat"))
+    rig.lift(ao, [o], -me.GROUND)
+    f = where.out(who + "-only-hair.glb")
+    rig.export(f, [ao, o])
+    rig.pack(f)
+    graft.hair(path, f)
+    os.remove(f)
+    say("new hair in", path)
 
 
 if __name__ == "__main__":
@@ -172,10 +203,13 @@ if __name__ == "__main__":
     p.add_argument("--size", type=int, default=2048)
     p.add_argument("--fast", action="store_true")
     p.add_argument("--clothes", action="store_true")
+    p.add_argument("--hair", metavar="GLB", help="only make the hair again and put it into this finished model")
     p.add_argument("--drape")
     q = p.parse_args()
     if q.drape:
         drape(q.who, q.drape.split(","))
+    elif q.hair:
+        only_hair(q.who, q.hair, q.size)
     else:
         clothes(q.who, q.clothes)
         build(q.who, q.size, q.fast)

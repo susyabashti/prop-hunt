@@ -47,6 +47,14 @@ struct Picture {
 };
 constexpr sampler kPictureSampler(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
 
+// How much of a pixel something with holes covers. Close up its edge is sharp. Hair further away is thinner than a pixel, and
+// its opacity there is the share of the pixel that the hairs fill. A hard edge would leave black crumbs instead of soft ends.
+inline float hole_cover(float opacity, float edge) { return saturate((opacity - edge) / max(fwidth(opacity), 1e-4f) + 0.5f); }
+inline float hair_cover(float opacity, float edge, float2 texel) {
+    const float texels = max(length(dfdx(texel)), length(dfdy(texel)));
+    return mix(hole_cover(opacity, edge), saturate(opacity * 1.35f), saturate(log2(max(texels, 1.f)) * 0.5f));
+}
+
 // --- Stored bounce light ---
 // Three small volumes, one for each colour. Each point holds the average light (x) and the
 // direction it mostly comes from (yzw).

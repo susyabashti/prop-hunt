@@ -82,12 +82,12 @@ is still hiding. A match with nobody but computer players counts as well. A new 
 
 ## Barrels
 
-| | Name | What is in it | Hunter in it |
+| | Name | What is in it | Hunters in it |
 | :--- | :--- | :--- | :--- |
-| `deep` | Dead Calm | Harbor, sea and ice | Lookout, Rare |
+| `deep` | Dead Calm | Harbor, sea and ice | Lookout, Rare; Blackbeard, Legendary |
 | `market` | Bad Apple | Fruit, ice cream and the fair | Strongman, Uncommon |
-| `night` | Moonshine | Brass, steel and fire | Detective, Epic |
-| `gold` | Fool’s Gold | Hills, deserts and what is buried there | Gatecrasher, Legendary |
+| `night` | Moonshine | Brass, steel and fire | Detective, Epic; American Sniper, Legendary |
+| `gold` | Fool’s Gold | Hills, deserts and what is buried there | Gatecrasher, Legendary; Old Crow, Epic; No Name, Legendary |
 | `level` | Bounty | One skin for each of the three weapons carried, out of all the others | |
 
 **The player picks the barrel**, and can look at everything that is in it. Three things are on offer, and

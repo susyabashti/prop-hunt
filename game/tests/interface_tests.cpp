@@ -130,7 +130,7 @@ void every_hunter_has_a_card() {
 // The menus fit a picture into its place by the size the catalogue gives, so a wrong one would stretch it.
 void pictures_have_the_size_the_catalogue_gives() {
     std::vector<PictureFile> all(picture_files().begin(), picture_files().end());
-    for (const char* hunter : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"}) {
+    for (const char* hunter : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective", "blackbeard", "oldcrow", "noname", "sniper"}) {
         const std::vector<PictureFile> theirs = pictures_of_hunter(hunter);
         CHECK(theirs.size() == 2 + glove_table().size(), "%s has %zu pictures", hunter, theirs.size());
         all.insert(all.end(), theirs.begin(), theirs.end());
@@ -817,15 +817,16 @@ void a_hunter_can_be_chosen() {
     CHECK(on_show() == count - 1, "left goes round to the last, not to %d", on_show());
     g.press(Key::kPadEast);
     CHECK(on_show() == 0, "and back again");
+    const int below = count > 8 ? 3 : 2;                             // More than eight stand three in a row.
     g.press(Key::kDown);
-    CHECK(on_show() == 2, "down is the card below, not %d", on_show());
+    CHECK(on_show() == below, "down is the card below, not %d", on_show());
     CHECK(g.ui.profile.hunter == hunter_kinds[1].id && !asked_for_a_hunter(g), "so far only looking");
     g.press(Key::kReturn);
-    CHECK(g.ui.profile.hunter == hunter_kinds[2].id && asked_for_a_hunter(g) == 1, "Return chooses");
+    CHECK(g.ui.profile.hunter == hunter_kinds[size_t(below)].id && asked_for_a_hunter(g) == 1, "Return chooses");
     g.press(Key::kReturn);
     CHECK(!asked_for_a_hunter(g), "once");
     g.press(Key::kLeft), g.press(Key::kPadTop);
-    CHECK(g.ui.profile.hunter == hunter_kinds[1].id && asked_for_a_hunter(g) == 1, "and so does the top button");
+    CHECK(g.ui.profile.hunter == hunter_kinds[size_t(below - 1)].id && asked_for_a_hunter(g) == 1, "and so does the top button");
 
     g.point({130, 260}), g.press(Key::kMouseLeft);
     CHECK(on_show() == 0 && !asked_for_a_hunter(g), "a click on a portrait looks at them, not at %d", on_show());
@@ -834,7 +835,7 @@ void a_hunter_can_be_chosen() {
     g.press(Key::kEscape);
     g.run();
     CHECK(g.ui.screen() == Screen::kLoadout && on_show() == -1, "Escape goes back to the Loadout");
-    CHECK(g.ui.profile.hunter == hunter_kinds[1].id, "and keeps what was chosen");
+    CHECK(g.ui.profile.hunter == hunter_kinds[size_t(below - 1)].id, "and keeps what was chosen");
 }
 
 // Hunters who come with a level are not in the list before.

@@ -826,7 +826,7 @@ void joints_keep_their_shape(const Hunter& who) {
 // All Hunters, or the ones named.
 int main(int argc, char** argv) {
     int checked = 0;
-    for (const char* id : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"}) {
+    for (const char* id : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective", "blackbeard", "oldcrow", "noname", "sniper"}) {
         if (argc > 1 && std::none_of(argv + 1, argv + argc, [&](const char* name) { return std::string(name) == id; })) continue;
         std::string error;
         Hunter who = {id, nullptr, nullptr};

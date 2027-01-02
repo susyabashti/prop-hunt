@@ -34,7 +34,7 @@ bool HunterRenderer::start(id<MTLDevice> device, NSURL* shaders, NSURL* packed, 
     NSError* e = nil;
     id<MTLLibrary> library = [device newLibraryWithURL:shaders error:&e];
     if (!library) return fail(error, @"Could not prepare the Hunters", e);
-    fabrics_ = load_fabrics(device, [shaders.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"content/fabrics/fabrics.jpg"]);
+    fabrics_ = load_fabrics(device, shaders.URLByDeletingLastPathComponent);
     Together all;
     all.add([=, this](NSError** why) { return painter_.start(device, library, why); });
     all.add([=, this](NSError** why) { return (bend_ = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"bend"] error:why]) != nil; });

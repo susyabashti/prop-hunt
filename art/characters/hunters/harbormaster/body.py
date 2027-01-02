@@ -27,17 +27,17 @@ def person():
 SKIN = dict(arms=(0.70, 1.02), base="#bd8d74", age=0.95, red=0.62, sun=0.9, freckles=0.40, stubble=0, lips="#a4655a", scar=False, frown=0.6, white="#b4aca0", scalp="#8f867b",
             scalp_hair=(("#6f675e", 24000, 0.75), ("#aba398", 20000, 0.70), ("#d9d3c8", 9000, 0.75)))
 EYES = dict(dark="#2c4254", mid="#5a7f98", light="#a8c1cc", amber=0.10)
-HAIR = dict(dark="#a0988c", light="#d8d1c5", grey="#f2ede3", greys=0.45, roots=0.16)
+STRANDS = dict(dark="#cfc5b4", light="#faf4e8", grey="#fdfaf3", greys=0.40)
 
 
 def hair(H, P, N, mask, hat=None):
     """Every hair mesh of the Harbormaster."""
+    import beard as b
     import hair as h
     S = h.Head(P, N, mask)
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
-    return [h.ribbons("brows", *h.brows(S, n=100, length=0.0145), h.BROW, seed=1, twist=0.6),
-            h.ribbons("beard", *h.beard(S, eyes, n=370, area=lambda s: step(0.185, 0.150, s.w)), h.DENSE + h.THIN[:3], seed=5, twist=0.35, puff=0.5),
-            h.ribbons("sideburns", *h.beard(S, eyes, n=310, cheek=0.030, width=0.0088, thick=0.004, seed=6, area=lambda s: step(0.140, 0.180, s.w)), h.THIN, seed=6, twist=0.12, puff=0.6),
-            h.ribbons("moustache", *h.moustache(S, n=215, length=0.034, half=0.070, width=0.0074, thick=0.012), h.DENSE + h.THIN, seed=2, twist=0.45),
-            h.ribbons("hair", *h.sides(S, eyes, n=170, width=0.0125, length=0.030, gap=0.0050, below=eyes[2] + 0.030, hat=hat), h.DENSE + h.THIN, seed=3, twist=0.07),
+    return [h.ribbons("brows", *b.short(h.brows(S, n=84, length=0.0145, width=0.0044)), b.SHORT, seed=1, twist=0.6, taper=0.1),
+            *b.ribbons("beard", b.full(S, eyes, chin=0.074, cheek=0.032, thick=0.016, side=0.08, n=(330, 400, 340, 220)), seed=5),
+            *b.ribbons("moustache", b.moustache(S, length=0.032, half=0.072, thick=0.009, n=(140, 180, 120, 60)), seed=20),
+            h.ribbons("hair", *h.sides(S, eyes, n=170, width=0.0125, length=0.030, gap=0.0050, below=eyes[2] + 0.030, hat=hat), b.UNDER + b.LOCK, seed=3, twist=0.07),
             h.ribbons("lashes", *h.lashes(H), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]

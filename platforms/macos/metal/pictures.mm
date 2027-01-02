@@ -174,11 +174,17 @@ id<MTLTexture> PictureLoader::load(const ImageFile& image, NSError** error, bool
     return unpack_original(originals_, image, MTLStorageModePrivate, error);
 }
 
-static id<MTLTexture> read_fabrics(id<MTLDevice> device, NSURL* file) {
-    NSData* data = [NSData dataWithContentsOfURL:file options:NSDataReadingMappedIfSafe error:nil];
-    id<MTLTexture> strip = !data ? nil : [[[MTKTextureLoader alloc] initWithDevice:device] newTextureWithData:data
-        options:@{MTKTextureLoaderOptionSRGB : @NO, MTKTextureLoaderOptionTextureUsage : @(MTLTextureUsageShaderRead), MTKTextureLoaderOptionTextureStorageMode : @(MTLStorageModePrivate)}
-          error:nil];
+// From the folder with everything the game loads.
+static NSURL* fabrics_in(NSURL* content) { return [content URLByAppendingPathComponent:@"fabrics/fabrics.jpg"]; }
+
+static id<MTLTexture> read_fabrics(id<MTLDevice> device, NSURL* content, NSURL* packed) {
+    NSData* data = [NSData dataWithContentsOfURL:fabrics_in(content) options:NSDataReadingMappedIfSafe error:nil];
+    id<MTLTexture> strip = data ? read_packed(device, packed_name(packed, 0, data.bytes, data.length), false) : nil;
+    const bool compressed = strip != nil;
+    if (data && !strip)
+        strip = [[[MTKTextureLoader alloc] initWithDevice:device] newTextureWithData:data
+            options:@{MTKTextureLoaderOptionSRGB : @NO, MTKTextureLoaderOptionTextureUsage : @(MTLTextureUsageShaderRead), MTKTextureLoaderOptionTextureStorageMode : @(MTLStorageModePrivate)}
+              error:nil];
     // One square lies under the other in the file.
     const NSUInteger side = strip ? strip.width : 1, count = strip ? strip.height / side : 1;
     MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:strip ? strip.pixelFormat : MTLPixelFormatRGBA8Unorm width:side height:side mipmapped:YES];
@@ -186,6 +192,10 @@ static id<MTLTexture> read_fabrics(id<MTLDevice> device, NSURL* file) {
     d.arrayLength = count;
     d.usage = MTLTextureUsageShaderRead;
     d.storageMode = strip ? MTLStorageModePrivate : MTLStorageModeShared;
+    if (compressed) {  // In the sizes below one block, neighbours in the strip share a block. Nobody could tell those from plain cloth.
+        d.mipmapLevelCount = 1;
+        while (side >> d.mipmapLevelCount >= kBlock && d.mipmapLevelCount < strip.mipmapLevelCount) ++d.mipmapLevelCount;
+    }
     id<MTLTexture> squares = [device newTextureWithDescriptor:d];
     squares.label = @"Fabrics";
     if (!strip) {
@@ -195,27 +205,28 @@ static id<MTLTexture> read_fabrics(id<MTLDevice> device, NSURL* file) {
     }
     id<MTLCommandBuffer> commands = [[device newCommandQueue] commandBuffer];
     id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
-    for (NSUInteger i = 0; i < count; ++i)
-        [blit copyFromTexture:strip sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, i * side, 0) sourceSize:MTLSizeMake(side, side, 1)
-                    toTexture:squares destinationSlice:i destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
-    [blit generateMipmapsForTexture:squares];
+    for (NSUInteger l = 0; l < (compressed ? squares.mipmapLevelCount : 1); ++l)
+        for (NSUInteger i = 0, w = side >> l; i < count; ++i)
+            [blit copyFromTexture:strip sourceSlice:0 sourceLevel:l sourceOrigin:MTLOriginMake(0, i * w, 0) sourceSize:MTLSizeMake(w, w, 1)
+                        toTexture:squares destinationSlice:i destinationLevel:l destinationOrigin:MTLOriginMake(0, 0, 0)];
+    if (!compressed) [blit generateMipmapsForTexture:squares];
     [blit endEncoding];
     [commands commit];
     [commands waitUntilCompleted];
     return squares;
 }
 
-id<MTLTexture> load_fabrics(id<MTLDevice> device, NSURL* file) {
+id<MTLTexture> load_fabrics(id<MTLDevice> device, NSURL* resources) {
     // The menus and every map draw with the same squares, which nothing changes. So there is one copy for as long as anyone has it.
     static std::mutex mutex;
     static NSMapTable<NSString*, id<MTLTexture>>* const known = [NSMapTable strongToWeakObjectsMapTable];
     std::lock_guard lock(mutex);
-    id<MTLTexture> squares = [known objectForKey:file.path];
+    id<MTLTexture> squares = [known objectForKey:resources.path];
     if (squares.device == device) return squares;
     @autoreleasepool {  // The strip that the squares are cut from is as large again. It goes at once.
-        squares = read_fabrics(device, file);
+        squares = read_fabrics(device, [resources URLByAppendingPathComponent:@"content"], [resources URLByAppendingPathComponent:@"packed-pictures"]);
     }
-    [known setObject:squares forKey:file.path];
+    [known setObject:squares forKey:resources.path];
     return squares;
 }
 
@@ -366,6 +377,20 @@ bool pack_pictures(NSURL* content, NSURL* interface, NSURL* packed) {
                 if (!pack(loader, image, file, worst)) return false;
                 ++fresh;
             }
+        }
+    }
+    if (NSData* fabrics = [NSData dataWithContentsOfURL:fabrics_in(content.URLByResolvingSymlinksInPath)]) {
+        NSURL* const file = packed_name(packed, 0, fabrics.bytes, fabrics.length);
+        if ([files fileExistsAtPath:file.path]) {
+            ++known;
+        } else {
+            id<MTLTexture> strip = [loader newTextureWithData:fabrics
+                                                      options:@{MTKTextureLoaderOptionSRGB : @NO, MTKTextureLoaderOptionGenerateMipmaps : @YES, MTKTextureLoaderOptionTextureUsage : @(MTLTextureUsageShaderRead),
+                                                                MTKTextureLoaderOptionTextureStorageMode : @(MTLStorageModeShared)}
+                                                        error:&e];
+            if (!strip) return fprintf(stderr, "Could not read the fabrics: %s\n", e.localizedDescription.UTF8String), false;
+            if (!pack_texture(strip, "fabrics", 0, kGoodEnough, file, worst)) return false;
+            ++fresh;
         }
     }
     const auto say = [&](const char* whose) {

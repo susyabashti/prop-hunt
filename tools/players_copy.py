@@ -104,6 +104,7 @@ def main():
     resources = copy / "Contents/Resources"
     packed = {f.name for f in (resources / "packed-pictures").iterdir()}
     used = {file_of(packed_name(INTERFACE, f.read_bytes())) for f in (resources / "pictures").iterdir() if f.is_file()}
+    used.add(file_of(packed_name(MEASUREMENTS, (resources / "content/fabrics/fabrics.jpg").read_bytes())))
     saved = 0
     for model in sorted((resources / "content").rglob("*.glb")):
         before = model.read_bytes()
