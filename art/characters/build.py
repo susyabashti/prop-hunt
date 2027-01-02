@@ -176,7 +176,7 @@ def build(who, size=2048, fast=False):
 
 
 def only_hair(who, path, size=1024):
-    """Give a finished model new hair, a beard for instance, and leave everything else as it is. Takes about a minute."""
+    """Give a finished model new hair, a beard for instance, and leave everything else as it is. Takes half a minute."""
     import graft
     me, look = (importlib.import_module(m) for m in (f"hunters.{who}", f"hunters.{who}.body"))
     bpy.ops.wm.read_factory_settings(use_empty=True)

@@ -23,6 +23,7 @@ class Strands:
 
     def __init__(self, res, fine=2, seed=4):
         self.res, self.R, self.fine, self.rng = res, res * fine, fine, np.random.default_rng(seed)
+        self.round = 0.42  # how dark a hair's sides are
         self.C, self.A, self.N = np.zeros((self.R, self.R, 3), np.float32), np.zeros((self.R, self.R), np.float32), np.zeros((self.R, self.R, 2), np.float32)
 
     def hair(self, cell, a, b, way, wide, root, tip, shade=0.5, thin=0.35):
@@ -44,7 +45,7 @@ class Strands:
         k = (rows[:, None], cols)
         self.C[k] *= (1 - shade * np.exp(-(s / 1.5) ** 2) * ok)[..., None]  # its shadow
         s = np.clip(s, -1, 1)
-        c = (np.asarray(root) + (np.asarray(tip) - np.asarray(root)) * t[:, None])[:, None] * (1 - 0.42 * s ** 2)[..., None]
+        c = (np.asarray(root) + (np.asarray(tip) - np.asarray(root)) * t[:, None])[:, None] * (1 - self.round * s ** 2)[..., None]
         self.C[k] = self.C[k] * (1 - on[..., None]) + c * on[..., None]
         self.N[k] = self.N[k] * (1 - on[..., None]) + np.stack([0.80 * s, -0.80 * s * np.clip(lean, -1, 1)[:, None]], -1) * on[..., None]
         self.A[k] = np.maximum(self.A[k], on)
@@ -74,12 +75,16 @@ def sheet(res=1024, dark="#2b1d13", light="#a08763", grey="#cfc6ba", greys=0.12,
     S = Strands(res, seed=seed)
     r = S.rng
     d, l, g = (skinpaint.rgb(q).astype(np.float32) for q in (dark, light, grey))
+    pale = float(np.clip((d.mean() - 0.08) / 0.22, 0, 1))  # light shines through white hair, so its shadows are weak
+    deep = lambda k: k + (1 - k) * 0.85 * pale
+    shade = lambda k: k * (1 - 0.70 * pale)
+    S.round = shade(S.round)
 
     def tone(t):
         """A colour between dark and light, and now and then a grey hair."""
         c = d + (l - d) * np.clip(t, -0.25, 1.4)
         if r.random() < greys:
-            c = g * (0.45 + 0.5 * np.clip(t, 0, 1))
+            c = g * deep(0.45 + 0.5 * np.clip(t, 0, 1))
         return np.clip(c * (1 + r.normal(0, 0.06) + r.normal(0, 0.012, 3)), 0.006, 0.95)
 
     def leaf(x, rough):
@@ -91,7 +96,7 @@ def sheet(res=1024, dark="#2b1d13", light="#a08763", grey="#cfc6ba", greys=0.12,
             f = i / 85
             x, t = np.clip(r.normal(0.5, 0.20), 0.04, 0.96), r.normal(0.12 + 0.25 * f, 0.18)
             S.hair(c, leaf(x, 0.20), r.uniform(0.45, 1.0) * (1 - 0.35 * abs(x - 0.5)), S.way(x, 0.5 + (x - 0.5) * r.uniform(0.9, 1.6) + r.normal(0, 0.07), 0.05 * wave, r.uniform(0.6, 1.6), r.normal(0, 0.08) * wave),
-                   r.uniform(3.2, 5.2), tone(t) * 0.8, tone(t) * 1.05, 0.22)
+                   r.uniform(3.2, 5.2), tone(t) * deep(0.8), tone(t) * 1.05, shade(0.22))
     for c in LOCK:
         lean = r.normal(0, 0.10)
         for i in range(36):
@@ -100,18 +105,18 @@ def sheet(res=1024, dark="#2b1d13", light="#a08763", grey="#cfc6ba", greys=0.12,
             t = r.normal(0.10 + 0.70 * f ** 1.5, 0.25)
             S.hair(c, leaf(x, 0.25), r.uniform(0.45, 1.0) if r.random() < 0.75 else r.uniform(0.9, 1.0),
                    S.way(x, 0.5 + lean + (x - 0.5) * r.uniform(0.6, 2.0) + r.normal(0, 0.08), 0.06 * wave, r.uniform(0.5, 1.5), r.normal(0, 0.14) * wave),
-                   r.uniform(4.0, 6.5), tone(t - 0.1) * (0.60 + 0.25 * f), tone(t) * (1.0 + 0.15 * f), 0.42)
+                   r.uniform(4.0, 6.5), tone(t - 0.1) * deep(0.60 + 0.25 * f), tone(t) * (1.0 + 0.15 * f), shade(0.42))
     for c in WISP:
         for i in range(r.integers(6, 9)):
             x = r.uniform(0.15, 0.85)
             t = r.normal(0.80, 0.30)
             S.hair(c, r.uniform(0, 0.10), r.uniform(0.60, 1.0), S.way(x, np.clip(x + r.normal(0, 0.20), 0.08, 0.92), 0.04 * wave, r.uniform(0.4, 1.0), r.normal(0, 0.12) * wave),
-                   r.uniform(5.0, 7.0), tone(t - 0.2) * 0.7, tone(t) * 1.15, 0.5)
+                   r.uniform(5.0, 7.0), tone(t - 0.2) * deep(0.7), tone(t) * 1.15, shade(0.5))
     for c in SHORT:
         for i in range(r.integers(9, 13)):
             x, b = r.uniform(0.10, 0.90), r.uniform(0, 0.35)
             t = r.normal(0.38, 0.22)
-            S.hair(c, b, min(b + r.uniform(0.45, 0.85), 1), S.way(x, x + r.normal(0, 0.09), 0.02 * wave, 0.6, r.normal(0, 0.06)), r.uniform(4.5, 6.5), tone(t) * 0.75, tone(t), 0.4, 0.15)
+            S.hair(c, b, min(b + r.uniform(0.45, 0.85), 1), S.way(x, x + r.normal(0, 0.09), 0.02 * wave, 0.6, r.normal(0, 0.06)), r.uniform(4.5, 6.5), tone(t) * deep(0.75), tone(t), shade(0.4), 0.15)
     e = skinpaint.rgb(lash)
     for i, c in enumerate(hair.LASH):
         for x in np.linspace(0.18, 0.82, 3 + i % 2) + r.normal(0, 0.03, 3 + i % 2):
@@ -181,9 +186,10 @@ def walk(H, u, v, d, length, lay, seg, flare=0.5, stray=0.15, bend=0.3, gravity=
     return np.stack(C, 1), np.stack(N, 1)
 
 
-def full(H, eyes, n=(320, 400, 380, 240), chin=0.034, cheek=0.020, thick=0.011, width=(0.0125, 0.0080, 0.0066, 0.0060), seed=5, seg=(1, 2, 2, 1), stray=1.0, area=None):
+def full(H, eyes, n=(320, 400, 380, 240), chin=0.034, cheek=0.020, thick=0.011, width=(0.0125, 0.0080, 0.0066, 0.0060), seed=5, seg=(1, 2, 2, 1), stray=1.0, area=None, point=0.0, side=0.30):
     """A full beard in four layers: coat, locks, single hairs over them, and short hairs on the skin where it begins. n and width go by layer.
-    chin and cheek = lengths in metres, thick = how far it stands off the chin. Returns for each layer its strands, normals, widths and cells."""
+    chin and cheek = lengths in metres, thick = how far it stands off the chin, point = how much shorter it is at the sides of the chin,
+    side = how far it stands off in front of the ears, as a share of thick. Returns for each layer its strands, normals, widths and cells."""
     S = skinpaint.Sheet(H.P, H.N, H.mask)
     grows = skinpaint.beard_area(S, eyes).astype(np.float32)
     grows = np.maximum(grows, step(0.030, 0.016, S.w) * step(0.552, 0.562, S.u) * step(0.60, 0.59, S.u) * S.mask)  # the tuft under the lip
@@ -204,8 +210,8 @@ def full(H, eyes, n=(320, 400, 380, 240), chin=0.034, cheek=0.020, thick=0.011, 
         y = np.clip(((1 - v) * S.res).astype(int), 0, S.res - 1), np.clip((u * S.res).astype(int), 0, S.res - 1)
         inside = step(0.30, 0.95, soft[y])
         d, front, under = flow(p, nr, u, np.abs(v - 0.5))
-        L = (cheek + (chin - cheek) * front ** 1.2) * np.interp(u, [0.42, 0.55, 0.64, 0.73], [0.70, 0.95, 1.0, 0.75]) * (0.45 + 0.55 * inside)
-        T = thick * (0.30 + 0.70 * front) * (0.25 + 0.75 * inside)
+        L = (cheek + (chin - cheek) * front ** 1.2) * np.interp(u, [0.42, 0.55, 0.64, 0.73], [0.70, 0.95, 1.0, 0.75]) * (0.45 + 0.55 * inside) * (1 - point * step(0.010, 0.065, np.abs(v - 0.5)))
+        T = thick * (side + (1 - side) * front) * (0.25 + 0.75 * inside)
         if i == 0:
             q = walk(H, u, v, d, L * rng.uniform(0.70, 1.0, n[0]), T * rng.uniform(0.10, 0.60, n[0]), seg[0], 0.5, 0.20 * stray, 0.25 * stray, seed=seed)
         elif i == 1:
@@ -245,6 +251,12 @@ def moustache(H, n=(140, 180, 140, 80), length=0.021, half=0.070, top=0.426, low
             C, N = walk(H, u, v, d, L, lay * rng.uniform(*k, m), seg[i], flare * rim ** 2, stray, bend, 0.35 * droop, seed=seed + i)
         out.append((C, N, width[i] * rng.uniform(0.75, 1.2, m) * (1 if i == 3 else np.clip(0.45 + 1.6 * h, 0, 1)), cells))
     return out
+
+
+def short(q):
+    """Short locks need only half of the joints."""
+    C, N, w = q
+    return C[:, ::2], N[:, ::2], w
 
 
 def ribbons(name, layers, seed=0, twist=(0.20, 0.30, 0.45, 0.10), puff=0.9, taper=(0.10, 0.20, 0.10, 0.0)):

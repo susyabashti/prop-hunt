@@ -204,6 +204,9 @@ walking crouched and checked against film of Call of Duty and of people with rif
   it look like hair and not like strips of paper: hairs 0.3 mm wide on the sheet, each with its own colour, bend and end; roots at even
   distances (`b.even()`); and a relief, so that each hair catches the light by itself. Use two segments per lock: the bend is in the picture.
   A long or braided beard hangs its own locks on the chin and can use the same cells. Stubble is painted on the skin.
+  A big beard needs a small `side`, or the hair in front of the ears stands off like shingles. White hair needs a light `dark` tone too.
+  `python3 art/characters/build.py ID --hair FILE.glb` renews only the hair of a finished model and takes half a minute (`graft.py` puts it
+  in). It needs the hat: `build.py ID --drape hat` makes that alone.
 - Hair is cut out by its alpha (`MASK`), and clothes are drawn on both sides.
 - No light is painted into the colours. Shade in the folds is stored on its own, in the red channel of the
   `orm` picture, and never goes below about 0.3.

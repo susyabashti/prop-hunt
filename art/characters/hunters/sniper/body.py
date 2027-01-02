@@ -33,12 +33,6 @@ EYES = dict(dark="#2a3a44", mid="#587284", light="#9db4bd", amber=0.15)
 STRANDS = dict(dark="#453226", light="#b0906e", grey="#a89580", greys=0.10)
 
 
-def short(q):
-    """Short locks need only half of the joints."""
-    C, N, w = q
-    return C[:, ::2], N[:, ::2], w
-
-
 def hair(H, P, N, mask, hat=None):
     """Every hair mesh: short hair under the cap, and a trimmed beard of three to four centimetres that joins it in front of the ears."""
     import beard as b
@@ -47,9 +41,9 @@ def hair(H, P, N, mask, hat=None):
     S = h.Head(P, N, mask)
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     cap = headgear.Cap(H).shade()
-    return [h.ribbons("brows", *short(h.brows(S, n=76, length=0.0125, width=0.0048)), b.SHORT, seed=1, twist=0.55, taper=0.1),
+    return [h.ribbons("brows", *b.short(h.brows(S, n=76, length=0.0125, width=0.0048)), b.SHORT, seed=1, twist=0.55, taper=0.1),
             *b.ribbons("beard", b.full(S, eyes), seed=5),
             *b.ribbons("moustache", b.moustache(S), seed=20),
-            h.ribbons("hair", *short(h.sides(S, eyes, n=300, line=LINE, width=0.0105, length=0.028, gap=0.0045, below=eyes[2] + 0.050, hat=cap)), b.UNDER + b.LOCK, seed=3, twist=0.07, puff=0.95, taper=0.2),
+            h.ribbons("hair", *b.short(h.sides(S, eyes, n=300, line=LINE, width=0.0105, length=0.028, gap=0.0045, below=eyes[2] + 0.050, hat=cap)), b.UNDER + b.LOCK, seed=3, twist=0.07, puff=0.95, taper=0.2),
             h.ribbons("front hair", *headgear.front_hair(S, eyes, LINE, cap), b.LOCK + b.WISP, seed=8, twist=0.07, puff=0.95, taper=0.2),
             h.ribbons("lashes", *h.lashes(H, n=5), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]

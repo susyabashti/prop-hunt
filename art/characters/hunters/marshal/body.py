@@ -26,16 +26,18 @@ def person():
 
 SKIN = dict(arms=(0.30, 1.02), base="#b0856a", age=0.85, red=0.36, sun=1.0, freckles=0.45, stubble=1.0, stubble_color="#54402f", lips="#a2675b")
 EYES = dict(dark="#33424c", mid="#64828d", light="#a9bcb8")
-HAIR = dict(dark="#3f2a1a", light="#86603b", grey="#a89a88", greys=0.28)
+STRANDS = dict(dark="#4f3624", light="#a8835c", grey="#b3a593", greys=0.25)
 SKIN["scalp"] = "#6b5642"
 
 
 def hair(H, P, N, mask, hat=None):
     """Every hair mesh of the Marshal."""
+    import beard as b
     import hair as h
     S = h.Head(P, N, mask)
     eyes = (H.joint('l-eye') + H.joint('r-eye')) / 2
-    out = [h.ribbons("brows", *h.brows(S), h.BROW, seed=1, twist=0.5), h.ribbons("moustache", *h.moustache(S), h.DENSE + h.THIN, seed=2, twist=0.45),
-           h.ribbons("hair", *h.sides(S, eyes, n=640, width=0.0115, length=0.026, gap=0.0052, below=eyes[2] + 0.058, hat=hat), h.DENSE + h.THIN, seed=3, twist=0.07)]
+    out = [h.ribbons("brows", *b.short(h.brows(S, n=80, width=0.0042)), b.SHORT, seed=1, twist=0.5, taper=0.1),
+           *b.ribbons("moustache", b.moustache(S, length=0.030, half=0.068, top=0.418, low=0.474, thick=0.008, n=(170, 230, 170, 60)), seed=20),
+           h.ribbons("hair", *h.sides(S, eyes, n=640, width=0.0115, length=0.026, gap=0.0052, below=eyes[2] + 0.058, hat=hat), b.UNDER + b.LOCK, seed=3, twist=0.07)]
     out.append(h.ribbons("lashes", *h.lashes(H), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2))
     return out
