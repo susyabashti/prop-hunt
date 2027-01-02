@@ -302,15 +302,17 @@ class Weapon:
                 made_ = put(x)
                 if n == "sprint":  # Upper arms hang while they run with a long weapon, they do not stand out like wings.
                     out += [[max((P.D["spine_03"].T @ unit(b.place(P, f"lowerarm_{s}") - b.place(P, f"upperarm_{s}")))[1] + 0.35, 0) / 0.08 for s in "lr"] for P in made_]
+                    out.append([max((P.D["weapon"] @ FRONT)[1] + 0.15, 0) / 0.05 for P in made_])  # And the muzzle points down.
+                    out.append([2 * max(abs(x[0]) - 3.5, 0), 2 * max(abs(x[1]) - 3, 0)])  # An elbow turned all the way round wrings the sleeve.
                 return np.concatenate(out + [clear.strains(b, P, solids, v, 0.20 if n == "sprint" else -0.10) for P in made_])
             x0 = np.zeros(10 if n == "sprint" else 8 if self.gun else 2)
             pad = lambda x: np.concatenate([x, np.zeros(8 - len(x))]) if len(x) < 8 else x
             fit = None
             # The left elbow a little further out. If that does not help, far out, or with the weapon further from the body.
             # A straight stock lies beside the forearm, so there the weapon may have to roll and point elsewhere.
-            for start in ([0.3], [1.8], [1.0, 0, 1.0, -0.8, 0.6, 1.0, 1.2, 1.5], [1.8, 1.0, -3.0, 2.0, 2.0], [1.8, 0, 0, 0, 3.0]) if self.gun else ([0.3, -0.3],):
+            for start in ([0.3], [1.8], [1.0, 0, 1.0, -0.8, 0.6, 1.0, 1.2, 1.5], [1.8, 1.0, -3.0, 2.0, 2.0], [1.8, 0, 0, 0, 3.0], [3.3, -1.4, -0.9, -0.7, -0.7, 4.9, 0.6, 3.0]) if self.gun else ([0.3, -0.3],):
                 if fit is None or fit.cost > (4 if len(start) not in (4, 5) else 15):
-                    new = least_squares(lambda x: cost(pad(x)), np.pad(start, (0, len(x0) - len(start))).astype(float), diff_step=0.05, max_nfev=9)
+                    new = least_squares(lambda x: cost(pad(x)), np.pad(start, (0, len(x0) - len(start))).astype(float), diff_step=0.05, max_nfev=20 if n == "sprint" else 9)
                     fit = new if fit is None or new.cost < fit.cost else fit
             was, now = (clear.into(b, put(pad(x))) for x in (x0, fit.x))
             print(f"{self.id} {n}: {np.sum(cost(pad(x0)) ** 2):.0f} -> {2 * fit.cost:.1f}, mm inside {was} -> {now}, {np.round(fit.x, 1).tolist()}{'  ! look at this one' if fit.cost > 20 else ''}", flush=True)
@@ -678,6 +680,8 @@ class Weapon:
         self.b.curl(P, "l", gait.STYLES["sprint"]["fist"])
         return P
 
+    out = 0.0  # Metres, see beside_gear().
+
     def slide(self, t):
         """In the right hand alone, up beside the chest, t seconds after going down. The left one is on the ground, see slide.py.
         The weapon floats while they fall and sinks when the hip meets the ground."""
@@ -689,8 +693,17 @@ class Weapon:
         shoulders(P, C, (0, 0), (4 + 6 * float_, 3 + 8 * float_ - 4 * sink))
         (up, side, roll), at = ((12, 13, 14), (-0.170, -0.275, 0.215)) if self.gun else ((8, 10, 10), (-0.12, -0.20, 0.40))
         R = look(up + 10 * float_ - 14 * sink, side + 5 * float_, roll)
-        at = self.b.place(P, "neck_01") + C @ (np.array(at) + [0, 0.035 * float_ - 0.040 * sink, 0]) * self.size - R @ self.h.socket("grip")
+        at = self.b.place(P, "neck_01") + C @ (np.array(at) + [-self.out, 0.035 * float_ - 0.040 * sink, 0]) * self.size - R @ self.h.socket("grip")
         return self.both(P, (R, at), C, None, (-0.9, -0.75, -0.55), only="r")
+
+    def beside_gear(self, seconds):
+        """How far out the weapon goes in a slide to keep the right arm and hand out of a coat or of what hangs on the belt. Nothing for whoever has room."""
+        times = np.linspace(0.1, seconds, 10)
+        for self.out in np.arange(0, 0.085, 0.01):
+            arm = max(clear.into(self.b, [self.slide(t) for t in times])[2:])
+            if arm <= 24:
+                break
+        print(f"{self.id} slide: {100 * self.out:.0f} cm further out, arm {arm} mm inside", flush=True)
 
     def fire(self, t):
         """One shot from the shoulder at time t, with whatever the left hand does to the weapon afterwards."""
@@ -787,22 +800,29 @@ class Weapon:
                 P.D[n + s] = T @ P.D[n + s]
 
     def blow(self, times, second=False):
-        """A whole blow. Its elbow has one way through all of it, and the hand passes in front of the chest as far off as the arm needs."""
-        b, ahead = self.b, np.zeros(len(times))
-        for again in range(4):
-            poses = [self.melee(t, second, a) for t, a in zip(times, ahead)]
-            self.lead(poses, "r", clear.elbow_path(b, poses, "r"))
-            into = []
-            for P in poses:
-                D, at = b.solve(P)
-                arm = np.concatenate(list(clear.Skin.on(b).points(D, at, ("upper_r", "lower_r", "hand_r")).values()))
-                into.append(clear.most(clear.Worn.on(b).deep(arm[np.linalg.norm(arm - at["upperarm_r"], axis=1) > clear.ARMPIT], D, at) - 0.006))
-            into = np.array(into) - max(into[0], into[-1])  # It begins and ends in the resting hold.
-            if again == 3 or into.max() < 0.003:
+        """A whole blow. Its elbow has one way through all of it, and the hand passes in front of the chest as far off as the arm needs. Where things stand out
+        on the chest, such as tools in a pocket, that is not enough: then the hand doesn't come as far across either."""
+        b, tries = self.b, []
+        for way, rounds in (((0, 1), 4), ((-2, 1), 6)):
+            off = np.zeros((len(times), 2))
+            for again in range(rounds):
+                poses = [self.melee(t, second, a) for t, a in zip(times, off)]
+                self.lead(poses, "r", clear.elbow_path(b, poses, "r"))
+                into = []
+                for P in poses:
+                    D, at = b.solve(P)
+                    arm = np.concatenate(list(clear.Skin.on(b).points(D, at, ("upper_r", "lower_r", "hand_r")).values()))
+                    into.append(clear.most(clear.Worn.on(b).deep(arm[np.linalg.norm(arm - at["upperarm_r"], axis=1) > clear.ARMPIT], D, at) - 0.006))
+                into = np.array(into) - max(into[0], into[-1])  # It begins and ends in the resting hold.
+                tries.append((max(into.max(), 0.003), len(tries), poses, off.copy()))
+                if into.max() < 0.003:
+                    break
+                near = gaussian_filter1d(maximum_filter1d(np.maximum(into, 0), 5), 1.5)
+                off += np.outer(1.3 * near * np.minimum(1, np.minimum(np.arange(len(times)), np.arange(len(times))[::-1]) / 3), way)
+            if min(k[0] for k in tries) < 0.02:
                 break
-            near = gaussian_filter1d(maximum_filter1d(np.maximum(into, 0), 5), 1.5)
-            ahead += 1.3 * near * np.minimum(1, np.minimum(np.arange(len(times)), np.arange(len(times))[::-1]) / 3)
-        print(f"{self.id} blow: hand up to {1000 * ahead.max():.0f} mm further ahead, {1000 * into.max():.0f} mm left inside", flush=True)
+        left, _, poses, off = min(tries, key=lambda k: k[:2])
+        print(f"{self.id} blow: hand up to {1000 * off[:, 1].max():.0f} mm further ahead, {-1000 * off[:, 0].min():.0f} mm less far across, {1000 * left:.0f} mm left inside", flush=True)
         return poses
 
     def met(self, poses, goal, much):
@@ -1061,7 +1081,10 @@ class Weapon:
         turned, at, chest = self.rest
         low = ((-62, 6, 0), (-0.20, -0.52, 0.27), (-9, -18)) if self.gun else ((-80, 0, 0), (-0.22, -0.56, 0.12), (-6, -14))
         v = [tuple(np.asarray(a, float) * (1 - w) + np.asarray(b, float) * w) for a, b in zip(low, (turned, at, chest))]
-        P = self.carried(*v, head=(-2 - 10 * (1 - w), 0))
+        elbows = self.held["ready"][2]
+        if not self.gun:  # Beside the hip the hand lies straight below the shoulder, and there the elbow goes back and out, never before the belly.
+            elbows = elbows[0], tuple((1 - w) * np.array([-0.9, -0.5, -1]) + w * unit(np.asarray(elbows[1], float)))
+        P = self.carried(*v, head=(-2 - 10 * (1 - w), 0), elbows=elbows)
         # The left hand comes in at the end.
         k = 1 - ease(0.35 * seconds, 0.95 * seconds, t)
         if k > 0:
@@ -1089,7 +1112,7 @@ class Weapon:
             P.D[n] = turn(FRONT, -out) @ q @ P.D[n]
         return self.in_hand(P)
 
-    def grip(self, wrist, points, across, chest, head=(-2, 0), left=None, P=None, ahead=0.0):
+    def grip(self, wrist, points, across, chest, head=(-2, 0), left=None, P=None, off=(0, 0)):
         """wrist, points and across: where the right hand is, where its knuckles point and the way from its first to its last finger, seen from the chest.
         left: the same for an empty left hand."""
         P = P or self.stand(arms=True)
@@ -1100,7 +1123,7 @@ class Weapon:
         rel, D = self.hands["r"]
         H = C @ carry(at0["middle_01_r"] - at0["hand_r"], at0["pinky_01_r"] - at0["index_01_r"], points, across)
         R = H @ D["hand_r"].T
-        at = n + C @ (np.asarray(wrist, float) * self.size + FRONT * ahead)
+        at = n + C @ (np.asarray(wrist, float) * self.size + LEFT * off[0] + FRONT * off[1])
         self.both(P, (R, at - R @ rel), C, (0, 0, 0), (-0.75, -1, -0.35), only="r")
         if left:
             wrist, points, across = left
@@ -1116,16 +1139,16 @@ class Weapon:
 
     GUARD = ((0.125, -0.17, 0.26), (-0.30, 0.62, 0.72), (0.15, -0.8, 0.6))
 
-    def melee(self, t=None, second=False, ahead=0.0):
-        """The stance with a knife or a mallet, or a blow at time t. ahead: how much further from the chest the hand is, in metres."""
-        P = self.struck(t, second, ahead)
+    def melee(self, t=None, second=False, off=(0, 0)):
+        """The stance with a knife or a mallet, or a blow at time t. off: how much further to the left and from the chest the hand is, in metres."""
+        P = self.struck(t, second, off)
         if self.kind != "knife":  # The left arm hangs, outside of what this Hunter wears.
             if self.hangs is None:
                 self.hangs = clear.outward(self.b, [self.struck()], "l")
             clear.hanging(self.b, P, "l", self.hangs)
         return P
 
-    def struck(self, t=None, second=False, ahead=0.0):
+    def struck(self, t=None, second=False, off=(0, 0)):
         knife = self.kind == "knife"
         rest = [(-0.17, -0.235, 0.255), (0.30, 0.42, 0.86), (0.10, -0.90, 0.42), (-5, -16)] if knife else [(-0.215, -0.33, 0.215), (0.12, 0.30, 0.95), (0.05, -0.95, 0.30), (-4, -12)]
         if t is None:
@@ -1146,7 +1169,7 @@ class Weapon:
                     (0.78, *rest)]
         T = [k[0] for k in keys]
         wrist, points, across, chest = (along_keys(T, [k[i] for k in keys], t) for i in (1, 2, 3, 4))
-        return self.grip(wrist, points, across, chest, head=(chest[0] * 0.3 - 1, chest[1] * 0.1), left=self.GUARD if knife else None, ahead=ahead)
+        return self.grip(wrist, points, across, chest, head=(chest[0] * 0.3 - 1, chest[1] * 0.1), left=self.GUARD if knife else None, off=off)
 
 
 def dazzled(body, stand, t, seconds):
