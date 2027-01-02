@@ -11,7 +11,7 @@
 // --hurry makes rounds of a few seconds, for tests.
 // --rewards does not play at all. It carries out one order for an account: see game/progress/ledger.h.
 // Usage: prop-server [--content FOLDER] [--map village] [--address a.b.c.d] [--port n] [--team 4..6] [--no-bots] [--code CODE] [--watched] [--results FILE] [--version]
-//        prop-server --rewards [--content FOLDER]
+//        prop-server --rewards
 #include <fcntl.h>
 #include <sys/file.h>
 #include <unistd.h>
@@ -136,14 +136,12 @@ bool write_down(std::FILE* paper, ph::Server& server) {
 }
 
 // The order is the first line of the standard input, and what the account holds the rest.
-int carry_out_order(const std::string& content) {
+int carry_out_order() {
     std::string all, error;
     char part[4096];
     for (size_t n; (n = std::fread(part, 1, sizeof part, stdin)) > 0;) all.append(part, n);
-    const std::vector<ph::HunterKind> hunters = ph::load_hunter_kinds(content, error);
-    if (hunters.empty()) return std::fprintf(stderr, "%s\n", error.c_str()), 2;
     const size_t end = std::min(all.find('\n'), all.size());
-    const std::string text = ph::obey(all.substr(0, end), std::string_view(all).substr(std::min(end + 1, all.size())), ph::strangers_of(hunters), error);
+    const std::string text = ph::obey(all.substr(0, end), std::string_view(all).substr(std::min(end + 1, all.size())), error);
     if (text.empty()) return std::fprintf(stderr, "%s\n", error.c_str()), 1;
     std::fwrite(text.data(), 1, text.size(), stdout);
     return std::fflush(stdout) == 0 ? 0 : 2;
@@ -188,7 +186,7 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
-    if (rewards) return carry_out_order(content);
+    if (rewards) return carry_out_order();
     MapFile file;
     std::string error;
     if (!find_map(content, map, file, error)) {

@@ -3,10 +3,10 @@ name: Lobby service
 
 on:
   pull_request:
-    paths: [services/**, platforms/common/**, platforms/server/**, game/**, content/maps/**, content/characters/hunters.json, CMakeLists.txt, .github/workflows/lobby.yml]
+    paths: [services/**, platforms/common/**, platforms/server/**, game/**, content/maps/**, content/characters/hunters.json, content/rewards/**, CMakeLists.txt, .github/workflows/lobby.yml]
   push:
     branches: [main]
-    paths: [services/**, platforms/common/**, platforms/server/**, game/**, content/maps/**, content/characters/hunters.json, CMakeLists.txt, .github/workflows/lobby.yml]
+    paths: [services/**, platforms/common/**, platforms/server/**, game/**, content/maps/**, content/characters/hunters.json, content/rewards/**, CMakeLists.txt, .github/workflows/lobby.yml]
   workflow_dispatch:
 
 permissions:

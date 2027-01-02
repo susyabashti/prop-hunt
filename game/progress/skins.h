@@ -45,7 +45,26 @@ struct Glove {
 std::span<const Glove> glove_table();
 int find_glove(std::string_view id);     // -1 when there is none. Also what Profile calls the Hunter's own pair.
 
-// An empty weapon stands for gloves. kCount for a skin that this version of the game does not know.
+// The Hunters who are not there from the start. All else about them is in content/characters/hunters.json, under the same id.
+struct HunterFind {
+    const char* id;
+    const char* barrel;
+    Rarity rarity;
+};
+std::span<const HunterFind> hunter_finds();
+const HunterFind* find_hunter(std::string_view id);  // Nothing for one that everybody has, or that we do not know.
+
+// All of these together, as what a barrel may hold.
+constexpr std::string_view kHunterFound = "hunter";  // Stands in the place of a weapon's id for a Hunter.
+struct Prize {
+    std::string_view weapon, look;       // Empty and the id of a pair for gloves.
+    std::string_view barrel;
+    Rarity rarity;
+};
+std::span<const Prize> prizes();
+std::vector<Prize> skins_in(std::string_view barrel);
+
+// An empty weapon stands for gloves, and `kHunterFound` for a Hunter. kCount for what this version of the game does not know.
 Rarity rarity_of(std::string_view weapon, std::string_view look);
 inline bool fits(std::string_view weapon, std::string_view look) { return rarity_of(weapon, look) != Rarity::kCount; }
 
@@ -54,6 +73,8 @@ struct SkinList {
     Json text;                           // Holds all the words.
     std::vector<Finish> finishes;
     std::vector<Glove> gloves;
+    std::vector<HunterFind> hunters;
+    std::vector<Prize> prizes;
     SkinList() = default;
     SkinList(SkinList&&) = default;      // The words stay where they are. In a copy they would not.
 };

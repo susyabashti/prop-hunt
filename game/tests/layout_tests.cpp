@@ -13,6 +13,7 @@
 #include <set>
 
 #include "check.h"
+#include "progress/barrels.h"
 #include "ui/credits.h"
 #include "ui/interface.h"
 #include "ui/owned.h"
@@ -27,6 +28,7 @@ Atlas atlas;
 std::vector<HunterKind> hunter_kinds;
 std::vector<Credit> credits;
 constexpr float kFrame = 1 / 60.f;
+const std::string kAnyBarrel(kFromLevel);
 
 struct Game {
     Interface ui{atlas};
@@ -408,12 +410,12 @@ std::vector<Kind> everything() {
         m.count[MatchPay::kHidden] = 3599;
         m.level_before = 38, m.xp_before = 0, m.reached = {10, 15, 20, 25, 39, 40};
     });
-    add("match-xp", "nothing, and no barrel", [](Game& g) { g.ui.progress.match = {}, g.ui.progress.barrels = 0; });
+    add("match-xp", "nothing, and no barrel", [](Game& g) { g.ui.progress.match = {}, g.ui.progress.barrels.clear(); });
     told("match-xp", "waiting for the others", [](MenuState&, HudState& h) {
         for (HudPlayer& p : h.players) p.wants_rematch = true;
     });
     add("match-xp", "waiting for the others without a barrel", [](Game& g) {
-        g.ui.progress.barrels = 0;
+        g.ui.progress.barrels.clear();
         g.change = [](MenuState&, HudState& h) {
             for (HudPlayer& p : h.players) p.wants_rematch = true;
         };
@@ -421,7 +423,7 @@ std::vector<Kind> everything() {
     for (const auto& [level, xp] : {std::pair(1, 0), {10, 3000}, {39, 1}, {40, 90000}})
         add("rewards", "level " + std::to_string(level), [l = level, xp = xp](Game& g) {
             Progress& p = g.ui.progress;
-            p.level = l, p.xp = xp, p.week_xp = l * 200, p.barrels = l / 10;
+            p.level = l, p.xp = xp, p.week_xp = l * 200, p.barrels = {{kAnyBarrel, l / 10}};
             g.ui.show(Screen::kMain), g.ui.show(Screen::kRewards);
         });
     const auto decorated = [](Progress& p, int times) {
@@ -430,7 +432,7 @@ std::vector<Kind> everything() {
     for (const int barrels : {0, 3})
         for (const RewardsPage page : {RewardsPage::kLevel, RewardsPage::kWall})
             add("rewards", std::string("every badge, at the top again") + (barrels ? " with barrels" : "") + (page == RewardsPage::kWall ? ", all of them" : ""), [decorated, barrels, page](Game& g) {
-                decorated(g.ui.progress, 3), g.ui.progress.level = 40, g.ui.progress.xp = 90000, g.ui.progress.barrels = barrels;
+                decorated(g.ui.progress, 3), g.ui.progress.level = 40, g.ui.progress.xp = 90000, g.ui.progress.barrels = {{kAnyBarrel, barrels}};
                 g.ui.show(Screen::kMain), g.ui.show_rewards(page);
             });
     // Every poster, in every place.
@@ -472,12 +474,28 @@ std::vector<Kind> everything() {
                 g.ui.progress.offer = {skin(0, 0.4f), {"", glove_table()[size_t(f) % glove_table().size()].id, 0.9999f}, skin(4, 0.1f)};
                 g.ui.show_barrel(3, keep);
             });
-    for (const HunterKind& h : hunter_kinds)
+    for (const HunterFind& h : hunter_finds())
         for (const bool met : {false, true})
-            if (!h.for_all()) add("stranger", h.name + (met ? "" : ", in the barrel"), [id = h.id, met](Game& g) { g.ui.progress.stranger = id, g.ui.progress.hunters.clear(), g.ui.show_stranger(met); });
+            add("barrel", std::string(h.id) + (met ? ", met" : ""), [id = h.id, barrel = h.barrel, met](Game& g) {
+                g.ui.progress.hunters.clear(), g.ui.progress.offer = {{"radian-model-1", "thunderhead", 0.1f, 0, 0, barrel}, {std::string(kHunterFound), id, 0, 0, 0, barrel}, {"", "sapphire-gloves", 0.1f, 0, 0, barrel}};
+                g.ui.show_barrel(3, met ? 1 : -1);
+            });
+    for (const Weapon& w : weapon_table()) add("barrel-surprise", std::string("for the ") + w.name, [id = w.id](Game& g) { g.ui.progress.offer.clear(), g.ui.progress.surprises = {id}, g.ui.progress.open_surprise(1), g.ui.show_barrel(0); });
+    // Each barrel, for somebody who has nothing, for somebody who has everything, and with other weapons.
+    for (int b = 0; b < int(barrel_kinds().size()); ++b) {
+        add("barrel-pick", barrel_kinds()[size_t(b)].name + ", nothing found", [b](Game& g) { g.ui.progress = {}, g.ui.progress.barrels = {{kAnyBarrel, 12}}, g.ui.pick_barrel(b); });
+        add("barrel-pick", barrel_kinds()[size_t(b)].name + ", all found", [b](Game& g) {
+            g.ui.progress.hunters.clear(), g.ui.progress.items.clear(), g.ui.progress.barrels = {{std::string(barrel_kinds()[size_t(b)].mixed ? kFromPosters : kFromHiding), 1}};
+            for (const Prize& s : prizes())
+                if (s.weapon == kHunterFound) g.ui.progress.hunters.emplace_back(s.look);
+                else g.ui.progress.items.push_back({std::string(s.weapon), std::string(s.look), 0.1f});
+            g.ui.pick_barrel(b);
+        });
+    }
+    add("barrel-pick", "three weapons with many skins", [](Game& g) { g.ui.profile.loadout.weapon[0] = find_weapon("m4a1-s"); });
     for (const int level : {1, 9, 40})
         for (const int barrels : {0, 3})
-            add("main", "level " + std::to_string(level) + (barrels ? " with barrels" : ""), [level, barrels](Game& g) { g.ui.progress.level = level, g.ui.progress.xp = 0, g.ui.progress.barrels = barrels; });
+            add("main", "level " + std::to_string(level) + (barrels ? " with barrels" : ""), [level, barrels](Game& g) { g.ui.progress.level = level, g.ui.progress.xp = 0, g.ui.progress.barrels = {{kAnyBarrel, barrels}}; });
     add("barrel", "one still closed", [](Game& g) { g.ui.show_barrel(2); });
     for (int w = 0; w < int(weapon_table().size()); ++w)
         for (const bool worn : {false, true})

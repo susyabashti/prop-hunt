@@ -33,7 +33,7 @@ func (g gameRules) obey(ctx context.Context, now time.Time, order, progress stri
 	rand.Read(chance[:])
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	run := exec.CommandContext(ctx, g.program, "--rewards", "--content", g.content)
+	run := exec.CommandContext(ctx, g.program, "--rewards")
 	run.Stdin = strings.NewReader(fmt.Sprintf("%s %d %d %s\n%s", what, now.Unix()/86400, binary.LittleEndian.Uint64(chance[:]), rest, progress))
 	var out, why bytes.Buffer
 	run.Stdout, run.Stderr = &out, &why
@@ -49,7 +49,7 @@ func (g gameRules) obey(ctx context.Context, now time.Time, order, progress stri
 }
 
 // What a player may ask for, and how many words come with it.
-var wishes = map[string]int{"open": 3, "keep": 1, "wear": 1, "swap": 1, "meet": 0, "stranger": 0, "again": 0, "posters": 0}
+var wishes = map[string]int{"open": 4, "surprise": 0, "keep": 1, "wear": 1, "swap": 1, "again": 0, "posters": 0}
 
 // do carries out a wish of the player, such as to open a barrel.
 func (s *store) do(ctx context.Context, id int64, wish string) error {

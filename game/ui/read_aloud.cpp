@@ -169,7 +169,7 @@ std::string Interface::words_for_place() const {
             if (hud_) add_words(out, spoken_time(hud_->seconds_left) + " left");
             break;
         case Screen::kRewards: add_words(out, words_for_rewards()); break;
-        case Screen::kBarrel: add_words(out, box_.asked >= 0 ? "One moment" : box_.hunter >= 0 ? "A new Hunter is in it. Pop it to see who it is" : "Three smaller barrels are in it. Pop them, and keep one of the skins"); break;
+        case Screen::kBarrel: add_words(out, words_for_barrel()); break;
         case Screen::kYear: add_words(out, words_about_year()); break;
         case Screen::kInventory: add_words(out, words_for_inventory()); break;
         case Screen::kMatch: return hud_ ? words_for_stage(*hud_) : "";
