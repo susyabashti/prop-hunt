@@ -223,6 +223,34 @@
    "clips": [
     "idle"
    ]
+  },
+  {
+   "id": "blackbeard",
+   "name": "Blackbeard",
+   "line": "Dead men lift no barrels",
+   "about": "Tied ribbons in his beard, lit the fuses under his hat and came ashore to find out who moved his treasure. He suspects the chest.",
+   "says": "That chest was not there when I buried it.",
+   "gloves": "Fingerless captain's gloves",
+   "model": "blackbeard.glb",
+   "sizeMetres": {
+    "width": 0.919,
+    "depth": 0.606,
+    "height": 1.943
+   },
+   "triangles": 39384,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
   }
  ]
 }

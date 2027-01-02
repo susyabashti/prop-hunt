@@ -117,7 +117,7 @@ Copy those of the gun you started from, move the numbers, run `grips.py`, and lo
 - `trigger_hand` needs the trigger finger **on** the trigger, with `press` 1 to 1.6 mm so that thin gloves reach it too.
 - Give ring and little finger places of their own, 15 mm apart, or the fingers spread and the last one hangs below the grip.
 - `grips.py` prints what is not good: more than 4 mm deep, a goal that is off, a part that does not touch.
-- One hold serves all eight Hunters. Test `armory-hands` checks each with their own gloves and arms.
+- One hold serves all Hunters. Test `armory-hands` checks each with their own gloves and arms.
 
 > **Glock-18.** `grip`, `safe`, `pull`, `support`, `magazine`, `slide` and `catch` as for the Desert Eagle, with a grip that is thinner by
 > 5 mm and more upright. The thumb of the left hand presses the slide stop (`catch`).
@@ -223,9 +223,9 @@ close in that moment. If you change a clip afterwards, change its times too.
 
 ## 8. From outside
 
-Only when the clips are approved, because every change makes this again for all eight Hunters. In `art/characters/moves/arms.py`
+Only when the clips are approved, because every change makes this again for every Hunter. In `art/characters/moves/arms.py`
 the gun goes into `KINDS` and `MOVING`, a long gun into `HELD` as well, and every gun into `HIGH`, which says how it is reloaded. `moves/build.py` makes the rest from your
-clips: hold, aim, fire, every reload, for a match and for the menus. Eight Hunters take about an hour. `tools/holds.py` and
+clips: hold, aim, fire, every reload, for a match and for the menus. Nine Hunters take about an hour. `tools/holds.py` and
 `tools/clash.py` measure the result. The files are 30 MB in a public repository, so push them once, when they are finished.
 
 > **Glock-18.** `KINDS` "pistol", `MOVING` `feed="magazine", action="slide"`. No row in `HELD`. `tilt` in `HIGH` rolls the well towards the hand from the waist.
