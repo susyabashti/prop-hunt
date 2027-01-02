@@ -125,7 +125,7 @@ named there gets none. No light goes into the colour, only the slightly darker l
    A Hunter with a covered face can add four things: `COVER(H, x)` names the points of the head that nobody sees, so
    they cost no triangles; `TUCK(H, x)` presses the skin behind the edge of an opening in; `CALM(H)` says how much of each expression is left at every point, so a cheek does not
    push through a mask; `MOVES` lists the sheets that stretch with the face, such as a balaclava.
-5. `__init__.py`: `NAME`, `STAND`, `GROUND` (how high the soles lift the feet), `WAYS` and `PICKED`.
+5. `__init__.py`: `NAME`, `STAND`, `GROUND` (how high the soles lift the feet), `WAYS` and `PICKED`. Whoever wears something long and thin that lies on the ground in a slide also has `SITS`, how much higher than the Marshal they sit.
 6. `build.py <id> --size 1024 --fast`, look from every side and from above, repeat. Look again with a weapon at the
    shoulder (`tools/pose.py`, clip `stand+aim-ak-47`): sleeves and straps that follow the wrong bone only show there. Name
    the cloth in `CLOTH` of `folds.py`. Then the full build, `folds.py`, `tools/check.py` and `tools/facing.py`.

@@ -11,6 +11,7 @@ from scipy.interpolate import PchipInterpolator
 import gait
 import gltf
 from body import FINGERS, FRONT, LEFT, SIDES, UP, Pose, carry, part_way, turn, unit
+from where import hunter
 
 DOWN, UP_AGAIN = 0.52, 0.95  # Seconds to go down and settle, and metres to get up.
 LEAVES, JOINS = dict(left=0.15, right=0.65), 0.66  # Where in a stride they leave the sprint, by the foot that pushes off, and where they come back to it.
@@ -88,6 +89,9 @@ def lowest(body, P, bones):
 
 def sit(body):
     """How much higher than the Marshal somebody sits, for what they wear and what they have to sit on."""
+    who = body.g["nodes"][body.g["scenes"][0]["nodes"][0]]["name"]
+    if not hasattr(body, "sits") and hasattr(hunter(who), "SITS"):
+        body.sits = hunter(who).SITS  # What hangs lower than they sit is thin and lies on the ground.
     if not hasattr(body, "sits"):
         body.sits = 0.0
         for _ in range(3):
