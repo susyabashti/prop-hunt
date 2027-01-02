@@ -208,16 +208,19 @@ Approved on 2026-12-30, from a [page to click through](https://claude.ai/artifac
 - When a weapon reaches a level during a match, a small sign below the clock does the same with its badge. It waits while
   something more important is on the screen, such as a replay. The timing of both, and of their sounds, is in
   `game/ui/level_up.cpp`.
-- A barrel or a new Hunter that came with a level shows there, and nowhere during the match.
+- A barrel that came with a level shows there, and nowhere during the match.
 - Every level has its own badge, made in [`art/badges`](../badges/). It also stands beside each player in the scores at
   the end of a match.
 - The level has its own card on the main screen, at the bottom right: the badge, the bar, and how many XP are left. While
   a barrel waits, it sits on the edge of the card. The card and the row Rewards lead to the same screen, with all levels
   and what comes with them.
-- A new Hunter is a surprise. The levels show a hat and a question mark, and the barrel stands where the Hunter will
-  stand, drawn live, in front of the light of their rarity. The rarity also shows where Hunters are chosen.
-- A barrel takes one press to open. It shows three skins with their names in the colour of their rarity, and the player keeps one.
-  Leaving the screen loses nothing: the three wait.
+- The player picks a barrel first. They stand in a row, and below is all that is in the one they look at, each with the colour of
+  its rarity. Pointing at a thing says its name, and a click shows it large: a weapon can be turned, lit and held as in the
+  Loadout, gloves too, and a Hunter stands there. What the player has is not marked, because anything can come again. The
+  chances and how worn a skin is are not said either. A barrel opens only with the yellow button or its key.
+- Three smaller ones come out of it. Each pops with one press and shows its thing with the name in the colour of its rarity, and
+  the player keeps one. Leaving the screen loses nothing: the three wait.
+- A new Hunter stands there themselves, drawn live, in front of the light of their rarity.
 - Rewards has three pages along the top, as the Loadout has its categories: Level, Badges and Mastery. Q and E or the
   lower shoulder buttons go through them.
 - A badge that is still to come is only a dark shape. One line at the bottom says how to earn the one that is pointed at. A

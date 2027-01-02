@@ -73,7 +73,7 @@ void Interface::notify(std::string message) {
 Interface::Behind Interface::behind() const {
     // Where a map is picked, its picture fills the screen. The place for choosing a Hunter is a picture of its own.
     if (screen_ == Screen::kPlay && !in_match_ && age_ >= kPanelIn) return {map_picture(MapId(maps_.now)), fill_part(map_picture(MapId(maps_.now)), pixels_)};
-    if (in_match_ || (screen_ != Screen::kHunters && (screen_ != Screen::kBarrel || box_.hunter < 0)) || age_ < kPanelIn) return {};
+    if (in_match_ || (screen_ != Screen::kHunters && (screen_ != Screen::kBarrel || !hunter_out())) || age_ < kPanelIn) return {};
     return {kHunterPlace, fill_part(kHunterPlace, pixels_)};
 }
 
@@ -351,7 +351,7 @@ void Interface::backdrop(Screen screen, float weight) {
         case Screen::kAccount:
         case Screen::kInventory:
         case Screen::kLoadout:
-            if (screen == Screen::kBarrel && box_.hunter >= 0) {
+            if (screen == Screen::kBarrel && hunter_out()) {
                 hunter_place();
                 break;
             }

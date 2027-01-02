@@ -68,6 +68,7 @@ std::string pay(std::string_view args, int today, std::string_view kept, Progres
 
 std::string open(std::string_view args, uint64_t chance, Progress& p) {
     if (!p.offer.empty()) return {};
+    const std::string_view barrel = word(args);
     std::vector<std::string> carried;
     for (std::string_view w; !(w = word(args)).empty();) {
         const std::string weapon(w);
@@ -75,8 +76,7 @@ std::string open(std::string_view args, uint64_t chance, Progress& p) {
         carried.push_back(weapon);
     }
     if (carried.size() != size_t(kWeaponSlots)) return "not enough weapons";
-    p.open_barrel(carried, chance);
-    return p.offer.empty() ? "no barrel" : "";
+    return p.open_barrel(barrel, carried, chance) ? "" : "no such barrel";
 }
 
 std::string swap(std::string_view args, int today, Progress& p) {
@@ -89,7 +89,7 @@ std::string swap(std::string_view args, int today, Progress& p) {
 
 }  // namespace
 
-std::string obey(std::string_view order, std::string_view kept, const std::vector<Stranger>& strangers, std::string& why) {
+std::string obey(std::string_view order, std::string_view kept, std::string& why) {
     const std::string_view what = word(order);
     const auto today = whole<int>(word(order));
     const auto chance = whole<uint64_t>(word(order));
@@ -105,14 +105,11 @@ std::string obey(std::string_view order, std::string_view kept, const std::vecto
     why.clear();
     if (what == "new") p.posters.hang(*today);
     else if (what == "pay") why = pay(order, *today, kept, p, match);
-    else if (what == "stranger") {
-        if (p.strangers <= 0) why = "nobody is waiting";
-        else p.choose_stranger(strangers, *chance);
-    } else if (what == "meet") {
-        if (p.meet_stranger().empty()) why = "nobody is waiting";
-    } else if (what == "open") why = open(order, *chance, p);
-    else if (what == "keep") {
-        if (const auto which = whole<int>(word(order)); !which || p.keep(*which, *today) < 0) why = "there is nothing to keep";
+    else if (what == "open") why = open(order, *chance, p);
+    else if (what == "surprise") {
+        if (p.offer.empty() && !p.open_surprise(*chance)) why = "no surprise";
+    } else if (what == "keep") {
+        if (const auto which = whole<int>(word(order)); !which || !p.keep(*which, *today)) why = "there is nothing to keep";
     } else if (what == "wear") {
         if (const Badge b = find_badge(word(order)); p.has(b)) p.wear(b);
         else why = "not earned";

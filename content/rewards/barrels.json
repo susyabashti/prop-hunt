@@ -1,0 +1,10 @@
+{"format": 1,
+ "rarities": {"Common": 55, "Uncommon": 27, "Rare": 12, "Epic": 5, "Legendary": 1},
+ "barrels": [
+  {"id": "deep", "name": "Dead Calm", "line": "Harbor, sea and ice", "about": "The sea without a breath of wind. Or you, when a Hunter walks by.", "colour": "1b6d73"},
+  {"id": "market", "name": "Bad Apple", "line": "Fruit, ice cream and the fair", "about": "One spoils the whole barrel, and every gang has one.", "colour": "a8383a"},
+  {"id": "night", "name": "Moonshine", "line": "Brass, steel and fire", "about": "Made in secret, by night, and sold from a barrel.", "colour": "4a3c78"},
+  {"id": "gold", "name": "Fool’s Gold", "line": "Hills, deserts and what is buried there", "about": "It is not what it looks like, just like a Prop.", "colour": "a8671c"},
+  {"id": "level", "name": "Bounty", "line": "For the weapons you carry", "about": "One skin for each of them, out of any other barrel. Only for reaching a level.", "colour": "7a4a22", "mixed": true}
+ ]
+}
