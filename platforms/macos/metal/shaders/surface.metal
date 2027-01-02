@@ -480,8 +480,9 @@ fragment ColourOut hole_fragment(SurfaceVertex in [[stage_in]], bool front [[fro
                                  SurfaceTextures t) {
     const device GpuMaterial& m = materials[in.material];
     float opacity = opacity_at(in.uv, m, pictures);
-    float covered = saturate((opacity - m.image_use.z) / max(fwidth(opacity), 1e-4f) + 0.5f);
-    if (covered <= 0 || (!front && m.pattern.w > 0)) discard_fragment();
+    const bool hair = (in.flags & PH_HUNTER) && m.colour_image;
+    float covered = hair ? hair_cover(opacity, m.image_use.z, in.uv * pictures[m.colour_image - 1].image.get_width()) : hole_cover(opacity, m.image_use.z);
+    if (covered <= 0.02f || (!front && m.pattern.w > 0)) discard_fragment();
     if (m.image_use.z <= 0) in.normal = seen_side(in.normal, front, in.flags);
     return {half4(half3(light_surface(in, m, t, lamps, f, pictures)), half(covered))};
 }
