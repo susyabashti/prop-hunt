@@ -91,7 +91,7 @@ def sheet(res=1024, dark="#2b1d13", light="#a08763", grey="#cfc6ba", greys=0.12,
             f = i / 85
             x, t = np.clip(r.normal(0.5, 0.20), 0.04, 0.96), r.normal(0.12 + 0.25 * f, 0.18)
             S.hair(c, leaf(x, 0.20), r.uniform(0.45, 1.0) * (1 - 0.35 * abs(x - 0.5)), S.way(x, 0.5 + (x - 0.5) * r.uniform(0.9, 1.6) + r.normal(0, 0.07), 0.05 * wave, r.uniform(0.6, 1.6), r.normal(0, 0.08) * wave),
-                   r.uniform(3.2, 5.2), tone(t) * 0.65, tone(t) * 1.0, 0.3)
+                   r.uniform(3.2, 5.2), tone(t) * 0.8, tone(t) * 1.05, 0.22)
     for c in LOCK:
         lean = r.normal(0, 0.10)
         for i in range(36):
@@ -100,7 +100,7 @@ def sheet(res=1024, dark="#2b1d13", light="#a08763", grey="#cfc6ba", greys=0.12,
             t = r.normal(0.10 + 0.70 * f ** 1.5, 0.25)
             S.hair(c, leaf(x, 0.25), r.uniform(0.45, 1.0) if r.random() < 0.75 else r.uniform(0.9, 1.0),
                    S.way(x, 0.5 + lean + (x - 0.5) * r.uniform(0.6, 2.0) + r.normal(0, 0.08), 0.06 * wave, r.uniform(0.5, 1.5), r.normal(0, 0.14) * wave),
-                   r.uniform(4.0, 6.5), tone(t - 0.1) * (0.50 + 0.30 * f), tone(t) * (1.0 + 0.2 * f), 0.5)
+                   r.uniform(4.0, 6.5), tone(t - 0.1) * (0.60 + 0.25 * f), tone(t) * (1.0 + 0.15 * f), 0.42)
     for c in WISP:
         for i in range(r.integers(6, 9)):
             x = r.uniform(0.15, 0.85)
@@ -181,7 +181,7 @@ def walk(H, u, v, d, length, lay, seg, flare=0.5, stray=0.15, bend=0.3, gravity=
     return np.stack(C, 1), np.stack(N, 1)
 
 
-def full(H, eyes, n=(320, 400, 380, 240), chin=0.034, cheek=0.020, thick=0.011, width=(0.0100, 0.0078, 0.0066, 0.0060), seed=5, seg=(1, 2, 2, 1), stray=1.0, area=None):
+def full(H, eyes, n=(320, 400, 380, 240), chin=0.034, cheek=0.020, thick=0.011, width=(0.0125, 0.0080, 0.0066, 0.0060), seed=5, seg=(1, 2, 2, 1), stray=1.0, area=None):
     """A full beard in four layers: coat, locks, single hairs over them, and short hairs on the skin where it begins. n and width go by layer.
     chin and cheek = lengths in metres, thick = how far it stands off the chin. Returns for each layer its strands, normals, widths and cells."""
     S = skinpaint.Sheet(H.P, H.N, H.mask)
@@ -227,11 +227,12 @@ def moustache(H, n=(140, 180, 140, 80), length=0.021, half=0.070, top=0.426, low
     for i, cells in enumerate((UNDER, LOCK, WISP, SHORT)):
         rng = np.random.default_rng(seed + 10 * i)
         m = n[i]
-        side = np.where(rng.random(m) < 0.5, 1, -1)
-        t = rng.random(m) ** 0.9 * (1.06 if i == 3 else 1)
+        side = np.where(np.arange(m) % 2, 1, -1)
+        k = np.arange(m) + rng.random(m) * 0.5  # spread evenly: one number runs along the lip, the other up and down
+        t = np.mod(k * 0.7548776662, 1) ** 0.9 * (1.06 if i == 3 else 1)
         w = t * half
         up, lo = top + 0.022 * t ** 2.2 + 0.005 * np.exp(-(w / 0.010) ** 2), low + 0.026 * t ** 2
-        h = rng.random(m) ** (1.5 if i == 3 else 1.0) * (1 if i != 3 else 0.5)
+        h = np.mod(k * 0.5698402910, 1) ** (1.5 if i == 3 else 1.0) * (1 if i != 3 else 0.5)
         u, v = up + (lo - up) * h - (0.006 if i == 3 else 0), 0.5 + side * w
         d = H.direction(u, v, 1.0 - 0.10 * t, side * (0.20 + 0.80 * t * (1 - 0.35 * h)))
         rim = np.clip(h * 4, 0.45, 1)

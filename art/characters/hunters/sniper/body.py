@@ -30,7 +30,7 @@ SKIN = dict(hairline=LINE, arms=(0.70, 1.02), base="#b98868", age=0.72, red=0.34
             scalp="#3a2a1e", scalp_hair=(("#241810", 30000, 0.85), ("#4f3a29", 16000, 0.70), ("#7a6350", 3000, 0.5)))
 SKIN["brow"] = ("#3a291e", 0.40, ((0.207, 0.026), (0.190, 0.055), (0.186, 0.085), (0.196, 0.112), (0.208, 0.130)), (0.0125, 0.0125, 0.010, 0.0075, 0.004))
 EYES = dict(dark="#2a3a44", mid="#587284", light="#9db4bd", amber=0.15)
-STRANDS = dict(dark="#3a291e", light="#997b5d", grey="#a89580", greys=0.10)
+STRANDS = dict(dark="#453226", light="#b0906e", grey="#a89580", greys=0.10)
 
 
 def short(q):
