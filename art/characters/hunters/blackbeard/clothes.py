@@ -14,7 +14,7 @@ from hunters.blackbeard import body as body_
 from skinpaint import step
 
 # pieces of one row can be made at the same time; a later row needs the earlier ones
-ORDER = [[["shirt"], ["boots", "gloves", "hat"]], [["breeches"], ["coat"]], [["skirt"]]]
+ORDER = [[["shirt"], ["boots", "gloves", "hat"]], [["breeches"], ["coat"]], [["skirt"]], [["sash"]]]
 BOOT = 0.450  # height of the boots
 
 
@@ -193,3 +193,85 @@ def skirt(H, B, body, bodies, nu=210, nv=64):
     x = pbd.drape(P, F, P, pin, bodies, gap=0.009, scale=longer, steps=70, iters=12, bend=0.34, self_gap=0.007, name="skirt")
     x = c.relax(x, F, 4, 0.5)
     return dict(x=x, F=F, rest=P, q=q, u=u, C=C, w=w)
+
+
+KNOT = 1.02  # where the sash is tied: this far round from the front to his left, in radians
+WIDE = (0.084, -0.066)  # how far the sash reaches above and below the middle of the belt
+BELT = 0.029  # half the height of the belt
+
+
+def sash(H, B, body, bodies, nu=230, nv=70):
+    """A long silk sash, wound round the coat, squeezed by the belt and tied on his left. Its cloth is half as wide again as the room it has, so it falls into folds; both ends hang down from the knot by their own weight."""
+    w, hips = waist(B), B["pelvis"][1]
+    coat_, skirt_, shirt_ = (where.load("blackbeard", k) for k in ("coat", "skirt", "shirt"))
+    pts = np.concatenate([coat_["x"][coat_["arm"] < 0.3], skirt_["x"], shirt_["x"][shirt_["arm"] < 0.3]])
+    pts = pts[np.abs(pts[:, 2] - w) < 0.16]
+    C = np.array([0, hips[1] - 0.004])
+    th = np.linspace(0, 2 * np.pi, nu, endpoint=False)
+    zs = np.linspace(w - 0.11, w + 0.13, 49)
+    R = np.array([field.profile(pts, C, z, th, near=0.008) for z in zs])  # tight cloth goes straight over the open front and every hollow
+    for _ in range(3):
+        R = (np.roll(R, 1, 1) + 2 * R + np.roll(R, -1, 1)) / 4
+        R[1:-1] = (R[:-2] + 2 * R[1:-1] + R[2:]) / 4
+    ring = lambda R_, z: np.stack([R_ * np.sin(th)[None], C[1] - R_ * np.cos(th)[None], np.repeat(z[:, None], nu, 1)], -1).reshape(-1, 3)
+    X = ring(R, zs)
+    N = c.normals(X, shapes.grid(nu, len(zs)))
+    N = N * np.sign((N * (X - (0, C[1], 0)) * (1, 1, 0)).sum(1).mean())
+    inside = pbd.Body(X, N, reach=0.05)
+    at = lambda z: np.array([np.interp(z, zs, R[:, k]) for k in range(nu)])
+    # the belt pushes from outside
+    bz = np.linspace(w - BELT, w + BELT, 13)
+    Rb = np.array([at(z) for z in bz])
+    Rb = np.repeat(Rb.mean(0)[None], len(bz), 0) * 0.5 + Rb * 0.5 + 0.0095
+    bX = ring(Rb, bz)
+    out = (bX - (0, C[1], 0)) * (1, 1, 0)
+    belt = pbd.Body(bX, -out / np.linalg.norm(out, axis=1, keepdims=True), reach=0.0068)
+    # the cloth in accordion folds that run round him, deeper in some places, and gathered where it is tied
+    v = np.linspace(0, 1, nv)[:, None]
+    far = np.abs((th - KNOT + np.pi) % (2 * np.pi) - np.pi)
+    gather = 1 - 0.42 * np.exp(-(far / 0.34) ** 2)
+    up, down = WIDE[0] * (1 + 0.10 * np.sin(2 * th + 0.8)) * gather, WIDE[1] * (1 + 0.10 * np.sin(3 * th + 2.0)) * (0.80 + 0.20 * gather)
+    z = w + down + (up - down) * v
+    wave = 2 * np.pi * (6.4 * v + 0.75 * np.sin(th + 0.6) * v + 0.33 * np.sin(2 * th + 2.1 + 3 * v) + 0.17 * np.sin(5 * th + 7 * v))
+    base_ = np.array([np.interp(z[:, k], zs, R[:, k]) for k in range(nu)]).T
+    deep = 0.0105 * (0.75 + 0.35 * np.sin(3 * th + 4 * v))
+    r = base_ + 0.0050 + deep * (1 + np.sin(wave)) / 2 * 1.5
+    P = np.stack([r * np.sin(th)[None], C[1] - r * np.cos(th)[None], z], -1).reshape(-1, 3)
+    F = shapes.grid(nu, nv)
+    if (c.normals(P, F) * (P - (0, C[1], 0)) * (1, 1, 0)).sum() < 0:
+        F = F[:, ::-1]
+    tight = lambda m, d: 1 - 0.012 * (1 - np.abs(d[:, 2])) ** 2 * (np.hypot(d[:, 0], d[:, 1]) > 0.7)  # it was pulled tight round him
+    pin = np.maximum(0.9 * np.exp(-(np.repeat(far[None], nv, 0).ravel() / 0.07) ** 2), 0.55 * np.exp(-((z.ravel() - w) / 0.017) ** 4))  # what the knot and the belt hold
+    pin = np.maximum(pin, 0.50 * np.clip(-np.sin(wave).ravel(), 0, 1) ** 6)  # every turn lies tight on the one before, and only the cloth between them is loose
+    pin = np.maximum(pin, 0.6 * (np.repeat(np.minimum(v, 1 - v)[:, 0], nu) < 0.02))
+    x = pbd.drape(P, F, P, pin, [inside, belt], gap=0.0026, scale=tight, steps=70, iters=12, bend=0.06, shear=0.25, friction=0.6, self_gap=0.0036, gravity=3.0, name="sash")
+    x = c.relax(x, F, 2, 0.4)
+    way = (x - (0, C[1], 0)) * (1, 1, 0)
+    x = x + way / np.linalg.norm(way, axis=1, keepdims=True) * 0.011 * step(w - 0.022, w - 0.044, x[:, 2])[:, None]  # the skirts of the coat move under it
+    # its two ends
+    low = skirt_["x"]
+    lN = c.normals(low, skirt_["F"])
+    lN *= np.sign((lN * (low - (0, C[1], 0)) * (1, 1, 0)).sum(1).mean())
+    kr = np.interp(KNOT, th, at(w - 0.055))
+    d, side = np.array([np.sin(KNOT), -np.cos(KNOT), 0]), np.array([np.cos(KNOT), np.sin(KNOT), 0])
+    knot_ = np.array([0, C[1], w - 0.052]) + d * (kr + 0.016)
+    ends = {}
+    for j, (long, wide, lean, off) in enumerate(((0.420, 0.170, 0.10, -0.012), (0.320, 0.150, -0.20, 0.016))):
+        n, m = 34, int(long / 0.0060)
+        u, t = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, m))
+        ph = np.pi * (2.3 + 0.4 * j) * (u + 0.20 * np.sin(2.6 * u + 1.0 + 2 * j)) + 0.8 * j + 0.9 * np.sin(2.4 * t + j) + 0.5 * u * t
+        room = 0.015 + (0.056 + 0.006 * j) * t ** 0.7  # half the width it takes up: gathered in the knot, open further down
+        amp = np.sqrt(np.maximum((wide / 2) ** 2 - room ** 2, 0)) / (2.3 * 2)
+        q = knot_ + side * (off + u * room + lean * long * t)[..., None] + d * (0.004 + 0.008 * j + amp * (1 + np.sin(ph)) * np.minimum(1, 0.35 + 2 * t) + 0.05 * t)[..., None] - np.array([0, 0, 1.0]) * (t * long)[..., None]
+        q = q.reshape(-1, 3)
+        f = shapes.grid(n, m, closed=False)
+        rest = np.stack([np.tile(np.linspace(-wide / 2, wide / 2, n), m), np.repeat(np.linspace(0, long, m), n), np.zeros(n * m)], 1)
+        bodies_ = [pbd.Body(low, lN, reach=0.06), inside] + ([pbd.Body(flat, c.normals(flat, ends["F0"]), reach=0.02)] if j else [])
+        hold = step(0.05, 0.015, t).ravel()
+        y = pbd.drape(q, f, rest, hold, bodies_, gap=0.0045, steps=110, iters=22, bend=0.05, shear=0.20, friction=0.25, self_gap=0.0034, gravity=2.0, seed=j, name=f"sash end {j}")
+        ny = c.normals(y, f)
+        if (ny @ d).mean() < 0:
+            f, ny = f[:, ::-1], -ny
+        ends[f"x{j}"], ends[f"F{j}"], ends[f"size{j}"] = y, f, np.array([n, m])
+        flat = c.relax(y, f, 80, 0.6) + d * 0.006  # the other one lies on this without catching in its folds
+    return dict(x=x, F=F, rest=P, v=np.repeat(v[:, 0], nu), th=np.tile(th, nv), size=np.array([nu, nv]), C=C, knot=knot_, d=d, side=side, **ends)

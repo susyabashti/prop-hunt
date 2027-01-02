@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 
+#include "progress/barrels.h"
 #include "ui/catalogue.h"
 #include "ui/owned.h"
 
@@ -16,6 +17,12 @@ std::string for_search(std::string_view text) {
         else out += text[i] >= 'A' && text[i] <= 'Z' ? char(text[i] - 'A' + 'a') : text[i];
     }
     return out;
+}
+
+// What the barrel is called, for the search. Nothing if there is none.
+static std::string barrel_words(std::string_view id) {
+    const int barrel = find_barrel(id);
+    return barrel < 0 ? "" : " " + for_search(barrel_kinds()[size_t(barrel)].name);
 }
 
 std::vector<Belonging> belongings_of(const Progress& progress, const std::vector<HunterKind>& hunters) {
@@ -35,12 +42,12 @@ std::vector<Belonging> belongings_of(const Progress& progress, const std::vector
         const Weapon& w = weapon_table()[size_t(weapon)];
         const Finish& f = finish_table()[size_t(finish)];
         const CategoryWords& kind = category_words(w.category);
-        add({.type = int(w.category), .paint = colour_of(f.rarity), .name = f.name, .of = w.name, .day = day, .order = order, .weapon = weapon, .look = finish, .wear = wear}, std::string(kind.one) + " " + kind.many);
+        add({.type = int(w.category), .paint = colour_of(f.rarity), .name = f.name, .of = w.name, .day = day, .order = order, .weapon = weapon, .look = finish, .wear = wear}, std::string(kind.one) + " " + kind.many + barrel_words(f.barrel));
     };
     const auto pair = [&](int look, float wear, int day, int order) {
         if (one_more(-1, look, wear, day, order)) return;
         const Glove& g = glove_table()[size_t(look)];
-        add({.type = kGloveType, .paint = colour_of(g.rarity), .name = g.name, .of = "Gloves", .day = day, .order = order, .look = look, .wear = wear}, g.cut);
+        add({.type = kGloveType, .paint = colour_of(g.rarity), .name = g.name, .of = "Gloves", .day = day, .order = order, .look = look, .wear = wear}, g.cut + barrel_words(g.barrel));
     };
     if (progress.everything) {
         for (size_t f = 0; f < finish_table().size(); ++f)
@@ -49,17 +56,21 @@ std::vector<Belonging> belongings_of(const Progress& progress, const std::vector
     }
     for (size_t i = 0; i < progress.items.size() && !progress.everything; ++i) {  // Of those that this version of the game knows.
         const Item& item = progress.items[i];
-        if (item.weapon.empty()) {
-            if (const int g = find_glove(item.look); g >= 0) pair(g, item.wear, item.day, int(i));
-        } else if (const int w = find_weapon(item.weapon.c_str()), f = find_finish(item.weapon, item.look); w >= 0 && f >= 0) {
-            skin(w, f, item.wear, item.day, int(i));
-        }
+        const bool gloves = item.weapon.empty();
+        const int w = gloves ? -1 : find_weapon(item.weapon.c_str()), look = gloves ? find_glove(item.look) : find_finish(item.weapon, item.look);
+        if (look < 0 || (!gloves && w < 0)) continue;
+        if (gloves) pair(look, item.wear, item.day, int(i));
+        else skin(w, look, item.wear, item.day, int(i));
+        // The barrel for a new level has skins out of all the others, so they are found by either.
+        const std::string from = barrel_words(item.from);
+        for (Belonging& b : all)
+            if (b.weapon == w && b.look == look && b.search.find(from) == std::string::npos) b.search += from;
     }
     for (size_t h = 0; h < hunters.size(); ++h) {
         if (hunters[h].for_all() || !can_be(progress, hunters[h])) continue;
         const auto at = std::find(progress.hunters.begin(), progress.hunters.end(), hunters[h].id);
         const auto day = progress.hunter_days.find(hunters[h].id);
-        add({.type = kHunterType, .paint = colour_of_hunter(hunters[h]), .name = hunters[h].name, .of = "Hunter", .day = day == progress.hunter_days.end() ? 0 : day->second, .order = int(at - progress.hunters.begin()), .hunter = int(h)}, "Hunters");
+        add({.type = kHunterType, .paint = colour_of_hunter(hunters[h]), .name = hunters[h].name, .of = "Hunter", .day = day == progress.hunter_days.end() ? 0 : day->second, .order = int(at - progress.hunters.begin()), .hunter = int(h)}, "Hunters" + barrel_words(hunters[h].barrel));
     }
     static constexpr const char* kParts[kPropParts] = {"Smoke", "Burst", "Laugh"};
     for (int part = 0; part < kPropParts; ++part)

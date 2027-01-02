@@ -1,7 +1,7 @@
 """The picture of each Hunter on the cards of the inventory, from the waist up: python art/characters/tools/cards.py [id ...]
 
 They are cut out and end at the bottom of the picture, so that they seem to stand behind the line below them. One file holds
-all of them, in the order of hunters.json. Needs the Python module `bpy`, and takes about 10 seconds for each."""
+all of them, in the order of hunters.json. With names it draws only those, and the others stay as they are. Needs the Python module `bpy`, and takes about 10 seconds for each."""
 import argparse
 import json
 import math
@@ -104,14 +104,17 @@ def main():
     a = p.parse_args()
     with open(os.path.join(CONTENT, "characters", "hunters.json")) as f:
         everybody = json.load(f)["hunters"]
-    some = [h for h in everybody if not a.only or h["id"] in a.only]
-    sheet = Image.new("RGBA", (SIZE[0] * ACROSS, (SIZE[1] + GAP) * -(-len(some) // ACROSS)))
+    sheet = Image.new("RGBa", (SIZE[0] * ACROSS, (SIZE[1] + GAP) * -(-len(everybody) // ACROSS)))
+    if a.only and os.path.exists(a.out):
+        sheet.paste(Image.open(a.out).convert("RGBa"))
     with tempfile.TemporaryDirectory() as folder:
-        for i, h in enumerate(some):
+        for i, h in enumerate(everybody):
+            if a.only and h["id"] not in a.only:
+                continue
             one = os.path.join(folder, h["id"] + ".png")
             draw(h, one, a.samples)
-            sheet.paste(Image.open(one), (i % ACROSS * SIZE[0], i // ACROSS * (SIZE[1] + GAP) + GAP))
-    sheet.save(a.out, quality=90, method=6)
+            sheet.paste(Image.open(one).convert("RGBa"), (i % ACROSS * SIZE[0], i // ACROSS * (SIZE[1] + GAP) + GAP))
+    sheet.convert("RGBA").save(a.out, quality=90, method=6)
 
 
 if __name__ == "__main__":

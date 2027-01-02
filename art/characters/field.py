@@ -533,15 +533,16 @@ def camouflage(Q, colours, size=0.075, seed=0):
     return C
 
 
-def canvas(t, o, waist, colours, seam="#2a251d", thread="#7a7059", patches=True, cargo=None, chalk=0.0, seed=81, size=0.075):
+def canvas(t, o, waist, colours, seam="#2a251d", thread="#7a7059", patches=True, cargo=None, chalk=0.0, seed=81, size=0.075, weave=True):
     """Heavy cotton trousers. colours = one, or several for a camouflage pattern. patches = doubled knees. cargo = height of pockets on the thighs (metres above the knee)."""
     x, y, z = t.Q.T
     rd = t.get("ridge")
     B = o.B
     knee = B["calf_l"][1][2]
     u = np.arctan2(np.abs(x) - 0.11, -y) * 0.09
-    weave = np.sin((u + z) * 2 * np.pi / 0.0016)  # a twill: fine slanted lines
-    slub = st.n_(t.Q * (1, 1, 0.08), 800, seed, 2)
+    fine = 1.0 if weave else 0.0  # False: the threads come from the shared fabrics
+    weave = fine * np.sin((u + z) * 2 * np.pi / 0.0016)  # a twill: fine slanted lines
+    slub = fine * st.n_(t.Q * (1, 1, 0.08), 800, seed, 2)
     big = st.n_(t.Q, 9, seed + 1, 3)
     C = st.base(t, colours) if isinstance(colours, str) else camouflage(t.Q, colours, size, seed)
     pale = np.clip(C * 1.45 + 0.05, 0, 0.8)

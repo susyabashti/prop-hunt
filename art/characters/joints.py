@@ -268,6 +268,24 @@ def relaxed(v, n, faces, places):
     return v + (q - p)[spot], m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
 
 
+def fringed(v, W, faces, size):
+    """Tassels are pieces of their own, so what is decided piece by piece would part them from their cloth. Each goes with the point it hangs on.
+    size: how many points a tassel has."""
+    spot, many, e, _ = neighbours(v, faces)
+    piece = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (many, many)))[1]
+    count = np.bincount(piece)
+    small = (count[piece] == size)[spot]
+    big = np.nonzero((count[piece] > 100)[spot])[0]
+    if not small.any() or not len(big):
+        return W
+    far, near = cKDTree(v[big]).query(v[small])
+    W, own = W.copy(), piece[spot[small]]
+    order = np.lexsort((far, own))
+    first = order[np.unique(own[order], return_index=True)[1]]  # the closest point of each
+    W[small] = W[big[near[first]]][np.unique(own, return_inverse=True)[1]]
+    return W
+
+
 def evener(v, n, uv, F):
     """No long, thin triangles: the smallest move of the cloth turns them over, and they show as dark slits. The pair at the longest edge of
     such a one gets the other diagonal, where that keeps the shape, the light and the picture on it."""
@@ -622,8 +640,29 @@ def rework(path, out=None):
                 W = weigh(v, W, names, P0, hang, short_sleeves(v, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0) & ("targets" not in p))
                 if "gusset" in how:
                     W = gusset(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, P0, how["gusset"])
+                if "held" in how:  # the top of a skirt that a sash or a belt holds: the height above the hips from which it goes with them, and over how much it changes
+                    k = ramp(v[:, 1] - P0["thigh_l"][1], *how["held"])[:, None] * hang.any(1)[:, None]
+                    W = W * (1 - k)
+                    W[:, names.index("pelvis")] += k[:, 0]
                 for on, three, share in follow:
                     W[on] = share @ W[three]
+                if "hard" in how and "targets" not in p:  # buttons: whatever is smaller than this many metres keeps its shape
+                    spot, many, e, _ = neighbours(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3))
+                    piece = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (many, many)))[1][spot]
+                    low, high = np.full((piece.max() + 1, 3), 9.0), np.full((piece.max() + 1, 3), -9.0)
+                    np.minimum.at(low, piece, v), np.maximum.at(high, piece, v)
+                    mean = np.zeros((piece.max() + 1, W.shape[1]))
+                    np.add.at(mean, piece, W)
+                    small = (np.linalg.norm(high - low, axis=1) < how["hard"])[piece]
+                    W[small] = (mean / np.bincount(piece)[:, None])[piece[small]]
+                    if "sewn" in how:  # and goes exactly where the cloth under it goes, if it lies no farther from it than this
+                        sewn_on(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, piece, small, how["sewn"])
+                    for k in np.unique(piece[~small]):  # a pocket flap: stiff enough that how it moves changes evenly across it, without a pulled corner
+                        if np.linalg.norm(high[k] - low[k]) < how.get("stiff", 0):
+                            on = piece == k
+                            at = np.column_stack([np.ones(on.sum()), v[on] - low[k]])
+                            W[on] = np.clip(at @ np.linalg.lstsq(at, W[on], rcond=None)[0], 0, None)
+                            W[on] /= W[on].sum(1, keepdims=True)
                 if "over" in how and "targets" not in p:
                     u, W = over_arm(v, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names + NAMES, *how["over"])
                     if (u != v).any():
@@ -642,6 +681,8 @@ def rework(path, out=None):
             np.add.at(W, (np.arange(len(v)), j[:, k].astype(int)), w[:, k])
         parts.append((v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), "targets" not in p, g["materials"][p["material"]]["name"].endswith(("-head", "-skin"))))
     tidy = tucked(parts, names, P0, how.get("tuck", 0.004))
+    if "fringe" in how:
+        tidy = [(v, n, W if q[5] else fringed(v, W, F, how["fringe"]), F) for (v, n, W, F), q in zip(tidy, parts)]
     hidden = unseen([(*q, *r[4:]) for q, r in zip(tidy, parts)], P0)
     low = np.array([n.endswith(("_l", "_r")) and n.startswith(("lowerarm", "forearm", "wrist", "hand")) for n in names + NAMES])
     for p, F, q, (gone, _) in zip(some, [q[3] for q in parts], parts, hidden):
@@ -660,6 +701,22 @@ def rework(path, out=None):
     w = gltf.Writer.__new__(gltf.Writer)
     w.g, w.blob = g, blob
     w.save(out or path)
+
+
+def sewn_on(v, F, W, piece, small, reach):
+    """Each small piece gets the weights of the one place of the large surface that is nearest to its middle. Changes W."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    cloth = F[~small[F].any(1)]
+    tree = BVHTree.FromPolygons(v.tolist(), cloth.tolist())
+    for k in np.unique(piece[small]):
+        on = piece == k
+        hit, _, i, far = tree.find_nearest(Vector(v[on].mean(0)))
+        if hit is None or far > reach:
+            continue
+        t = cloth[i]
+        share = np.clip(np.linalg.lstsq(np.vstack([v[t].T, np.ones(3)]), np.append(hit, 1.0), rcond=None)[0], 0, None)
+        W[on] = share / share.sum() @ W[t]
 
 
 def to_quat(R):

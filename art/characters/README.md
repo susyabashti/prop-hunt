@@ -31,6 +31,8 @@ source file.
 | The Harbormaster | Approved, in the game's content |
 | The Gatecrasher | Approved, in the game's content |
 | The Detective | Approved, in the game's content |
+| Old Crow | Approved, in the game's content |
+| No Name | Approved, in the game's content |
 
 Once a look is approved, `tools/release.py <id>` copies the finished file to [`content/characters/`](../../content/characters/)
 and writes what the game needs to know about it in `hunters.json`. The `game_tests` check every Hunter listed there.
@@ -111,8 +113,9 @@ named there gets none. No light goes into the colour, only the slightly darker l
 
 1. Copy the folder in `hunters/` that is closest: shirt, vest, trousers and boots are in `marshal`, an apron and
    rolled sleeves in `tinker`, a jumper, bib and knitted hat in `harbormaster`, a skirt and long gloves in `nonna`,
-   a hard mask and long hair in `gatecrasher`, a balaclava, a hat with a brim and a load vest in `detective`. The last
-   two are cut with `tailor.py` and `gear.py`, which fit any body.
+   a hard mask and long hair in `gatecrasher`, a balaclava, a hat with a brim and a load vest in `detective`, a long coat, a beard with braids, a sash and a
+   cocked hat in `blackbeard`, a closed wool overcoat, a tie, an eyepatch and riding boots in `oldcrow`,
+   a draped poncho with tassels, a fleece vest, a neckerchief and a shaved beard in `noname`. The last five are cut with `tailor.py` and `gear.py`, which fit any body.
    Change the name of the folder in the imports and in every `where.load`.
 2. `body.py`: choose the age, `muscle` and `weight` (from 0 to 1), then `SIZE`, then the face. Look at the head
    alone with `tools/bust.py <id> out.png`.
@@ -125,11 +128,22 @@ named there gets none. No light goes into the colour, only the slightly darker l
    A Hunter with a covered face can add four things: `COVER(H, x)` names the points of the head that nobody sees, so
    they cost no triangles; `TUCK(H, x)` presses the skin behind the edge of an opening in; `CALM(H)` says how much of each expression is left at every point, so a cheek does not
    push through a mask; `MOVES` lists the sheets that stretch with the face, such as a balaclava.
-5. `__init__.py`: `NAME`, `STAND`, `GROUND` (how high the soles lift the feet), `WAYS` and `PICKED`.
+5. `__init__.py`: `NAME`, `STAND`, `GROUND` (how high the soles lift the feet), `WAYS` and `PICKED`. Whoever wears something long and thin that lies on the ground in a slide also has `SITS`, how much higher than the Marshal they sit.
 6. `build.py <id> --size 1024 --fast`, look from every side and from above, repeat. Look again with a weapon at the
    shoulder (`tools/pose.py`, clip `stand+aim-ak-47`): sleeves and straps that follow the wrong bone only show there. Name
    the cloth in `CLOTH` of `folds.py`. Then the full build, `folds.py`, `tools/check.py` and `tools/facing.py`.
-7. Make the movements, and add the arms for the first-person view in `art/weapons/hands/arm.py`.
+7. Make the movements. Look for arms in the body with `tools/solid.py <model> <moves> --steps 16`.
+
+When the look is approved, the Hunter goes into the game:
+
+1. `tools/release.py <id>`, and `<id>-moves.glb` and `<id>-show.glb` into `content/characters/`. Write `line`, `about`, `says`
+   and `gloves` in `hunters.json` by hand, and the rarity and the barrel in `content/rewards/skins.json`
+   ([how](../../docs/architecture/levels-and-barrels.md#a-new-hunter)).
+2. First person: measure the arm with `tools/arms.py <id>`, and describe it in `art/weapons/hands/arm.py`. A shirt, a jumper, a
+   leather coat and a wool overcoat are there. Their own gloves and the colour of the skin are in `HUNTERS` of `art/weapons/page/data.js`.
+   Then, in `art/weapons`, `python -m hands.build_arms <id>`, `page/assemble.py`, `export.py` and `game_pictures.py <id>`.
+3. `tools/cards.py <id>` draws the card of the inventory.
+4. Add the id to `kPicturedHunters` in `game/ui/catalogue.cpp` and to the lists in the `armory`, `interface` and `motion` tests.
 
 Every Hunter is our own design. Pictures from other games show a direction, but faces, masks, patterns, tattoos,
 names and models are never copied from them.

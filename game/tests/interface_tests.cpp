@@ -130,7 +130,7 @@ void every_hunter_has_a_card() {
 // The menus fit a picture into its place by the size the catalogue gives, so a wrong one would stretch it.
 void pictures_have_the_size_the_catalogue_gives() {
     std::vector<PictureFile> all(picture_files().begin(), picture_files().end());
-    for (const char* hunter : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"}) {
+    for (const char* hunter : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective", "blackbeard", "oldcrow", "noname"}) {
         const std::vector<PictureFile> theirs = pictures_of_hunter(hunter);
         CHECK(theirs.size() == 2 + glove_table().size(), "%s has %zu pictures", hunter, theirs.size());
         all.insert(all.end(), theirs.begin(), theirs.end());
@@ -817,15 +817,16 @@ void a_hunter_can_be_chosen() {
     CHECK(on_show() == count - 1, "left goes round to the last, not to %d", on_show());
     g.press(Key::kPadEast);
     CHECK(on_show() == 0, "and back again");
+    const int below = count > 8 ? 3 : 2;                             // More than eight stand three in a row.
     g.press(Key::kDown);
-    CHECK(on_show() == 2, "down is the card below, not %d", on_show());
+    CHECK(on_show() == below, "down is the card below, not %d", on_show());
     CHECK(g.ui.profile.hunter == hunter_kinds[1].id && !asked_for_a_hunter(g), "so far only looking");
     g.press(Key::kReturn);
-    CHECK(g.ui.profile.hunter == hunter_kinds[2].id && asked_for_a_hunter(g) == 1, "Return chooses");
+    CHECK(g.ui.profile.hunter == hunter_kinds[size_t(below)].id && asked_for_a_hunter(g) == 1, "Return chooses");
     g.press(Key::kReturn);
     CHECK(!asked_for_a_hunter(g), "once");
     g.press(Key::kLeft), g.press(Key::kPadTop);
-    CHECK(g.ui.profile.hunter == hunter_kinds[1].id && asked_for_a_hunter(g) == 1, "and so does the top button");
+    CHECK(g.ui.profile.hunter == hunter_kinds[size_t(below - 1)].id && asked_for_a_hunter(g) == 1, "and so does the top button");
 
     g.point({130, 260}), g.press(Key::kMouseLeft);
     CHECK(on_show() == 0 && !asked_for_a_hunter(g), "a click on a portrait looks at them, not at %d", on_show());
@@ -834,7 +835,7 @@ void a_hunter_can_be_chosen() {
     g.press(Key::kEscape);
     g.run();
     CHECK(g.ui.screen() == Screen::kLoadout && on_show() == -1, "Escape goes back to the Loadout");
-    CHECK(g.ui.profile.hunter == hunter_kinds[1].id, "and keeps what was chosen");
+    CHECK(g.ui.profile.hunter == hunter_kinds[size_t(below - 1)].id, "and keeps what was chosen");
 }
 
 // Hunters who come with a level are not in the list before.
@@ -2437,6 +2438,27 @@ void everything_earned_is_listed() {
         CHECK(finish_table()[size_t(b.look)].weapon == std::string_view(weapon_table()[size_t(b.weapon)].id) && made.insert({b.weapon, b.look}).second, "%s on %s", b.name.c_str(), b.of.c_str());
     }
     CHECK(made.size() == finish_table().size(), "%zu skins", made.size());
+
+    // A barrel's name finds all that can come out of it, and nothing else. What is in which is the owner's to change too.
+    for (const BarrelKind& barrel : barrel_kinds()) {
+        const std::vector<Belonging> in = found(belongings_of(every, hunter_kinds), {.words = barrel.name});
+        size_t wanted = 0;
+        for (const Finish& f : finish_table()) wanted += f.barrel == barrel.id;
+        for (const Glove& g : glove_table()) wanted += g.barrel == barrel.id;
+        for (const HunterKind& h : hunter_kinds) wanted += h.barrel == barrel.id;
+        CHECK(in.size() == wanted, "%zu found in %s instead of %zu", in.size(), barrel.name.c_str(), wanted);
+        for (const Belonging& b : in) {
+            const std::string_view from = b.hunter >= 0 ? std::string_view(hunter_kinds[size_t(b.hunter)].barrel) : b.weapon >= 0 ? finish_table()[size_t(b.look)].barrel : glove_table()[size_t(b.look)].barrel;
+            CHECK(from == barrel.id, "%s is not in %s", b.whole().c_str(), barrel.name.c_str());
+        }
+    }
+    // What came out of the barrel for a new level is found by that one as well.
+    const std::string level = barrel_kinds()[size_t(find_barrel("level"))].name;
+    Progress levelled;
+    levelled.items = {{"mp5", "ruby", 0.2f, 0, 100}, {"ak-47", "emerald", 0.5f, 0, 101}, {"mp5", "ruby", 0.3f, 0, 102, "level"}};
+    const std::vector<Belonging> out = found(belongings_of(levelled, hunter_kinds), {.words = level});
+    CHECK(out.size() == 1 && out[0].name == "Ruby" && out[0].count == 2, "%zu found in %s", out.size(), level.c_str());
+    CHECK(found(belongings_of(levelled, hunter_kinds), {.words = barrel_kinds()[size_t(find_barrel(finish_table()[size_t(find_finish("mp5", "ruby"))].barrel))].name}).size() >= 1, "and by its own");
 }
 
 // So that the colour alone says how rare something is.

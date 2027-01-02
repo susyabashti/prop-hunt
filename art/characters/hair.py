@@ -113,8 +113,9 @@ BROW = [(i / 8 + 0.004, 0.127, (i + 1) / 8 - 0.004, 0.248) for i in range(8)]
 LASH = [(i / 8 + 0.004, 0.002, (i + 1) / 8 - 0.004, 0.123) for i in range(8)]
 
 
-def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45, seed=4, solid=False, roots=0.03, coils=(), paler=None, waves=0, plait=False, tips=0.0):
-    """Paint the strands. tips = over how much of its length a lock ends, so that its tip is not cut straight. solid = the last dense lock has no gaps, for the inside of buns and puffs. coils = numbers of the dense locks that are tight curls. paler = (numbers, dark, light): dense and thin locks of another colour, for hair and a beard that differ. waves = how strongly dense and thin locks wave, 0 = straight. plait = the last dense lock is a plait, for braids. Returns RGBA, colour filled in behind the strands so edges stay clean."""
+def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45, seed=4, solid=False, roots=0.03, coils=(), paler=None, waves=0, plait=False, strands=None, clump=0.0, tips=0.0):
+    """Paint the strands. solid = the last dense lock has no gaps, for the inside of buns and puffs. coils = numbers of the dense locks that are tight curls. paler = (numbers, dark, light): dense and thin locks of another colour, for hair and a beard that differ. waves = how strongly dense and thin locks wave, 0 = straight. plait = the last dense lock is a plait, for braids.
+    strands = (how many, how wide) for each dense and each thin lock, 16 pairs: few and wide strands stay single hairs from a few steps away, many fine ones close into a flat strip. clump = how far the dense locks come together in a point (1). tips = over how much of its length a lock ends, so that its tip is not cut straight. Returns RGBA, colour filled in behind the strands so edges stay clean."""
     k = 3
     R = res * k
     rng = np.random.default_rng(seed)
@@ -123,7 +124,7 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
     Q = Image.new("L", (R, R), 0)
     da, dg, dq = ImageDraw.Draw(A), ImageDraw.Draw(G), ImageDraw.Draw(Q)
 
-    def cell(c, n, w0, bend, spread, start=0.0, short=0.45, soft=1.0, wave=0.0):
+    def cell(c, n, w0, bend, spread, start=0.0, short=0.45, soft=1.0, wave=0.0, point=0.0):
         x0, x1, y0, y1 = c[0] * R, c[2] * R, (1 - c[3]) * R, (1 - c[1]) * R
         W, Hh = x1 - x0, y1 - y0
         b0, knots = rng.normal(0, bend), 40 if wave else 14
@@ -134,7 +135,7 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
         for _ in range(n):
             j = rng.integers(len(locks))
             r = np.clip(rng.normal(0, spread) if rng.random() < 0.45 else locks[j] + rng.normal(0, 0.05), -0.44, 0.44)
-            pull = locks[j] * 0.35 + r * 0.65
+            pull = (locks[j] * 0.35 + r * 0.65) * (1 - point)
             ln = rng.uniform(short, 1.0) if rng.random() < 0.7 else 1.0
             if tips and ln > 1 - tips:
                 ln = 1 - tips * rng.random() ** 0.6
@@ -148,7 +149,7 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
             g = int(np.clip(rng.normal(128 + tone[j], 30), 20, 245))
             q = 255 if rng.random() < greys else 0
             for i in range(knots - 1):
-                w = max(1, int(round(w0 * k * (1 - 0.75 * t[i] ** 1.5))))
+                w = max(1, int(round(w0 * k * (1 - 0.75 * t[i] ** 1.5) * (min(1, 0.35 + 6 * t[i]) if strands else 1))))
                 p = [(X[i], Y[i]), (X[i + 1], Y[i + 1])]
                 da.line(p, fill=int(255 * soft), width=w)
                 dg.line(p, fill=g, width=w)
@@ -174,9 +175,9 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
                 dg.line(p, fill=int(np.clip(g + 46 * near, 5, 250)), width=w)
                 dq.line(p, fill=q, width=w)
     for i, c in enumerate(DENSE):
-        coil(c) if i in coils else cell(c, 170, 1.15, 0.04, 0.21, roots, 0.45, wave=waves)
-    for c in THIN:
-        cell(c, 48, 1.05, 0.06, 0.21, 0.12, 0.35, wave=waves)
+        coil(c) if i in coils else cell(c, *(strands[i] if strands else (170, 1.15)), 0.04, 0.21, roots, 0.45, wave=waves, point=clump)
+    for i, c in enumerate(THIN):
+        cell(c, *(strands[8 + i] if strands else (48, 1.05)), 0.06, 0.21, max(0.12, roots), 0.35, wave=0.4 * waves if strands else waves)
     for c in BROW:
         cell(c, 15, 1.5, 0.05, 0.20, 0.15, 0.6)
     for i, c in enumerate(LASH):
@@ -286,7 +287,7 @@ def moustache(H, n=330, length=0.030, seed=2, top=0.418, low=0.470, half=0.066, 
     return [np.concatenate(q) for q in zip(*out)]
 
 
-def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0.013, wave=0.10, area=None):
+def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0.013, wave=0.10, area=None, seg=4):
     """A full beard: long under the chin, shorter toward the ears, hanging clear of the neck. chin, cheek = lengths in metres.
     area = a function of the head's sheet that says where, to grow the beard in parts."""
     S = skinpaint.Sheet(H.P, H.N, H.mask)
@@ -307,7 +308,7 @@ def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0
     L = L * (0.40 + 0.60 * full)
     width = width * (0.55 + 0.45 * full)
     lay = thick * (0.35 + 0.65 * rng.random(n)) * (0.28 + 0.72 * front) * (0.45 + 0.55 * full)
-    C, Nm = grow(H, u, v, d, L, 4, 0.55, 0.45, lay + 0.0015, curl=wave, seed=seed, jitter=0.09, stiff=0.8)
+    C, Nm = grow(H, u, v, d, L, seg, 0.55, 0.45, lay + 0.0015, curl=wave, seed=seed, jitter=0.09, stiff=0.8)
     Nm = Nm + np.array([0, -0.35, 0]) * np.linspace(0, 1, Nm.shape[1])[None, :, None]  # the loose ends face forward
     ok = (skinpaint.from_ear(C, eyes) > 1.10).all(1)
     return C[ok], (Nm / np.linalg.norm(Nm, axis=2, keepdims=True))[ok], (width * (0.60 + 0.40 * front) * rng.uniform(0.7, 1.2, n))[ok]
