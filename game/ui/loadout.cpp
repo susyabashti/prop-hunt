@@ -85,7 +85,7 @@ void Interface::loadout() {
             to_bench(slot_);
             if (was_close) ui_.set_focus(Ui::id("look-closer"));
         };
-    if (close) return slot_ == kGloveSlot ? gloves_up_close() : weapon_up_close();
+    if (close) return slot_ == kGloveSlot ? gloves_up_close(profile.gloves) : weapon_up_close(profile.loadout.weapon[slot_], profile.finish[profile.loadout.weapon[slot_]], profile.wear[profile.loadout.weapon[slot_]]);
 
     loadout_chips();
     loadout_categories();
@@ -389,7 +389,7 @@ void Interface::glove_bench() {
     std::vector<Tile> tiles;
     for (const auto [pair, wear] : pairs) {
         const Pair g = gloves(pair);
-        tiles.push_back({pair_tile(pair, wear), g.look, g.name, pair == profile.gloves, paint(pair)});
+        tiles.push_back({pair_tile(pair, wear), g.look, g.name, pair == profile.gloves, colour_of_gloves(pair)});
     }
     const int clicked = loadout_tiles(tiles, kSkins, 2, {164, 122}, 14, {12, 9, 140, 76}, 17);
     for (size_t i = 0; i < tiles.size(); ++i)
@@ -402,15 +402,14 @@ void Interface::glove_bench() {
 
 // --- A closer look ---
 
-void Interface::weapon_up_close() {
-    const int w = profile.loadout.weapon[slot_], finish = profile.finish[w];
+void Interface::weapon_up_close(int w, int finish, float wear) {
     if (!hunter_waits) bench_.looked += ui_.seconds();
     move_light();
     if (in_hands_) {
-        held_weapon(w, finish, profile.wear[w], kHands);
+        held_weapon(w, finish, wear, kHands);
     } else {
         turn_weapon({60, 104, 1320, 620});
-        live_weapon(w, finish, profile.wear[w], kThingClose, 640, 900, 690);
+        live_weapon(w, finish, wear, kThingClose, 640, 900, 690);
     }
 
     // How to see it, and the button that looks it over in the player's hands.
@@ -435,9 +434,9 @@ void Interface::weapon_up_close() {
     else ui_.hints(720, 842, {{"Drag", "Right stick", "Turn it"}, {"Scroll", "", "Look closer"}, {"L", "L2", "Move the light"}, {"H", "pad-square", "In your hands"}, {"Esc", "pad-circle", "Back"}}, Align::kCentre);
 }
 
-void Interface::gloves_up_close() {
+void Interface::gloves_up_close(int pair) {
     Painter& p = ui_.paint;
-    const Pair g = gloves(profile.gloves);
+    const Pair g = gloves(pair);
     const bool can_hold = g.in_hand != kNoPicture;
     if (in_hands_ && can_hold) {
         // Arms and weapon reach in from the edges of a window onto the plaza.

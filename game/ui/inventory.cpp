@@ -38,7 +38,7 @@ std::string rest_of(const Belonging& b) { return b.type == kPropType ? gift_word
 
 void Interface::open_inventory() {
     things_ = {};
-    carry_ = {.scrolled = {.open = true}};                      // From the top.
+    carry_ = {.scrolled = {.open = true}};        // From the top.
     sort_things();
 }
 

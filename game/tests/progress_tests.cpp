@@ -12,6 +12,8 @@
 #include "net/client.h"
 #include "net/local_link.h"
 #include "net/server.h"
+#include "play/hunters.h"
+#include "progress/barrels.h"
 #include "progress/progress.h"
 #include "ui/catalogue.h"
 
@@ -20,6 +22,7 @@ using namespace ph;
 namespace {
 
 const std::vector<std::string> kCarried = {"mp5", "glock-18", "karambit"};
+const std::string kLevel(kFromLevel), kPosters(kFromPosters), kHides(kFromHiding);
 constexpr int kMonday = 4;                             // 5 January 1970.
 
 RoundDeeds nothing_special(int people = 2) { return {.round = 1, .people = uint8_t(people), .took_part = true}; }
@@ -372,14 +375,14 @@ void weapons_have_levels() {
     Progress p;
     RoundDeeds d = nothing_special();
     d.weapons = {{rifle(), 6, 0, 0}};
-    int picks = 0;
+    int surprises = 0;
     for (int i = 0; i < 1000 && p.mastery_of("ak-47").level < kTopMastery; ++i) {
         p.add(d, 200);
         const int level = p.mastery_of("ak-47").level;
-        CHECK(p.picks == std::vector<std::string>(size_t((level >= 10) + (level >= 15) + (level >= 20)), "ak-47") && p.items.empty(), "level %d: %zu picks, %zu skins", level, p.picks.size(), p.items.size());
-        picks = int(p.picks.size());
+        CHECK(p.surprises == std::vector<std::string>(size_t((level >= 10) + (level >= 15) + (level >= 20)), "ak-47") && p.items.empty(), "level %d: %zu surprises, %zu skins", level, p.surprises.size(), p.items.size());
+        surprises = int(p.surprises.size());
     }
-    CHECK(picks == 3, "%d picks", picks);
+    CHECK(surprises == 3, "%d surprises", surprises);
     CHECK(p.mastery["ak-47"].catches == p.catches && p.catches > 500 && p.match.mastery_before["ak-47"] == 1 && p.mastery_of("mp5").level == 1, "%d catches", p.catches);
 
     // What the sign in a match counts for catches is what the round then pays for them, with people and with computer players only.
@@ -394,27 +397,25 @@ void weapons_have_levels() {
                 CHECK(one.mastery_xp(weapon) == Progress::mastery_for_catches(w, catches, people < 2) && one.mastery_xp(weapon) >= 37 * catches, "%s, %d catches, %d people: %d XP", weapon, catches, people, one.mastery_xp(weapon));
             }
 
-    // The pick is three skins for that weapon. Barrels come before it.
-    p.barrels = 1, p.golden = 0;
-    p.open_barrel(kCarried, 4);
-    CHECK(p.picks.size() == 3 && p.offer.size() == 3, "a pick came first");
-    p.keep(0, 201);
-    p.open_barrel(kCarried, 4);
-    CHECK(p.picks.size() == 2 && p.offer.size() == 3 && p.offer[0].weapon == "ak-47" && p.offer[1].weapon == "ak-47" && p.offer[2].weapon == "ak-47" && p.offer[0].look != p.offer[1].look && p.offer[1].look != p.offer[2].look && p.offer[0].look != p.offer[2].look, "%zu skins", p.offer.size());
+    // Each is one skin for that weapon, and there is nothing to choose.
+    CHECK(p.open_surprise(4) && p.surprises.size() == 2 && p.offer.size() == 1 && p.offer[0].weapon == "ak-47" && p.offer[0].from.empty() && fits("ak-47", p.offer[0].look), "%zu skins", p.offer.size());
+    CHECK(!p.open_surprise(5) && p.surprises.size() == 2, "another one before the first was kept");
+    const Item one = p.offer[0];
+    CHECK(p.keep(0, 9) && p.open_surprise(6) && (p.offer[0].look != one.look || p.offer[0].wear < one.wear), "the same skin again");
 
     // Hiding has no weapon, so it brings barrels with anything in them.
     Progress q;
     RoundDeeds hide = nothing_special();
     hide.hid = true, hide.seconds_hidden = 300;
-    for (int i = 0, before = 0; i < 2000 && q.mastery_of(kHidingSkill).level < kTopMastery; ++i, before = q.barrels) {
+    for (int i = 0, before = 0; i < 2000 && q.mastery_of(kHidingSkill).level < kTopMastery; ++i, before = q.barrels_waiting()) {
         const int level = q.level, skill = q.mastery_of(kHidingSkill).level;
         q.add(hide, 300);
         int from_levels = 0;
         for (int l = level + 1; l <= q.level; ++l) from_levels += l < kTopLevel && q.brings_barrel(l);
         const int now = q.mastery_of(kHidingSkill).level;
-        CHECK(q.barrels - before == from_levels + (skill < 10 && now >= 10) + (skill < 20 && now >= 20), "level %d: %d barrels after %d", now, q.barrels, before);
+        CHECK(q.barrels_waiting() - before == from_levels + (skill < 10 && now >= 10) + (skill < 20 && now >= 20), "level %d: %d barrels after %d", now, q.barrels_waiting(), before);
     }
-    CHECK(q.mastery_of(kHidingSkill).level == kTopMastery && q.picks.empty() && q.items.empty(), "level %d", q.mastery_of(kHidingSkill).level);
+    CHECK(q.mastery_of(kHidingSkill).level == kTopMastery && q.surprises.empty() && q.barrels[kHides] == 2 && q.items.empty(), "level %d", q.mastery_of(kHidingSkill).level);
 }
 
 // --- For the Prop ---
@@ -470,10 +471,10 @@ void the_top_leads_back_to_the_start() {
     RoundDeeds d = nothing_special();
     p.week_xp = Week::kDouble, p.week = 3000;
     for (int i = 0; i < 25; ++i) p.add(d, 20900);
-    CHECK(p.level == kTopLevel && p.xp == 25 * 50 && p.brings_stranger(10) && p.brings_barrel(2), "%d XP at the top", p.xp);
+    CHECK(p.level == kTopLevel && p.xp == 25 * 50 && p.brings_barrel(2), "%d XP at the top", p.xp);
     p.begin_match();
-    CHECK(p.start_again(20900) == 1 && p.level == 2 && p.xp == 250 && p.barrels == 0 && p.match.reached.empty() && p.items.size() == 1 && p.hunters.size() == 4, "level %d, %d XP, %d barrels", p.level, p.xp, p.barrels);
-    CHECK(!p.brings_stranger(10) && p.brings_barrel(10) && !p.brings_barrel(2) && p.honours().year == 27 && p.honours().times == 1, "the second climb");
+    CHECK(p.start_again(20900) == 1 && p.level == 2 && p.xp == 250 && p.barrels_waiting() == 0 && p.match.reached.empty() && p.items.size() == 1 && p.hunters.size() == 4, "level %d, %d XP, %d barrels", p.level, p.xp, p.barrels_waiting());
+    CHECK(p.brings_barrel(10) && !p.brings_barrel(2) && p.honours().year == 27 && p.honours().times == 1, "the second climb");
     for (int n = 2; n < 9; ++n) {
         p.level = kTopLevel, p.xp = 0;
         CHECK(p.start_again(20900) == n, "not %d times", n);
@@ -531,10 +532,10 @@ void the_first_match_reaches_level_2() {
     Progress p;
     RoundDeeds d = nothing_special(1);
     p.add(d, kMonday);
-    CHECK(p.level == 1 && p.match.total == 50 && p.barrels == 0, "level %d after a round", p.level);
+    CHECK(p.level == 1 && p.match.total == 50 && p.barrels_waiting() == 0, "level %d after a round", p.level);
     d.round = 2, d.match_over = true;
     p.add(d, kMonday);
-    CHECK(p.level == 2 && p.xp == 0 && p.barrels == 1 && p.matches == 1 && p.match.over && p.match.reached == std::vector<int>{2} && sum(p.match) == p.match.total && p.match.total == 1000, "level %d with %d XP and %d barrels", p.level, p.xp, p.barrels);
+    CHECK(p.level == 2 && p.xp == 0 && p.barrels[kLevel] == 1 && p.matches == 1 && p.match.over && p.match.reached == std::vector<int>{2} && sum(p.match) == p.match.total && p.match.total == 1000, "level %d with %d XP and %d barrels", p.level, p.xp, p.barrels[kLevel]);
     // The next match begins anew, and gets no such help.
     d.round = 1;
     p.add(d, kMonday);
@@ -570,38 +571,6 @@ void a_week_begins_with_double_xp() {
     CHECK(p.match.total == 500, "%d XP with the clock set back", p.match.total);
 }
 
-// Nobody knows who comes next, the rare ones tend to come late, and nobody comes twice.
-void hunters_are_a_surprise() {
-    const std::vector<Stranger> all = {{"a", Rarity::kCommon}, {"b", Rarity::kUncommon}, {"c", Rarity::kRare}, {"d", Rarity::kLegendary}};
-    std::map<std::string, int> first;
-    constexpr int kPlayers = 20000;
-    for (int i = 0; i < kPlayers; ++i) {
-        Progress p;
-        for (int level = kFirstStranger; p.hunters.size() < all.size(); level += kStrangerEvery) {
-            if (i % 100 && !p.hunters.empty()) break;
-            CHECK(stranger_at(level) && p.meet_stranger().empty(), "somebody came without a barrel");
-            ++p.strangers;
-            p.choose_stranger(all, uint64_t(i * 31 + level));
-            const std::string who = p.stranger;
-            p.choose_stranger(all, uint64_t(level));  // Coming back later does not change who it is.
-            Progress saved;
-            read_text(to_text(p), saved);
-            CHECK(!who.empty() && !p.met(who) && p.stranger == who && saved.stranger == who && saved.strangers == 1 && saved.hunters == p.hunters, "'%s' was lost", who.c_str());
-            CHECK(p.meet_stranger(20000 + level) == who && p.met(who) && p.waiting() == 0, "'%s' did not come", who.c_str());
-            read_text(to_text(p), saved = {});
-            CHECK(saved.hunters == p.hunters && saved.hunter_days == p.hunter_days && saved.hunter_days[who] == 20000 + level, "the day on which '%s' came was lost", who.c_str());
-        }
-        ++first[p.hunters[0]];
-        if (i % 100) continue;
-        ++p.strangers;
-        p.choose_stranger(all, 5);
-        CHECK(p.stranger.empty() && p.strangers == 0 && p.barrels == 1, "whoever knows everybody gets skins");
-    }
-    const auto share = [&](const char* id) { return float(first[id]) / kPlayers; };
-    CHECK(std::fabs(share("a") - 0.55f / 0.95f) < 0.02f && std::fabs(share("b") - 0.27f / 0.95f) < 0.02f && std::fabs(share("c") - 0.12f / 0.95f) < 0.015f && std::fabs(share("d") - 0.01f / 0.95f) < 0.005f, "%.3f %.3f %.3f %.3f", share("a"), share("b"), share("c"), share("d"));
-    CHECK(!stranger_at(5) && stranger_at(10) && !stranger_at(12) && stranger_at(25) && !stranger_at(30), "levels");
-}
-
 void barrels_come_with_levels() {
     Progress p;
     p.week = 1, p.week_xp = Week::kDouble, p.matches = 1;
@@ -612,11 +581,11 @@ void barrels_come_with_levels() {
     for (int i = 0; i < 100000 && p.level < kTopLevel; ++i) {
         p.week_xp = Week::kDouble;
         p.add(d, kMonday);
-        if (p.barrels != now) levels.push_back(p.level), now = p.barrels;
+        if (p.barrels[kLevel] != now) levels.push_back(p.level), now = p.barrels[kLevel];
         CHECK(p.xp >= 0 && (p.level == kTopLevel || p.xp < xp_to_next(p.level)) && p.part() >= 0 && p.part() <= 1, "%d XP at level %d", p.xp, p.level);
     }
-    CHECK((levels == std::vector<int>{2, 5, 10, 15, 20, 25, 30, 35}) && p.golden == 1 && p.level == kTopLevel, "%zu barrels, %d golden", levels.size(), p.golden);
-    CHECK(p.waiting() == 16 && p.picks.size() == 3 && p.strangers == 4 && p.part() == 1, "%d waiting", p.waiting());
+    CHECK((levels == std::vector<int>{2, 5, 10, 15, 20, 25, 30, 35, 40}) && p.level == kTopLevel, "%zu barrels", levels.size());
+    CHECK(p.waiting() == 12 && p.surprises.size() == 3 && p.part() == 1, "%d waiting", p.waiting());
 }
 
 // --- Barrels ---
@@ -641,7 +610,7 @@ void every_skin_is_ready() {
     }
     for (const Glove& g : glove_table()) CHECK(painted("gloveSkins", g.id) && rarity_of("", g.id) == g.rarity && find_glove(g.id) >= 0 && !fits("mp5", g.id), "%s", g.id);
     CHECK(rarity_of("", "gloves") == Rarity::kCount && rarity_of("mp5", "") == Rarity::kCount && rarity_of("", "") == Rarity::kCount, "something that is no skin");
-    // A weapon's level 10 brings three of its own to choose from.
+    // A weapon's levels 10, 15 and 20 bring one each.
     for (const Weapon& w : weapon_table()) {
         const auto own = std::count_if(finish_table().begin(), finish_table().end(), [&](const Finish& f) { return std::string_view(w.id) == f.weapon && *f.barrel; });
         CHECK(own >= 3, "%s has only %d skins that can be won", w.id, int(own));
@@ -680,89 +649,124 @@ void mistakes_in_the_list_are_found() {
     CHECK(!read_skins("{}", list, error) && !read_skins("nonsense", list, error), "anything is a list");
 }
 
-void barrels_hold_what_they_should() {
-    int looks[int(Rarity::kCount)] = {}, conditions[kConditionCount] = {}, longest = 0, free = 0;
-    for (int n = 0; n < 4000; ++n) {
-        Progress p;
-        p.barrels = 1, p.since_legendary = n % 21;
-        p.open_barrel(kCarried, uint64_t(n) * 7919 + 1);
-        CHECK(p.offer.size() == 3 && p.barrels == 0 && p.items.empty() && p.waiting() == 1, "%zu skins", p.offer.size());
-        std::set<std::string> different;
-        int better = 0, carried = 0, legendary = 0;
-        for (const Item& i : p.offer) {
-            const Rarity r = rarity_of(i.weapon, i.look);
-            CHECK(r != Rarity::kCount && fits(i.weapon, i.look) && (i.weapon.empty() ? find_glove(i.look) >= 0 : find_weapon(i.weapon.c_str()) >= 0 && find_finish(i.weapon, i.look) >= 0), "%s on %s", i.look.c_str(), i.weapon.c_str());
-            CHECK(i.wear >= 0 && i.wear < 1 && i.pattern >= 0 && i.pattern < 1000, "wear %f, pattern %d", double(i.wear), i.pattern);
-            different.insert(i.weapon + " " + i.look);
-            better += r >= Rarity::kUncommon, legendary += r == Rarity::kLegendary;
-            carried += i.weapon.empty() || std::find(kCarried.begin(), kCarried.end(), i.weapon) != kCarried.end();
-            if (n % 21 < 19) ++looks[int(r)], ++free;
-            ++conditions[condition_of(i.wear)];
-        }
-        CHECK(different.size() == 3 && better >= 1 && carried >= 1, "%zu different, %d better, %d carried", different.size(), better, carried);
-        CHECK(n % 21 < 19 || legendary, "no Legendary after %d barrels", n % 21);
-        CHECK(p.since_legendary == (legendary ? 0 : n % 21 + 1), "%d", p.since_legendary);
-        longest = max(longest, p.since_legendary);
+// The barrels, and what is in them. Each list is written by hand, so they have to agree.
+void every_barrel_is_ready() {
+    const auto known = [](std::string_view barrel) { return barrel.empty() || find_barrel(barrel) >= 0; };
+    for (const Prize& s : prizes()) CHECK(known(s.barrel) && (s.barrel.empty() || !barrel_kinds()[size_t(find_barrel(s.barrel))].mixed), "%s is in %s, which is no barrel of its own", std::string(s.look).c_str(), std::string(s.barrel).c_str());
+    std::string error;
+    const std::vector<HunterKind> hunters = load_hunter_kinds(PH_CONTENT, error);
+    for (const HunterFind& h : hunter_finds()) CHECK(std::any_of(hunters.begin(), hunters.end(), [&](const HunterKind& k) { return k.id == h.id && k.rarity == h.rarity && !k.for_all(); }), "%s is in the list, but not in hunters.json", h.id);
+    for (const HunterKind& k : hunters) CHECK(k.for_all() == !find_hunter(k.id), "%s", k.id.c_str());
+    float all = 0;
+    for (int r = 0; r < int(Rarity::kCount); ++r) {
+        all += chance_of(Rarity(r));
+        CHECK(!r || chance_of(Rarity(r)) < chance_of(Rarity(r - 1)), "%s is no rarer", rarity_name(Rarity(r)));
     }
-    CHECK(longest < 20, "%d barrels without a Legendary skin", longest);
-    // Two of three are drawn from everything, and one from Uncommon up.
-    const float all = float(free), common = float(looks[0]) / all, rare = float(looks[2]) / all, legendary = float(looks[4]) / all;
-    CHECK(std::fabs(common - 2 * 0.55f / 3) < 0.02f && std::fabs(rare - (2 * 0.12f + 0.12f / 0.45f) / 3) < 0.02f && std::fabs(legendary - (2 * 0.01f + 0.01f / 0.45f) / 3) < 0.005f, "%.3f common, %.3f rare, %.3f legendary", double(common), double(rare), double(legendary));
-    const float expected[] = {0.10f, 0.25f, 0.45f, 0.20f};
-    for (int c = 0; c < kConditionCount; ++c) CHECK(std::fabs(float(conditions[c]) / 12000 - expected[c]) < 0.02f, "%s: %d of 12000", kConditions[c].name, conditions[c]);
+    CHECK(std::fabs(all - 1) < 0.0001f, "the chances come to %f", double(all));
+    for (size_t b = 0; b < barrel_kinds().size(); ++b) {
+        const BarrelKind& k = barrel_kinds()[b];
+        CHECK(find_barrel(k.id) == int(b) && !k.name.empty() && !k.line.empty() && !k.about.empty(), "%s", k.id.c_str());
+        const std::vector<Prize> in = skins_in(k.id);
+        CHECK(std::ifstream(PH_CONTENT "/../art/barrels/emblems/" + k.id + ".svg").good(), "%s has no picture: see art/barrels/README.md", k.name.c_str());
+        CHECK(k.mixed == in.empty() && (k.mixed || in.size() >= 6), "%s has %zu things in it", k.name.c_str(), in.size());
+        // What is said about the chances comes to everything, and says so where there is nothing of a kind.
+        const auto chances = Progress().chances(k.id, kCarried);
+        float said = 0;
+        for (const float c : chances) said += c;
+        CHECK(std::fabs(said - 1) < 0.0001f, "%s: %f", k.name.c_str(), double(said));
+        if (!k.mixed)
+            for (int r = 0; r < int(Rarity::kCount); ++r) CHECK((chances[size_t(r)] > 0) == std::any_of(in.begin(), in.end(), [&](const Prize& s) { return s.rarity == Rarity(r); }), "%s, %s", k.name.c_str(), rarity_name(Rarity(r)));
+    }
+}
 
-    // The one for the last level has nothing but the best.
-    for (int n = 0; n < 200; ++n) {
-        Progress p;
-        p.golden = 1, p.barrels = 1;
-        p.open_barrel(kCarried, uint64_t(n) + 5);
-        CHECK(p.golden == 0 && p.barrels == 1, "the golden one comes first");
-        for (const Item& i : p.offer) CHECK(rarity_of(i.weapon, i.look) >= Rarity::kRare, "%s in a golden barrel", i.look.c_str());
+void barrels_hold_what_they_should() {
+    int conditions[kConditionCount] = {}, worn = 0, legendary_ones = 0;
+    for (const BarrelKind& kind : barrel_kinds()) {
+        constexpr int kTimes = 4000;
+        int looks[int(Rarity::kCount)] = {};
+        for (int n = 0; n < kTimes; ++n) {
+            Progress p;
+            p.barrels[kLevel] = 1;
+            CHECK(p.open_barrel(kind.id, kCarried, uint64_t(n) * 7919 + 1) && p.offer.size() == 3 && !p.barrels_waiting() && p.items.empty() && p.waiting() == 1, "%zu in %s", p.offer.size(), kind.name.c_str());
+            std::set<std::string> different, weapons;
+            bool legendary = false;
+            for (const Item& i : p.offer) {
+                const Rarity r = rarity_of(i.weapon, i.look);
+                CHECK(r != Rarity::kCount && i.from == kind.id, "%s on %s", i.look.c_str(), i.weapon.c_str());
+                CHECK(i.wear >= 0 && i.wear < 1 && i.pattern >= 0 && i.pattern < 1000, "wear %f, pattern %d", double(i.wear), i.pattern);
+                const std::vector<Prize> in = skins_in(kind.id);
+                CHECK(kind.mixed ? std::find(kCarried.begin(), kCarried.end(), i.weapon) != kCarried.end() && fits(i.weapon, i.look) : std::any_of(in.begin(), in.end(), [&](const Prize& s) { return s.weapon == i.weapon && s.look == i.look; }), "%s %s is not in %s", i.weapon.c_str(), i.look.c_str(), kind.name.c_str());
+                different.insert(i.weapon + " " + i.look), weapons.insert(i.weapon);
+                legendary |= r == Rarity::kLegendary;
+                ++looks[int(r)];
+                if (i.weapon != kHunterFound) ++conditions[condition_of(i.wear)], ++worn;
+            }
+            CHECK(different.size() == 3 && (!kind.mixed || weapons.size() == 3), "%zu different ones", different.size());
+            legendary_ones += legendary;
+        }
+        // As often as the game says.
+        const auto chances = Progress().chances(kind.id, kCarried);
+        for (int r = 0; r < int(Rarity::kCount); ++r) {
+            const float share = float(looks[r]) / (3 * kTimes);
+            CHECK(std::fabs(share - chances[size_t(r)]) < 0.013f && (chances[size_t(r)] > 0) == (looks[r] > 0), "%s, %s: %.3f instead of %.3f", kind.name.c_str(), rarity_name(Rarity(r)), double(share), double(chances[size_t(r)]));
+        }
     }
+    CHECK(legendary_ones > 100, "%d", legendary_ones);
+    const float expected[] = {0.10f, 0.25f, 0.45f, 0.20f};
+    for (int c = 0; c < kConditionCount; ++c) CHECK(std::fabs(float(conditions[c]) / float(worn) - expected[c]) < 0.01f, "%s: %d of %d", kConditions[c].name, conditions[c], worn);
+}
+
+// Some barrels may be opened as any kind, others not.
+void not_every_barrel_can_be_anything() {
+    Progress p;
+    CHECK(!p.can_open("deep") && !p.open_barrel("deep", kCarried, 1) && p.offer.empty(), "a skin out of nowhere");
+    p.barrels[kPosters] = 1;
+    CHECK(p.can_open("deep") && p.can_open("gold") && !p.can_open("level") && !p.open_barrel("level", kCarried, 1), "one from the posters");
+    p.barrels = {{kHides, 1}};
+    CHECK(!p.can_open("deep") && p.can_open("level") && !p.can_open("sea") && !p.can_open(""), "one from hiding");
+    // What is good for fewer others goes first.
+    p.barrels = {{kLevel, 1}, {kPosters, 1}, {kHides, 1}};
+    CHECK(p.open_barrel("market", kCarried, 1) && p.barrels[kPosters] == 0 && p.keep(0, 1) && p.open_barrel("level", kCarried, 1) && p.barrels[kHides] == 0 && p.keep(0, 1) && p.open_barrel("market", kCarried, 1) && !p.barrels_waiting(), "the wrong one was used up");
 }
 
 void keeping_one() {
     Progress p;
-    p.barrels = 2;
-    p.open_barrel(kCarried, 11);
+    p.barrels[kLevel] = 2;
+    p.open_barrel("gold", kCarried, 11);
     const std::vector<Item> offer = p.offer;
-    p.open_barrel(kCarried, 12);
-    CHECK(p.offer == offer && p.barrels == 1, "another barrel opened before a skin was kept");
-    CHECK(p.keep(3, 9) == -1 && p.keep(-1, 9) == -1 && p.items.empty(), "there is no fourth skin");
-    CHECK(p.keep(1, 9) == 0 && p.offer.empty() && p.items.size() == 1 && p.items[0].look == offer[1].look && p.items[0].day == 9 && p.waiting() == 1, "%zu skins", p.items.size());
-    CHECK(p.owns(offer[1].weapon, offer[1].look, offer[1].wear) && !p.owns(offer[0].weapon, offer[0].look, offer[0].wear) && !p.owns(offer[1].weapon, offer[1].look, offer[1].wear + 0.01f), "owns the wrong ones");
-    // Never one that is no better than what the player has.
+    CHECK(!p.open_barrel("gold", kCarried, 12) && p.offer == offer && p.barrels[kLevel] == 1, "another barrel opened before a skin was kept");
+    CHECK(!p.keep(3, 9) && !p.keep(-1, 9) && p.items.empty(), "there is no fourth skin");
+    const int which = int(std::find_if(offer.begin(), offer.end(), [](const Item& i) { return i.weapon != kHunterFound; }) - offer.begin());
+    const Item& mine = offer[size_t(which)];
+    CHECK(p.keep(which, 9) && p.offer.empty() && p.items.size() == 1 && p.items[0].look == mine.look && p.items[0].day == 9 && p.items[0].from == "gold" && p.waiting() == 1, "%zu skins", p.items.size());
+    CHECK(p.owns(mine.weapon, mine.look, mine.wear) && !p.owns(mine.weapon, mine.look, mine.wear + 0.01f), "owns the wrong ones");
+}
+
+// Whoever has everything and has waited long is offered the very same as somebody who has nothing. So things come again.
+void barrels_are_pure_chance() {
     Progress rich;
-    for (int n = 0; n < 100; ++n) {             // About three years of them.
-        rich.barrels = 1;
-        rich.open_barrel(kCarried, uint64_t(n) * 31 + 7);
-        for (const Item& o : rich.offer)
-            for (const Item& i : rich.items) CHECK(i.weapon != o.weapon || i.look != o.look || o.wear < i.wear, "%s on %s again, %.4f after %.4f", o.look.c_str(), o.weapon.c_str(), double(o.wear), double(i.wear));
-        rich.keep(n % 3, n);
-    }
-    // Nor does a barrel hold more of the rarest for somebody who has all the usual ones of what they carry.
-    Progress usual;
-    for (const Finish& f : finish_table())
-        if (f.rarity < Rarity::kLegendary && std::find(kCarried.begin(), kCarried.end(), f.weapon) != kCarried.end()) usual.items.push_back({f.weapon, f.id, 0});
-    int rarest = 0;
-    for (int n = 0; n < 3000; ++n) {
-        Progress one = usual;
-        one.barrels = 1, one.open_barrel(kCarried, uint64_t(n) * 131 + 3);
-        for (const Item& i : one.offer) rarest += rarity_of(i.weapon, i.look) == Rarity::kLegendary;
-    }
-    CHECK(rarest > 85 && rarest < 175, "%d of 9000 are Legendary", rarest);  // 127: see barrels_hold_what_they_should.
-    // And somebody who has everything still gets three.
-    Progress full;
-    for (const Weapon& w : weapon_table())
-        for (const Finish& f : finish_table()) if (std::string_view(w.id) == f.weapon) full.items.push_back({w.id, f.id, 0, 0, 0});
-    for (const Glove& g : glove_table()) full.items.push_back({"", g.id, 0, 0, 0});
-    full.barrels = 1;
-    full.open_barrel(kCarried, 3);
-    CHECK(full.offer.size() == 3, "%zu skins", full.offer.size());
-    // Without a barrel there is nothing.
-    Progress none;
-    none.open_barrel(kCarried, 3);
-    CHECK(none.offer.empty() && none.barrels == 0, "a skin out of nowhere");
+    for (const Prize& s : prizes())
+        if (s.weapon == kHunterFound) rich.hunters.emplace_back(s.look), rich.hunter_days[std::string(s.look)] = 5;
+        else rich.items.push_back({std::string(s.weapon), std::string(s.look), 0.01f});
+    rich.surprises = {"mp5"};
+    const size_t had = rich.items.size();
+    for (const BarrelKind& kind : barrel_kinds())
+        for (int n = 0; n < 500; ++n) {
+            Progress a = rich, b;
+            a.barrels[kLevel] = b.barrels[kLevel] = 1;
+            CHECK(a.open_barrel(kind.id, kCarried, uint64_t(n) * 131 + 3) && b.open_barrel(kind.id, kCarried, uint64_t(n) * 131 + 3) && a.offer == b.offer, "%s, %d", kind.name.c_str(), n);
+        }
+    Progress poor;
+    poor.surprises = rich.surprises;
+    CHECK(rich.open_surprise(9) && poor.open_surprise(9) && rich.offer == poor.offer && rich.keep(0, 7) && rich.items.size() == had + 1, "the skin of a weapon level");
+
+    // A skin that comes again is one more, and a Hunter who does stays as they were.
+    Progress p = rich;
+    p.offer = {{std::string(kHunterFound), "lookout"}};
+    CHECK(p.keep(0, 9) && p.hunters == rich.hunters && p.hunter_days == rich.hunter_days && p.items == rich.items, "%zu Hunters", p.hunters.size());
+    Progress q;
+    read_text(to_text(p), q);
+    CHECK(q.hunters == p.hunters && q.hunter_days == p.hunter_days && q.items == p.items, "it is not saved");
 }
 
 // --- Wanted posters ---
@@ -823,7 +827,7 @@ void every_poster_can_be_done() {
             CHECK(p.match.posters.size() == 1 && p.match.posters[0].kind == kind && sum(p.match) == p.match.total, "%s is not in the news", k.task);
         }
         CHECK(p.match.total - without.match.total == (k.big ? 0 : Posters::kPay) && p.week_xp == without.week_xp, "%s paid %d", k.task, p.match.total - without.match.total);
-        CHECK(p.barrels == without.barrels + k.big && p.posters.big_done == (k.big ? 0 : 3), "%s: the barrel", k.task);
+        CHECK(p.barrels[kPosters] == without.barrels[kPosters] + k.big && p.barrels[kLevel] == without.barrels[kLevel] && p.posters.big_done == (k.big ? 0 : 3), "%s: the barrel", k.task);
         p.add(d, kMonday);
         CHECK(p.match.posters.empty() && p.posters.big_done == (k.big ? 0 : 3), "%s was done twice", k.task);
     }
@@ -840,26 +844,32 @@ void older_skins_move_to_their_weapon() {
     read_text("item glock-18 ruby 0.3 5 20000\nitem mp5 ruby 0.1 6 20001\nitem karambit ruby 0.05 7 20002\nitem ak-47 maestro 0.2 8 20003\nitem mallet shard 0.4 9 20004\nitem gloves sapphire-gloves 0.5 1 20005\nbarrels 1\n", p);
     const auto count = [&](const char* weapon, const char* look) { return std::count_if(p.items.begin(), p.items.end(), [&](const Item& i) { return i.weapon == weapon && i.look == look; }); };
     CHECK(count("mp5", "ruby") == 2 && p.owns("mp5", "ruby", 0.05f) && !p.owns("mp5", "ruby", 0.3f), "the better Ruby moves over, in the condition it was in");
-    CHECK(p.barrels == 2, "the one that is no better than what was there becomes a barrel, not %d", p.barrels);
+    CHECK(p.barrels[kLevel] == 2, "the one that is no better than what was there becomes a barrel, not %d", p.barrels[kLevel]);
     CHECK(count("m4a1-s", "shard") == 1 && count("mallet", "shard") == 0 && count("remington-870", "maestro") == 1, "the others");
     for (const Item& i : p.items) CHECK(fits(i.weapon, i.look), "%s on %s", i.look.c_str(), i.weapon.c_str());
     // Once. Saved and read again, nothing more happens.
     Progress q;
     read_text(to_text(p), q);
-    CHECK(q.items == p.items && q.barrels == 2, "it happened twice");
+    CHECK(q.items == p.items && q.barrels == p.barrels, "it happened twice");
     // A barrel that is open, with something in it that no longer fits, is closed again.
     read_text("format 1\noffer mp5 ruby 0.1 0 0\noffer glock-18 emerald 0.1 0 0\noffer gloves sapphire-gloves 0.1 0 0\n", q);
-    CHECK(q.offer.empty() && q.barrels == 1, "%zu skins on offer, %d barrels", q.offer.size(), q.barrels);
+    CHECK(q.offer.empty() && q.barrels[kLevel] == 1, "%zu skins on offer, %d barrels", q.offer.size(), q.barrels[kLevel]);
     read_text("pick hiding\npick mp5\n", q);
-    CHECK(q.barrels == 1 && q.picks == std::vector<std::string>{"mp5"}, "what hiding once brought");
+    CHECK(q.barrels == (std::map<std::string, int, std::less<>>{{kHides, 1}}) && q.surprises == std::vector<std::string>{"mp5"}, "what levels of weapons once brought");
+    // A golden one was worth more, and a Hunter had one to themselves.
+    read_text("barrels 1\ngolden 2\nstrangers 1\nhunter detective 20000\n", q);
+    CHECK(q.barrels == (std::map<std::string, int, std::less<>>{{kLevel, 6}}) && q.met("detective"), "%d barrels", q.barrels[kLevel]);
 }
 
 // A newer version may have skins, and weapons, that this one does not.
 void skins_from_later_are_kept() {
     Progress p, q;
-    p.items = {{"mp5", "emerald", 0.1f, 1, 2}, {"p90", "sea-glass", 0.2f, 3, 4}, {"", "gold-gloves", 0.3f, 5, 6}};
+    p.items = {{"mp5", "emerald", 0.1f, 1, 2}, {"p90", "sea-glass", 0.2f, 3, 4}, {"", "gold-gloves", 0.3f, 5, 6, "tundra"}};
+    p.barrels = {{"snow", 2}}, p.hunters = {"blackbeard"};
+    p.offer = {{"p90", "mint", 0.2f, 3, 0, "tundra"}, {"hunter", "nobody-yet", 0, 0, 0, "tundra"}, {"mp5", "emerald", 0.3f, 3, 0, "tundra"}};
     read_text(to_text(p), q);
-    CHECK(q.items == p.items && !q.barrels, "%zu skins, %d barrels", q.items.size(), q.barrels);
+    CHECK(q.items == p.items && q.barrels == p.barrels && q.hunters == p.hunters && q.offer == p.offer, "%zu skins, %zu kinds of barrels", q.items.size(), q.barrels.size());
+    CHECK(q.keep(1, 20001) && q.hunters.size() == 2 && !q.barrels_waiting() && !q.waiting(), "%d wait", q.waiting());
 }
 
 void it_is_all_saved() {
@@ -869,21 +879,20 @@ void it_is_all_saved() {
     d.feats = 1 << int(Badge::kPosse) | 1 << int(Badge::kNerves), d.decoys_shot = 1;
     for (int i = 0; i < 40; ++i) p.add(d, kMonday + i);
     p.posters.small[0].stamped = true, p.posters.swapped = kMonday + 20, p.posters.big_done = 2;
-    p.years = {{2027, 3}, {2028, 1}}, p.picks = {"ak-47", "mp5"};
-    for (int i = 0; i < 3; ++i) p.barrels += 1, p.open_barrel(kCarried, uint64_t(i) + 77), p.keep(i, 20000 + i);
-    p.barrels += 1, p.open_barrel(kCarried, 5);
-    p.golden = 1;
+    p.years = {{2027, 3}, {2028, 1}}, p.surprises = {"ak-47", "mp5"};
+    for (int i = 0; i < 3; ++i) ++p.barrels[kLevel], p.open_barrel("level", kCarried, uint64_t(i) + 77), p.keep(i, 20000 + i);
+    ++p.barrels[kLevel], p.open_barrel("night", kCarried, 5), p.barrels[kPosters] = 1;
     Progress q;
     q.everything = true;
     read_text(to_text(p), q);
-    CHECK(q.level == p.level && q.xp == p.xp && q.week == p.week && q.week_xp == p.week_xp && q.matches == p.matches && q.barrels == p.barrels && q.golden == 1 && q.since_legendary == p.since_legendary && q.catches == p.catches && q.catches == 200 && q.decoys == p.decoys && q.badge_days == p.badge_days && q.worn == p.worn && q.years == p.years && q.picks == p.picks, "numbers differ");
+    CHECK(q.level == p.level && q.xp == p.xp && q.week == p.week && q.week_xp == p.week_xp && q.matches == p.matches && q.barrels == p.barrels && q.catches == p.catches && q.catches == 200 && q.decoys == p.decoys && q.badge_days == p.badge_days && q.worn == p.worn && q.years == p.years && q.surprises == p.surprises, "numbers differ");
     CHECK(q.mastery == p.mastery && !q.mastery.empty() && q.items == p.items && q.items.size() == 3 && q.offer == p.offer && q.offer.size() == 3 && q.everything, "skins differ");
     CHECK(q.posters.small == p.posters.small && !q.posters.small.empty() && q.posters.big == p.posters.big && q.posters.day == p.posters.day && q.posters.week == p.posters.week && q.posters.swapped == p.posters.swapped && q.posters.big_done == 2, "posters differ");
     CHECK(to_text(q) == to_text(p), "it is written differently");
 
     // Nonsense does no harm, and skins from a newer version stay.
     read_text("level 900\nxp -5\nbarrels x\nweek-xp 99999999999999\nitem\nitem ak-47\nitem ../x ruby 0.1 5 5\nitem railgun moonlight 7 4000 -3\nweapon-xp A 5\nposter moon 3 1\nposter\nposter hide -7 9\nposters-for-barrel 80\nhello\n\nlevel", q);
-    CHECK(q.level == 1 && q.xp == 0 && q.barrels == 0 && q.items.size() == 1 && q.items[0].weapon == "railgun" && q.items[0].wear == 1 && q.items[0].pattern == 999 && q.mastery.empty(), "level %d, %zu skins", q.level, q.items.size());
+    CHECK(q.level == 1 && q.xp == 0 && q.barrels_waiting() == 0 && q.items.size() == 1 && q.items[0].weapon == "railgun" && q.items[0].wear == 1 && q.items[0].pattern == 999 && q.mastery.empty(), "level %d, %zu skins", q.level, q.items.size());
     CHECK(q.posters.small.size() == 1 && q.posters.small[0].at == 0 && q.posters.big.kind < 0 && q.posters.big_done == 3, "a strange poster");
     read_text("", q);
     CHECK(q.level == 1 && q.items.empty(), "nothing is not a new player");
@@ -906,12 +915,14 @@ int main() {
     the_first_match_reaches_level_2();
     a_week_begins_with_double_xp();
     barrels_come_with_levels();
-    hunters_are_a_surprise();
     every_skin_is_ready();
     no_skin_is_ever_lost();
     mistakes_in_the_list_are_found();
+    every_barrel_is_ready();
     barrels_hold_what_they_should();
+    not_every_barrel_can_be_anything();
     keeping_one();
+    barrels_are_pure_chance();
     posters_come_by_the_day();
     every_poster_can_be_done();
     older_skins_move_to_their_weapon();
