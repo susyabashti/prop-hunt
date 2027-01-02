@@ -175,7 +175,7 @@ def build(who, size=2048, fast=False):
     say("finished", f, f"{os.path.getsize(f) / 1e6:.1f} MB")
 
 
-def only_hair(who, path, size=1024):
+def only_hair(who, path, size=2048):
     """Give a finished model new hair, a beard for instance, and leave everything else as it is. Takes half a minute."""
     import graft
     me, look = (importlib.import_module(m) for m in (f"hunters.{who}", f"hunters.{who}.body"))
@@ -206,7 +206,7 @@ if __name__ == "__main__":
     if q.drape:
         drape(q.who, q.drape.split(","))
     elif q.hair:
-        only_hair(q.who, q.hair)
+        only_hair(q.who, q.hair, q.size)
     else:
         clothes(q.who, q.clothes)
         build(q.who, q.size, q.fast)
