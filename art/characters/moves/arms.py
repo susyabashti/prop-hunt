@@ -697,10 +697,10 @@ class Weapon:
         return self.both(P, (R, at), C, None, (-0.9, -0.75, -0.55), only="r")
 
     def beside_gear(self, seconds):
-        """How far out the weapon goes in a slide to keep the right arm out of a coat or of what hangs on the belt. Nothing for whoever has room."""
+        """How far out the weapon goes in a slide to keep the right arm and hand out of a coat or of what hangs on the belt. Nothing for whoever has room."""
         times = np.linspace(0.1, seconds, 10)
         for self.out in np.arange(0, 0.085, 0.01):
-            arm = clear.into(self.b, [self.slide(t) for t in times])[2]
+            arm = max(clear.into(self.b, [self.slide(t) for t in times])[2:])
             if arm <= 24:
                 break
         print(f"{self.id} slide: {100 * self.out:.0f} cm further out, arm {arm} mm inside", flush=True)
