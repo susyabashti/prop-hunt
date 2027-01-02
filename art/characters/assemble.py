@@ -146,8 +146,27 @@ def unwrap(pieces, name, margin=0.004, res=2048):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=margin, shape_method="CONCAVE")
-    bpy.ops.object.mode_set(mode="OBJECT")
+    # The packer now and then loses its way among many small panels and leaves nearly the whole sheet empty, which makes everything on it blurred. So the sheet is measured, and packed in another way until it is well filled.
+    best = (0.0, None)
+    for shape, rim in (("CONCAVE", margin), ("CONCAVE", margin * 0.8), ("CONVEX", margin), ("CONCAVE", margin * 1.3), ("AABB", margin)):
+        bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=rim, shape_method=shape)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        flat = np.empty(len(me.loops) * 2, np.float32)
+        me.uv_layers[0].uv.foreach_get("vector", flat)
+        t = flat.reshape(-1, 3, 2)
+        u, v = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+        filled = float(np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]).sum() / 2)
+        if filled > best[0]:
+            best = filled, flat
+        if filled > 0.40:
+            break
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.select_all(action="SELECT")
+    if bpy.context.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")
+    me.uv_layers[0].uv.foreach_set("vector", best[1])
+    print(f"{name}: {best[0]:.0%} of the sheet is used", flush=True)
     me.shade_smooth()
     # Large triangles count more: a sliver folded under the rest must not turn the surface away.
     n = c.normals(X, F)
