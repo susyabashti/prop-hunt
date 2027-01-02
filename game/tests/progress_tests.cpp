@@ -865,7 +865,7 @@ void older_skins_move_to_their_weapon() {
 void skins_from_later_are_kept() {
     Progress p, q;
     p.items = {{"mp5", "emerald", 0.1f, 1, 2}, {"p90", "sea-glass", 0.2f, 3, 4}, {"", "gold-gloves", 0.3f, 5, 6, "tundra"}};
-    p.barrels = {{"snow", 2}}, p.hunters = {"blackbeard"};
+    p.barrels = {{"snow", 2}}, p.hunters = {"somebody-later"};
     p.offer = {{"p90", "mint", 0.2f, 3, 0, "tundra"}, {"hunter", "nobody-yet", 0, 0, 0, "tundra"}, {"mp5", "emerald", 0.3f, 3, 0, "tundra"}};
     read_text(to_text(p), q);
     CHECK(q.items == p.items && q.barrels == p.barrels && q.hunters == p.hunters && q.offer == p.offer, "%zu skins, %zu kinds of barrels", q.items.size(), q.barrels.size());

@@ -96,7 +96,7 @@ public:
         @autoreleasepool {  // Lets go of everything that was only needed for loading.
             if (!load_images(scene, [resources URLByAppendingPathComponent:@"packed-pictures"], error)) return false;
         }
-        fabrics_ = load_fabrics(device, [resources URLByAppendingPathComponent:@"content/fabrics/fabrics.jpg"]);
+        fabrics_ = load_fabrics(device, resources);
         make_fixed_textures(scene);
         make_timers();
         auto t = Clock::now();

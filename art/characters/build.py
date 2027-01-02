@@ -76,7 +76,8 @@ def build(who, size=2048, fast=False):
     W, names = skel.weights()
     say("clothes painted")
     ao = rig.skeleton(who, B, {s: H.joint(f"{s}-eye") for s in "lr"})
-    D = {k: face.moves(H, v) for k, v in face.EXPRESSIONS.items()}
+    less = getattr(look, "LESS", {})  # a face that is angry at rest gives some of that up for other expressions
+    D = {k: face.moves(H, v) - face.moves(H, less.get(k, {})) for k, v in face.EXPRESSIONS.items()}
     if hasattr(sheets_, "CALM"):  # under a mask only a part of the face moves
         D = {k: d * sheets_.CALM(H)[:, None] for k, d in D.items()}
 
@@ -104,7 +105,9 @@ def build(who, size=2048, fast=False):
         for d in D.values():
             d[use] *= still
     eye, relief = face.sheet(game.eye_texture(**look.EYES), **getattr(look, "TEETH", {}))
-    wet = rig.material(f"{who}-eyes", eye, relief, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=1.0)
+    wet = rig.material(f"{who}-eyes", eye, relief, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=getattr(look, "EYE_WET", 1.0))
+    if hasattr(look, "EYE_WET"):  # less of the sky in them, so that dark eyes stay dark
+        wet.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.15
     parts, move = [o], [{k: d[use] for k, d in D.items()}]
     for s in "lr":
         e = game.eyeball(H, s)
@@ -129,8 +132,11 @@ def build(who, size=2048, fast=False):
     parts, move = [], []
     for q in look.hair(H, m["P"], m["N"], m["mask"], hat=(hat["x"], cloth.normals(hat["x"], hat["F"])) if hat else None):
         q.data.materials.append(mat)
-        rig.fixed(q, ao, "head")
         x = rig.points(q)
+        if hasattr(look, "hangs"):  # hair so long that it lies on the chest
+            rig.weigh(q, ao, look.hangs(H, x, names), names)
+        else:
+            rig.fixed(q, ao, "head")
         parts.append(q)
         if q.name.startswith(("hair", "bun")):  # nothing on the scalp moves
             move.append({k: np.zeros_like(x) for k in D})

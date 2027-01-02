@@ -46,5 +46,6 @@
  {"look": "strongman", "rarity": "Uncommon", "barrel": "market"},
  {"look": "lookout", "rarity": "Rare", "barrel": "deep"},
  {"look": "detective", "rarity": "Epic", "barrel": "night"},
- {"look": "gatecrasher", "rarity": "Legendary", "barrel": "gold"}
+ {"look": "gatecrasher", "rarity": "Legendary", "barrel": "gold"},
+ {"look": "blackbeard", "rarity": "Legendary", "barrel": "deep"}
 ]}

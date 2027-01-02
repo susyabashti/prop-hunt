@@ -119,12 +119,12 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done
   DEPENDS FistfulOfProps ${icon_files} Info.plist.in VERBATIM)
 add_custom_target(app_shown ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done)
 
-# Compresses the pictures of the models and of the interface. Only new ones are done, so this is slow the first time only.
+# Compresses the pictures of the models, the fabrics and the pictures of the interface. Only new ones are done, so this is slow the first time only.
 file(GLOB_RECURSE models CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/*.glb)
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done
   COMMAND FistfulOfProps --pack-pictures ${PROJECT_SOURCE_DIR}/content ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures
   COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done
-  DEPENDS ${models} ${ui_pictures} ${form_pictures} metal/pictures.mm VERBATIM)
+  DEPENDS ${models} ${PROJECT_SOURCE_DIR}/content/fabrics/fabrics.jpg ${ui_pictures} ${form_pictures} metal/pictures.mm VERBATIM)
 add_custom_target(packed_pictures ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done)
 add_dependencies(packed_pictures FistfulOfProps)
 
