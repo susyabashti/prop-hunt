@@ -172,8 +172,19 @@ class Rig:
             N[1:-1] = (N[:-2] + 2 * N[1:-1] + N[2:]) / 4
         N -= T * (N * T).sum(1, keepdims=True)
         N /= np.linalg.norm(N, axis=1, keepdims=True)
-        for _ in range(3):  # it settles on the shoulder
-            S, drop = np.cross(N, T), np.zeros(len(P))
+        O = np.array([-0.5, -0.25, 0, 0.25, 0.5])
+        for _ in range(5):  # it settles on the shoulder, and rolls until it lies as the shoulder slopes
+            S, drop, roll = np.cross(N, T), np.zeros(len(P)), np.zeros(len(P))
+            for i in range(1, len(P) - 1):
+                h = [tree.ray_cast(Vector(P[i] + S[i] * o * wide + N[i] * 0.06), Vector(-N[i]), 0.2)[3] for o in O]
+                there = np.array([q is not None for q in h])
+                if there.sum() > 2:
+                    roll[i] = np.polyfit(O[there] * wide, np.array([q for q in h if q is not None]), 1)[0]
+            for _ in range(2):
+                roll[1:-1] = (roll[:-2] + 2 * roll[1:-1] + roll[2:]) / 4
+            N = N + S * np.clip(roll, -0.5, 0.5)[:, None] * 0.8
+            N /= np.linalg.norm(N, axis=1, keepdims=True)
+            S = np.cross(N, T)
             for i in range(1, len(P) - 1):
                 h = [tree.ray_cast(Vector(P[i] + S[i] * o * wide + N[i] * 0.06), Vector(-N[i]), 0.2)[3] for o in (-0.5, -0.25, 0, 0.25, 0.5)]
                 drop[i] = min((q for q in h if q is not None), default=0.06) - 0.06 - 0.0025
@@ -637,7 +648,8 @@ class Rig:
         P, N = self.strap
         up = [m(np.array(0.004), np.array(0.028), np.array(0.008)), m(np.array(0.010), np.array(0.052), np.array(0.012))]
         up += [P[i] * (1, 1, 1) + N[i] * 0.0165 + (0.006, 0, 0) for i in range(5, len(P) - 4, 2)]
-        cable("cable up", mt.smooth(up, 22), 0.0030, 2)
+        up += [P[i] + N[i] * h + (x, 0, 0) for i, h, x in ((-5, 0.0165, 0.012), (-4, 0.0125, 0.0315), (-3, 0.0025, 0.0315), (-2, -0.0050, 0.012))]  # its end goes in under the strap
+        cable("cable up", mt.smooth(up, 26), 0.0030, 2)
         lo = [m(np.array(0.002), np.array(-0.028), np.array(0.008)), m(np.array(0.006), np.array(-0.050), np.array(0.010))]
         lo += [self.front(np.array(u), np.array(v), np.array(h)) for u, v, h in ((0.092, 0.040, 0.019), (0.118, -0.002, 0.018), (0.128, -0.030, 0.010), (0.131, -0.052, 0.002))]
         cable("cable down", mt.smooth(lo, 14), 0.0030, 2)
