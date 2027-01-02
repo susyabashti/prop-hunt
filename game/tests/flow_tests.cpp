@@ -244,7 +244,7 @@ void again() {
     };
     CHECK(finish(), "the match has no end");
     // The first match always brings the first level and with it a barrel, whatever happened in it.
-    CHECK(p.progress.match.over && p.progress.matches == 1 && p.progress.level == 2 && p.progress.barrels == 1, "level %d and %d barrels after %d matches", p.progress.level, p.progress.barrels, p.progress.matches);
+    CHECK(p.progress.match.over && p.progress.matches == 1 && p.progress.level == 2 && p.progress.barrels_waiting() == 1, "level %d and %d barrels after %d matches", p.progress.level, p.progress.barrels_waiting(), p.progress.matches);
     const auto shown = [&] {
         for (const HudPlayer& h : p.flow.hud().players)
             if (h.you) return int(h.honours.level);

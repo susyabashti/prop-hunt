@@ -42,8 +42,8 @@ MasteryLevel mastery_at(int xp) {
 }
 const char* mastery_gift(bool hiding, int level) {
     if (hiding && (level == kHidingBurst || level == kHidingSmoke)) return level == kHidingBurst ? "gold coins out of your decoys" : "gold dust for a new disguise";
-    if (level != 10 && level != 15 && level != 20) return "";
-    return hiding ? "a barrel" : "your pick of three skins for it";
+    if (!skin_at(hiding, level)) return "";
+    return hiding ? "a barrel with a skin for each of your weapons" : "a skin for it";
 }
 
 }  // namespace ph

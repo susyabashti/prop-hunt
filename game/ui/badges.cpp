@@ -104,8 +104,9 @@ void Interface::name_card(Rect r) {
     }
     for (int i = 0; i < Honours::kWorn; ++i) {
         const Badge b = progress.worn[size_t(i)];
-        const Cutout badge = b < Badge::kCount ? earned_badge(b) : Cutout();
-        place(Ui::id("card-badge", i), 78, b < Badge::kCount ? &badge : nullptr, b < Badge::kCount ? badge_kind(b).name : "Choose a badge");
+        const bool there = progress.has(b);
+        const Cutout badge = there ? earned_badge(b) : Cutout();
+        place(Ui::id("card-badge", i), 78, there ? &badge : nullptr, there ? badge_kind(b).name : "Choose a badge");
     }
     if (chosen) then_ = [this] {
         ui_.cue(Cue::kTab);
@@ -228,11 +229,6 @@ std::vector<Interface::News> Interface::news_of_match() const {
     const MatchPay& pay = progress.match;
     std::vector<News> all;
     for (Badge b : pay.badges) all.push_back({.name = badge_kind(b).name, .what = "New badge", .badge = earned_badge(b)});
-    for (int l : pay.reached)                      // Nobody knows who a new Hunter is until their barrel is open.
-        if (progress.brings_stranger(l)) {
-            const int who = hunter_at(l);
-            all.push_back({.name = who < 0 ? "Who is it?" : hunter_kinds[size_t(who)].name, .what = "New Hunter", .hunter = true, .who = who});
-        }
     for (const PropGift& g : pay.gifts) all.push_back({.name = prop_parts(g.part)[size_t(g.which)].name, .what = "New, " + gift_words(g), .gift = g});
     // Posters that are done, and last those that came closer.
     std::vector<News> closer;

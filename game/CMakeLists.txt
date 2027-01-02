@@ -3,9 +3,11 @@ include(dependencies.cmake)
 
 # Lists that are built in. A change to one of them runs CMake again.
 set(ph_skins_file ${PROJECT_SOURCE_DIR}/content/rewards/skins.json)
+set(ph_barrels_file ${PROJECT_SOURCE_DIR}/content/rewards/barrels.json)
 set(ph_skin_sheets_file ${PROJECT_SOURCE_DIR}/content/ui/pictures/skin-sheets.json)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ph_skins_file} ${ph_skin_sheets_file})
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ph_skins_file} ${ph_barrels_file} ${ph_skin_sheets_file})
 file(READ ${ph_skins_file} PH_SKINS)
+file(READ ${ph_barrels_file} PH_BARRELS)
 file(READ ${ph_skin_sheets_file} PH_SKIN_SHEETS)
 configure_file(assets/built_in.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/built_in.cpp @ONLY)
 
@@ -76,8 +78,10 @@ add_library(game STATIC
   play/weapon_stage.cpp
   play/wardrobe.cpp
   play/weapon_view.cpp
+  progress/barrels.cpp
   progress/honours.cpp
   progress/ledger.cpp
+  progress/opening.cpp
   progress/posters.cpp
   progress/progress.cpp
   progress/skins.cpp
@@ -136,6 +140,7 @@ add_library(game STATIC
   ui/replay.cpp
   ui/results.cpp
   ui/badges.cpp
+  ui/barrels.cpp
   ui/posters.cpp
   ui/prop_bench.cpp
   ui/rewards.cpp

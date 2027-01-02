@@ -6,6 +6,7 @@
 namespace ph::built_in {
 
 std::string_view skins();        // content/rewards/skins.json
+std::string_view barrels();      // content/rewards/barrels.json
 std::string_view skin_sheets();  // content/ui/pictures/skin-sheets.json
 
 }  // namespace ph::built_in

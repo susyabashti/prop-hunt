@@ -1,0 +1,6 @@
+{
+ "deep": {"hat": ["#123f63", "#1f6fa3", "#62b7dd"], "wood": ["#0f5c66", "#1e8d94", "#5cc9c0"], "band": ["#7d4a23", "#c98a45", "#f2cf8a"]},
+ "market": {"hat": ["#8a7a1c", "#e0b72c", "#ffe27a"], "wood": ["#a32f3c", "#dd5a55", "#ff9d85"], "band": ["#2e6b34", "#57a04c", "#a6d977"]},
+ "night": {"hat": ["#2a2148", "#4b3b7c", "#8d7cc4"], "wood": ["#33314f", "#5a567f", "#9692bd"], "band": ["#8a5a14", "#d99a2b", "#ffdb7d"]},
+ "gold": {"hat": ["#5b3a22", "#96653a", "#d3a26a"], "wood": ["#a8641c", "#dc9a3b", "#f7cf7c"], "band": ["#5a2c6e", "#8d4fae", "#c795e4"]}
+}
